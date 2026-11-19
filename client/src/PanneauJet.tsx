@@ -21,20 +21,7 @@ type Mode = "competence" | "libre";
 /** Valeur proposée au départ : une compétence moyenne. */
 const VALEUR_DEFAUT = 10;
 
-/** Dés proposés en jet libre : un clic ajoute un dé (deux clics sur D6 donnent 2D6). */
-const DES_LIBRES = [3, 4, 6, 8, 10, 12, 20];
-
-/** Ajoute un dé à faces à une formule : « 1D6 » + D6 → « 2D6 », « 1D8 » + D6 → « 1D8+1D6 ». */
-function ajouterDe(formule: string, faces: number): string {
-  const f = formule.replace(/\s+/g, "").toUpperCase();
-  const motif = new RegExp(`(^|[+-])(\\d*)D${faces}(?!\\d)`);
-  const trouve = motif.exec(f);
-  if (trouve) {
-    const nombre = (trouve[2] === "" ? 1 : Number(trouve[2])) + 1;
-    return f.slice(0, trouve.index) + `${trouve[1]}${nombre}D${faces}` + f.slice(trouve.index + trouve[0].length);
-  }
-  return `${f}${f === "" ? "" : "+"}1D${faces}`;
-}
+const RACCOURCIS = ["1D4", "1D6", "1D8", "1D10", "1D12", "1D20", "2D6", "1D3"];
 
 function Compteur(props: {
   nom: string;
@@ -212,8 +199,8 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
             value={libelle}
             onChange={(e) => setLibelle(e.target.value)}
             maxLength={LIBELLE_MAX}
-            aria-label="Préciser l'action (facultatif)"
-            placeholder="Préciser l'action (facultatif)"
+            aria-label="Action (facultatif)"
+            placeholder="Action (facultatif)"
           />
           {mode === "competence" ? (
             <span className="valeur-jet" title={`Valeur de la compétence ou de la caractéristique (de ${VALEUR_MIN} à ${VALEUR_MAX})`}>
@@ -259,30 +246,12 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
           </button>
         </div>
 
-        {mode === "libre" && (
-          <div className="des-libres" role="group" aria-label="Ajouter un dé">
-            {DES_LIBRES.map((f) => (
-              <button key={f} type="button" className="secondaire" title={`Ajouter 1D${f}`} onClick={() => setFormule((x) => ajouterDe(x, f))}>
-                D{f}
-              </button>
-            ))}
-            {formule !== "" && (
-              <button type="button" className="lien" title="Effacer les dés" onClick={() => setFormule("")}>
-                Effacer
-              </button>
-            )}
-          </div>
-        )}
+        <button type="button" className="lien bouton-options" aria-expanded={options} onClick={() => setOptions((o) => !o)}>
+          {options ? "Masquer les options ▴" : "Options ▾"}
+          {!options && rappel.length > 0 && <span className="rappel-options"> · {rappel.join(" · ")}</span>}
+        </button>
 
-        {/* Un joueur en jet libre n'a pas d'options : pas de bouton. */}
-        {(estMj || mode === "competence") && (
-          <button type="button" className="lien bouton-options" aria-expanded={options} onClick={() => setOptions((o) => !o)}>
-            {options ? "Masquer les options ▴" : "Options ▾"}
-            {!options && rappel.length > 0 && <span className="rappel-options"> · {rappel.join(" · ")}</span>}
-          </button>
-        )}
-
-        {options && (estMj || mode === "competence") && (
+        {options && (
           <div className="options-jet">
             {estMj && (
               <label>
@@ -297,10 +266,18 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
                 </select>
               </label>
             )}
-            {mode === "competence" && (
+            {mode === "competence" ? (
               <div className="compteurs">
                 <Compteur nom="Faveurs" valeur={faveurs} surChangement={setFaveurs} classe="faveur" />
                 <Compteur nom="Fléaux" valeur={fleaux} surChangement={setFleaux} classe="fleau" />
+              </div>
+            ) : (
+              <div className="raccourcis">
+                {RACCOURCIS.map((r) => (
+                  <button key={r} type="button" className="secondaire" onClick={() => setFormule(r)}>
+                    {r}
+                  </button>
+                ))}
               </div>
             )}
             {estMj && (

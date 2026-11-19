@@ -435,6 +435,17 @@ button.lien {
 .compteur.faveur .compteur-nom { color: var(--ok); }
 .compteur.fleau .compteur-nom { color: var(--erreur); }
 
+.raccourcis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.raccourcis button {
+  padding: 0.2rem 0.55rem;
+  font-size: 0.85rem;
+}
+
 label.case {
   display: flex;
   align-items: center;
@@ -2995,24 +3006,4 @@ button.titre-bloc {
 
 .combat-vide .combat-vide-ligne {
   flex: 1;
-}
-
-/* Jet libre : les dés sur une ligne, un clic ajoute un dé. */
-.des-libres {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.des-libres button.secondaire {
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 0.2rem 0;
-  font-size: 0.85rem;
-}
-
-.des-libres button.lien {
-  flex: 0 0 auto;
-  margin-left: 0.25rem;
-  font-size: 0.8rem;
 }
