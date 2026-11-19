@@ -199,8 +199,8 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
             value={libelle}
             onChange={(e) => setLibelle(e.target.value)}
             maxLength={LIBELLE_MAX}
-            aria-label="Action (facultatif)"
-            placeholder="Action (facultatif)"
+            aria-label={mode === "competence" ? "Préciser l'action (facultatif)" : "Action (facultatif)"}
+            placeholder={mode === "competence" ? "Préciser l'action (facultatif)" : "Action (facultatif)"}
           />
           {mode === "competence" ? (
             <span className="valeur-jet" title={`Valeur de la compétence ou de la caractéristique (de ${VALEUR_MIN} à ${VALEUR_MAX})`}>
