@@ -3,26 +3,23 @@
 Idées d'évolution, rangées par thème. Claude lit ce fichier au début de chaque session et le tient à jour
 (statut, décisions). Pour ajouter une idée : une ligne dans le bon thème, avec une phrase qui dit le besoin.
 
-Statuts : **à faire** · **en cours** · **fait** · **plus tard** (mis de côté volontairement).
+Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontairement). Une idée terminée est retirée du fichier (elle reste notée dans CLAUDE.md et l'historique git).
 
 ## Ordre proposé (mis à jour le 26 novembre 2026)
 
-1. Ce fichier et le dossier `regles/` exclu du dépôt. *(fait)*
-2. Séance test avec un cobaye, retrait de la protection Cloudflare Access, icône et nom de la page, puis finitions de l'interface (R3) et « Voir en joueur ».
-3. Marqueurs de progression et « Fin de séance », puis jet contre la mort. → **v1**
-4. Design system et nettoyage du code.
-5. Fiche de personnage améliorée (armes, armure, inventaire), attaques depuis la fiche, puis création de personnage.
-6. Monstres et PNJ avec leur fiche, bibliothèque, puis présentation d'un PNJ aux joueurs.
-7. Carte : gabarits de zone, puis dessin, puis horloge.
-8. Sorts, tables aléatoires.
-9. Habillage : avatars, parcours d'accueil, dés 3D.
+1. Séance test avec un cobaye, retrait de la protection Cloudflare Access, icône et nom de la page, puis finitions de l'interface (R3) et « Voir en joueur ».
+2. Marqueurs de progression et « Fin de séance », puis jet contre la mort. → **v1**
+3. Design system et nettoyage du code.
+4. Fiche de personnage améliorée (armes, armure, inventaire), attaques depuis la fiche, puis création de personnage.
+5. Monstres et PNJ avec leur fiche, bibliothèque, puis présentation d'un PNJ aux joueurs.
+6. Carte : gabarits de zone, puis dessin, puis horloge.
+7. Sorts, tables aléatoires.
+8. Habillage : avatars, parcours d'accueil, dés 3D.
 
 ## Outillage
 
 | Idée | Statut | Notes |
 |---|---|---|
-| Backlog dans un fichier du projet | fait | Ce fichier. |
-| Dossier pour les données de règles (armes improvisées, tables, monstres…) | fait | `regles/`, exclu du dépôt : le dépôt el-sitio est public, rien du livre ne doit y aller. |
 | Récupérer les données du module Dragonbane de The Forge (Foundry) | à faire | Contenu sous licence Free League : usage personnel, en local, dans `regles/`. À examiner avec les monstres (voir d'abord le format des fichiers). |
 | Fiches d'aide (repos, survie…) pour Notion | à faire | Hors de l'outil. Claude les rédige en markdown, Antoine les colle dans Notion. |
 | Retirer la protection Cloudflare Access (Hoomy) sur antoine.vanyda.cloud | à faire | À demander à l'ami hébergeur, une fois le test avec un joueur fait : les joueurs doivent entrer sans compte. |
@@ -51,7 +48,6 @@ Statuts : **à faire** · **en cours** · **fait** · **plus tard** (mis de côt
 | Monstres et PNJ avec leur fiche, éditeur de PNJ | à faire | PS, armure, Férocité (= nombre de cartes d'initiative), table d'attaques 1D6 sans la même attaque deux fois de suite (le 6 devient 1). Bibliothèque réutilisable d'une scène à l'autre. |
 | Sorts | à faire | Niveau de puissance, PV retirés automatiquement ; Démon : table des incidents magiques ; Dragon : les trois choix proposés. |
 | Tables aléatoires | à faire | Rencontres, butin, blessures graves, terreur, lancées par le serveur, résultat dans le journal. |
-| Vétéran dans le combat | fait | 26 novembre : garder sa carte au prochain tirage, 1 PV retiré au tirage. |
 | Jet libre à repenser | plus tard | Mis de côté le 19 novembre (dés qui s'additionnent au clic : annulé, sujet à reprendre). |
 
 ## Carte

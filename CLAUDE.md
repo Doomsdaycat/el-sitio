@@ -101,7 +101,7 @@ L'étape est terminée quand :
 
 ## Backlog
 
-Les idées d'évolution sont dans `BACKLOG.md` : le lire au démarrage de chaque session et le tenir à jour (statut, décisions). Les données de règles déposées par Antoine (armes improvisées, tables, monstres…) sont dans `regles/`, exclu du dépôt (le dépôt el-sitio est public).
+Les idées d'évolution sont dans `BACKLOG.md` : le lire au démarrage de chaque session et le tenir à jour (statut, décisions) ; une idée terminée en est retirée (demande d'Antoine), le détail restant dans « État d'avancement » ci-dessous. Les données de règles déposées par Antoine (armes improvisées, tables, monstres…) sont dans `regles/`, exclu du dépôt (le dépôt el-sitio est public).
 
 ## État d'avancement
 
