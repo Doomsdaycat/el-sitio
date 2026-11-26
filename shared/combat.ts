@@ -70,12 +70,17 @@ export interface Combat {
   mouvements: Record<string, MouvementRound>;
   /** Chemin de chaque pion pendant le round (identifiant du pion → cases successives). */
   traces: Record<string, EtapeTrace[]>;
+  /**
+   * Capacité héroïque Vétéran : participants qui gardent leur carte au prochain tirage
+   * (au lieu d'en tirer une nouvelle). Coût : 1 PV, retiré au moment du tirage.
+   */
+  gardes?: string[];
 }
 
 export class ErreurCombat extends Error {}
 
 export function combatVide(): Combat {
-  return { phase: "preparation", round: 0, combattants: [], cartes: [], choixSurprise: {}, mouvements: {}, traces: {} };
+  return { phase: "preparation", round: 0, combattants: [], cartes: [], choixSurprise: {}, mouvements: {}, traces: {}, gardes: [] };
 }
 
 export function cartesNecessaires(c: Combat): number {
@@ -150,7 +155,44 @@ export function tirerInitiative(c: Combat, hasard: (n: number) => number, choisi
     choixSurprise: {},
     mouvements: mouvementsVides(c),
     traces: {},
+    gardes: [],
   };
+}
+
+/**
+ * Vétéran : peut-on garder sa carte au prochain tirage ? Seulement pendant un round, avec une
+ * seule carte par round (pas un monstre à plusieurs cartes). Renvoie la carte gardée, ou une erreur.
+ */
+export function carteGardable(c: Combat, combattantId: string): number {
+  if (c.phase !== "round") throw new ErreurCombat("On ne garde sa carte qu'à la fin d'un round, avant le tirage suivant.");
+  const x = c.combattants.find((y) => y.id === combattantId);
+  if (!x) throw new ErreurCombat("Ce participant n'est plus dans le combat.");
+  const siennes = cartesDe(c, combattantId);
+  if (x.nbCartes !== 1 || siennes.length !== 1) {
+    throw new ErreurCombat("Seul un participant avec une seule carte peut la garder.");
+  }
+  return siennes[0].valeur;
+}
+
+/** Vétéran : garder (ou ne plus garder) sa carte au prochain tirage. */
+export function garderCarte(c: Combat, combattantId: string, garder: boolean): Combat {
+  const autres = (c.gardes ?? []).filter((id) => id !== combattantId);
+  if (!garder) return { ...c, gardes: autres };
+  carteGardable(c, combattantId);
+  return { ...c, gardes: [...autres, combattantId] };
+}
+
+/** Cartes gardées (Vétéran) pour le tirage : participant → [sa carte du round qui s'achève]. */
+export function cartesGardees(c: Combat, retenus: string[]): Record<string, number[]> {
+  const choisies: Record<string, number[]> = {};
+  for (const id of retenus) {
+    try {
+      choisies[id] = [carteGardable(c, id)];
+    } catch {
+      // Plus possible (participant retiré, nombre de cartes changé) : il tire normalement.
+    }
+  }
+  return choisies;
 }
 
 /** Attaquants qui surprennent et n'ont pas encore choisi toutes leurs cartes. */

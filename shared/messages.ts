@@ -239,6 +239,8 @@ export interface MessagesClient {
   "combat:choisirCarte": (d: { combattantId: string; valeur: number }, reponse: (r: Reponse) => void) => void;
   "combat:terminerTour": (d: Record<string, never>, reponse: (r: Reponse) => void) => void;
   "combat:attendre": (d: { valeur: number }, reponse: (r: Reponse) => void) => void;
+  /** Vétéran : garder sa carte au prochain tirage (1 PV, retiré au tirage). */
+  "combat:garderCarte": (d: { combattantId: string; garder: boolean }, reponse: (r: Reponse) => void) => void;
   "combat:reaction": (d: { combattantId: string }, reponse: (r: Reponse) => void) => void;
   "combat:course": (d: { combattantId: string; course: boolean }, reponse: (r: Reponse) => void) => void;
   "mj:revelerJet": (demande: { id: number }, reponse: (r: Reponse) => void) => void;

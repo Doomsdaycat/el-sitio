@@ -8,9 +8,11 @@ import {
   attendre,
   carteCourante,
   CARTES_MAX_PAR_COMBATTANT,
+  cartesGardees,
   choisirCarteSurprise,
   combatVide,
   ErreurCombat,
+  garderCarte,
   NOM_COMBATTANT_MAX,
   reagir,
   retournerCarte,
@@ -23,6 +25,8 @@ import {
 import { distanceMetres, type Case } from "../shared/carte.ts";
 import type { MessagesClient, MessagesServeur, Reponse } from "../shared/messages.ts";
 import { base } from "./base.ts";
+import { diffuserFiche } from "./fiches-socket.ts";
+import { enregistrerFiche, lireFiche } from "./fiches.ts";
 import type { Participant } from "./partie.ts";
 import { etatSelonPs, pionsInvisiblesPourJoueurs } from "./scenes.ts";
 import { salleJoueurs, salleMj } from "./salles.ts";
@@ -347,10 +351,41 @@ export function brancherCombat(io: Io, socket: SocketBrumeland, partieId: number
           `Tout le monde n'a pas encore joué (carte ${restante.valeur}${qui?.type === "pnj" ? ` : ${qui.nom}` : ""}).`,
         );
       }
-      const tire = tirerInitiative(c, hasard, c.phase === "surprise" ? c.choixSurprise : {});
+      // Vétéran : ceux qui gardent leur carte la conservent, contre 1 PV (personnage joueur).
+      // Un joueur sans PV restant tire normalement.
+      const retenus = (c.gardes ?? []).filter((id) => {
+        const x = c.combattants.find((y) => y.id === id);
+        if (!x || x.type !== "pj" || x.joueurId === null) return !!x;
+        return (lireFiche(partieId, x.joueurId)?.pvActuels ?? 0) >= 1;
+      });
+      const choisies = c.phase === "surprise" ? c.choixSurprise : c.phase === "round" ? cartesGardees(c, retenus) : {};
+      const tire = tirerInitiative(c, hasard, choisies);
+      // Tirage réussi : le PV de chaque Vétéran est retiré de sa fiche.
+      for (const id of Object.keys(c.phase === "round" ? choisies : {})) {
+        const x = c.combattants.find((y) => y.id === id);
+        const fiche = x?.type === "pj" && x.joueurId !== null ? lireFiche(partieId, x.joueurId) : undefined;
+        if (!fiche) continue;
+        const apres = { ...fiche, pvActuels: Math.max(0, fiche.pvActuels - 1) };
+        enregistrerFiche(partieId, apres);
+        diffuserFiche(io, partieId, apres);
+      }
       // La surprise ne vaut que pour le premier round.
       return { ...tire, combattants: tire.combattants.map((x) => ({ ...x, surprise: false })) };
     }, { mj: true }),
+  );
+
+  // Vétéran : garder sa carte au prochain tirage (le joueur pour son personnage, ou le MJ).
+  socket.on(
+    "combat:garderCarte",
+    agir((c, d: { combattantId: string; garder: boolean }) => {
+      const x = verifierSien(c, String(d?.combattantId));
+      const garder = d?.garder === true;
+      if (garder && x.type === "pj" && x.joueurId !== null) {
+        const fiche = lireFiche(partieId, x.joueurId);
+        if (!fiche || fiche.pvActuels < 1) throw new ErreurCombat("Il faut 1 PV pour garder sa carte (Vétéran).");
+      }
+      return garderCarte(c, x.id, garder);
+    }),
   );
 
   socket.on(

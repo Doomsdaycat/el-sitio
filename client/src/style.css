@@ -2538,6 +2538,7 @@ button.mode.actif {
 
 .etiquette-tour,
 .etiquette-jouee,
+.etiquette-garde,
 .etiquette-danger {
   flex-shrink: 0;
   font-size: 0.72rem;
@@ -3006,4 +3007,19 @@ button.titre-bloc {
 
 .combat-vide .combat-vide-ligne {
   flex: 1;
+}
+
+/* Vétéran : garder sa carte au prochain round. */
+.etiquette-garde {
+  color: var(--accent);
+  border-style: dashed;
+}
+
+label.case.garder-carte {
+  font-size: 0.85rem;
+  align-items: flex-start;
+}
+
+.ligne-ordre-detail label.case.garder-carte {
+  flex-basis: 100%;
 }

@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import {
   attendre,
   carteCourante,
+  cartesGardees,
   cartesDe,
   cartesPourAttendre,
   choisirCarteSurprise,
@@ -12,6 +13,7 @@ import {
   decouperTrace,
   deplacementRestant,
   ErreurCombat,
+  garderCarte,
   reagir,
   retournerCarte,
   surpriseEnAttente,
@@ -174,5 +176,34 @@ describe("Trace au-delà du déplacement autorisé", () => {
 
   it("sans limite connue : rien ne dépasse", () => {
     assert.equal(decouperTrace([{ col: 0, lig: 0 }, p(20, 0)], null).morceaux[0].depasse, false);
+  });
+});
+
+describe("Vétéran : garder sa carte", () => {
+  const debut = (): Combat =>
+    tirerInitiative({ ...combatVide(), combattants: [combattant("a"), combattant("b"), combattant("monstre", { type: "pnj", nbCartes: 2 })] }, sansMelange);
+
+  it("la carte gardée reste la même au round suivant, les autres sont retirées", () => {
+    const c = debut();
+    const carteA = cartesDe(c, "a")[0].valeur;
+    const garde = garderCarte(c, "a", true);
+    assert.deepEqual(garde.gardes, ["a"]);
+    for (let essai = 0; essai < 20; essai++) {
+      const suivant = tirerInitiative(garde, hasardReel, cartesGardees(garde, garde.gardes ?? []));
+      assert.equal(cartesDe(suivant, "a")[0].valeur, carteA);
+      assert.equal(new Set(suivant.cartes.map((x) => x.valeur)).size, suivant.cartes.length, "deux fois la même carte");
+      assert.deepEqual(suivant.gardes, [], "le choix ne vaut que pour un tirage");
+    }
+  });
+
+  it("on peut changer d'avis avant le tirage", () => {
+    const c = garderCarte(garderCarte(debut(), "a", true), "a", false);
+    assert.deepEqual(c.gardes, []);
+  });
+
+  it("pas avec plusieurs cartes par round, ni hors d'un round", () => {
+    assert.throws(() => garderCarte(debut(), "monstre", true), ErreurCombat);
+    const preparation = { ...combatVide(), combattants: [combattant("a")] };
+    assert.throws(() => garderCarte(preparation, "a", true), ErreurCombat);
   });
 });

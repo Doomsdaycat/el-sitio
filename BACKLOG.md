@@ -50,6 +50,7 @@ Statuts : **à faire** · **en cours** · **fait** · **plus tard** (mis de côt
 | Monstres et PNJ avec leur fiche, éditeur de PNJ | à faire | PS, armure, Férocité (= nombre de cartes d'initiative), table d'attaques 1D6 sans la même attaque deux fois de suite (le 6 devient 1). Bibliothèque réutilisable d'une scène à l'autre. |
 | Sorts | à faire | Niveau de puissance, PV retirés automatiquement ; Démon : table des incidents magiques ; Dragon : les trois choix proposés. |
 | Tables aléatoires | à faire | Rencontres, butin, blessures graves, terreur, lancées par le serveur, résultat dans le journal. |
+| Vétéran dans le combat | fait | 26 novembre : garder sa carte au prochain tirage, 1 PV retiré au tirage. |
 | Jet libre à repenser | plus tard | Mis de côté le 19 novembre (dés qui s'additionnent au clic : annulé, sujet à reprendre). |
 
 ## Carte

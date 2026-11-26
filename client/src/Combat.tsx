@@ -248,7 +248,7 @@ function Ordre(props: { combat: DonneesCombat; moiId: number; estMj: boolean; em
         const rang = siennes.length > 1 ? ` (${siennes.findIndex((s) => s.valeur === carte.valeur) + 1}/${siennes.length})` : "";
         const f = fiche(x);
         const reglerFiche = !!f && (estMj || x.joueurId === moiId);
-        const aDetail = reglerFiche || (estMj && (!!x.ps || x.type === "pj"));
+        const aDetail = reglerFiche || estMj;
         const ouverte = aDetail && deplie === `${carte.valeur}`;
         const estCourante = courante?.valeur === carte.valeur;
         const estMoi = x.type === "pj" && x.joueurId === moiId;
@@ -274,6 +274,11 @@ function Ordre(props: { combat: DonneesCombat; moiId: number; estMj: boolean; em
             ) : carte.attendue ? (
               <span className="etiquette-jouee">a attendu</span>
             ) : null}
+            {(combat.gardes ?? []).includes(x.id) && (
+              <span className="etiquette-garde" title="Vétéran : garde sa carte au prochain round">
+                🎖 garde
+              </span>
+            )}
             {aTerre && <span className="etiquette-danger">à terre</span>}
             {horsCombat && <span className="etiquette-danger">mort</span>}
           </>
@@ -326,6 +331,7 @@ function Ordre(props: { combat: DonneesCombat; moiId: number; estMj: boolean; em
                 {estMj && x.type === "pj" && (
                   <DetailJoueurMj combat={combat} combattant={x} deplacementFiche={f ? deplacement(f) : null} emettre={emettre} />
                 )}
+                {estMj && <GarderCarte combat={combat} combattant={x} emettre={emettre} pour={nom(x)} />}
               </div>
             )}
           </li>
@@ -371,6 +377,33 @@ function DetailJoueurMj(props: {
         </button>
       )}
     </>
+  );
+}
+
+/**
+ * Capacité héroïque Vétéran : garder sa carte au prochain tirage au lieu d'en tirer une nouvelle
+ * (1 PV, retiré au moment du tirage). Seulement avec une seule carte par round.
+ */
+function GarderCarte(props: { combat: DonneesCombat; combattant: Combattant; emettre: Emettre; pour?: string }) {
+  const { combat, combattant, emettre, pour } = props;
+  const siennes = cartesDe(combat, combattant.id);
+  if (combat.phase !== "round" || combattant.nbCartes !== 1 || siennes.length !== 1) return null;
+  const garde = (combat.gardes ?? []).includes(combattant.id);
+  return (
+    <label
+      className="case garder-carte"
+      title="Capacité héroïque Vétéran : au prochain round, garder cette carte au lieu d'en tirer une nouvelle (1 PV, retiré au tirage)"
+    >
+      <input
+        type="checkbox"
+        checked={garde}
+        onChange={(e) => emettre("combat:garderCarte", { combattantId: combattant.id, garder: e.target.checked })}
+      />
+      <span>
+        🎖 Vétéran : {pour ? `${pour} garde` : "garder"} {pour ? "sa" : "ma"} carte ({siennes[0].valeur}) au prochain round
+        <span className="discret"> · 1 PV</span>
+      </span>
+    </label>
   );
 }
 
@@ -436,6 +469,7 @@ function MesActions(props: { combat: DonneesCombat; moiId: number; estMj: boolea
       )}
 
       {moi && combat.phase === "round" && <MonDeplacement combat={combat} combattant={moi} emettre={emettre} fiche={fiche(moi)} />}
+      {moi && !estMj && <GarderCarte combat={combat} combattant={moi} emettre={emettre} />}
       {/* MJ : pendant le tour d'un joueur, il peut jouer à sa place (course, réaction, déplacement). */}
       {estMj && duTour?.type === "pj" && combat.phase === "round" && (
         <MonDeplacement combat={combat} combattant={duTour} emettre={emettre} fiche={fiche(duTour)} pour={nom(duTour)} />
