@@ -216,6 +216,10 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   `
   ALTER TABLE pion ADD COLUMN absent INTEGER NOT NULL DEFAULT 0;
   `,
+  // Fin de séance en cours (questions de progression, jets de progression), en JSON.
+  `
+  ALTER TABLE partie ADD COLUMN fin_seance TEXT;
+  `,
 ];
 
 /** Nombre de migrations : la version du schéma d'une base à jour. */

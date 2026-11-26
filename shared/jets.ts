@@ -38,6 +38,13 @@ export interface ResultatCompetence {
   demon: boolean;
   /** Jet lancé depuis la fiche : état qui a ajouté un fléau (compté dans `fleaux`). */
   fleauEtat?: IdEtat | null;
+  /**
+   * Jet d'une compétence lancé depuis la fiche : fiche et marqueur concernés (pour cocher le
+   * marqueur de progression sur un Dragon ou un Démon, y compris après avoir forcé la chance).
+   */
+  marqueur?: { joueurId: number; cle: string } | null;
+  /** Dragon ou Démon : le marqueur de progression a été coché sur la fiche. */
+  marqueurCoche?: boolean;
 }
 
 /** Un terme d'une formule libre : « 2D6 », « D3 » ou un nombre fixe. */
@@ -62,7 +69,13 @@ export interface ResultatLibre {
   total: number;
 }
 
-export type Resultat = ResultatCompetence | ResultatLibre;
+/** Jets de progression de fin de séance : une ligne par marqueur. */
+export interface ResultatProgression {
+  type: "progression";
+  lignes: { nom: string; avant: number; de: number; apres: number }[];
+}
+
+export type Resultat = ResultatCompetence | ResultatLibre | ResultatProgression;
 
 /** Une ligne du journal, telle que le serveur l'envoie. */
 export interface EntreeJournal {

@@ -124,6 +124,11 @@ export interface Fiche {
   textes: Record<IdTexte, string>;
   /** Capacités héroïques suivies par l'outil (cochées sur la fiche). */
   heroiques: IdHeroique[];
+  /**
+   * Marqueurs de progression cochés pendant la séance : identifiant d'une compétence, ou
+   * « ecole:<id> » pour une école de magie. Effacés après les jets de progression.
+   */
+  marqueurs: string[];
 }
 
 export function ficheVide(joueurId: number): Fiche {
@@ -141,6 +146,7 @@ export function ficheVide(joueurId: number): Fiche {
     ecoles: [],
     textes: { capacites: "", armes: "", inventaire: "", notes: "" },
     heroiques: [],
+    marqueurs: [],
   };
 }
 
@@ -214,7 +220,8 @@ export type ModificationFiche =
   | { champ: "ecole"; id: string; nom: string; niveau: number }
   | { champ: "retirerEcole"; id: string }
   | { champ: "texte"; id: IdTexte; valeur: string }
-  | { champ: "heroique"; id: IdHeroique; actif: boolean };
+  | { champ: "heroique"; id: IdHeroique; actif: boolean }
+  | { champ: "marqueur"; cle: string; actif: boolean };
 
 export class ErreurFiche extends Error {}
 
@@ -315,6 +322,12 @@ export function appliquerModification(
       f.heroiques = m.actif === true ? [...sans, m.id] : sans;
       break;
     }
+    case "marqueur": {
+      if (!cleMarqueurValide(f, m.cle)) throw new ErreurFiche("Compétence inconnue.");
+      const sans = (f.marqueurs ?? []).filter((c) => c !== m.cle);
+      f.marqueurs = m.actif === true ? [...sans, m.cle] : sans;
+      break;
+    }
     case "retirerEcole":
       f.ecoles = f.ecoles.filter((e) => e.id !== m.id);
       break;
@@ -364,4 +377,76 @@ export function preparerJetFiche(
     return { libelle: e.nom, valeur: e.niveau, etat: etatGenant(f, "INT") };
   }
   throw new ErreurFiche("Jet inconnu.");
+}
+
+// ---------------------------------------------------------------------------
+// Marqueurs et jets de progression (fin de séance)
+
+/** Les 5 questions du livre, posées en fin de séance (la dernière relève d'une règle facultative). */
+export const QUESTIONS_FIN_SEANCE = [
+  "Avez-vous participé à la session de jeu ?",
+  "Avez-vous exploré un nouveau lieu ?",
+  "Avez-vous vaincu un ou plusieurs adversaires dangereux ?",
+  "Avez-vous surmonté un obstacle sans utiliser la force ?",
+  "Avez-vous cédé à votre faiblesse ?",
+] as const;
+
+/** Une compétence ne dépasse jamais 18 par la progression. */
+export const PROGRESSION_MAX = 18;
+
+/** Marqueur d'un jet lancé depuis la fiche (compétence ou école de magie ; pas une caractéristique). */
+export function cleMarqueur(cible: CibleJetFiche): string | null {
+  if (cible?.type === "competence") return cible.id;
+  if (cible?.type === "ecole") return `ecole:${cible.id}`;
+  return null;
+}
+
+export function cleMarqueurValide(f: Fiche, cle: unknown): cle is string {
+  if (typeof cle !== "string") return false;
+  if (cle.startsWith("ecole:")) return f.ecoles.some((e) => `ecole:${e.id}` === cle);
+  return COMPETENCES.some((c) => c.id === cle);
+}
+
+/** Nom et niveau actuel de la compétence (ou école) d'un marqueur. */
+export function competenceDuMarqueur(f: Fiche, cle: string): { nom: string; niveau: number } | null {
+  if (cle.startsWith("ecole:")) {
+    const e = f.ecoles.find((x) => `ecole:${x.id}` === cle);
+    return e ? { nom: e.nom, niveau: e.niveau } : null;
+  }
+  const c = COMPETENCES.find((x) => x.id === cle);
+  return c ? { nom: c.nom, niveau: niveauCompetence(f, c.id).niveau } : null;
+}
+
+/** Une ligne de résultat d'un jet de progression. */
+export interface LigneProgression {
+  nom: string;
+  avant: number;
+  de: number;
+  apres: number;
+}
+
+/**
+ * Jets de progression : 1D20 par marqueur ; si le dé dépasse le niveau actuel, il monte de 1
+ * (18 au plus). Les marqueurs sont ensuite effacés. `d20()` renvoie un entier de 1 à 20.
+ */
+export function jetsDeProgression(avant: Fiche, d20: () => number): { fiche: Fiche; lignes: LigneProgression[] } {
+  const f: Fiche = structuredClone(avant);
+  const lignes: LigneProgression[] = [];
+  for (const cle of f.marqueurs ?? []) {
+    const comp = competenceDuMarqueur(f, cle);
+    if (!comp) continue;
+    const de = d20();
+    const apres = de > comp.niveau ? Math.min(PROGRESSION_MAX, comp.niveau + 1) : comp.niveau;
+    if (apres !== comp.niveau) {
+      if (cle.startsWith("ecole:")) {
+        const e = f.ecoles.find((x) => `ecole:${x.id}` === cle);
+        if (e) e.niveau = apres;
+      } else {
+        f.competences[cle as IdCompetence] = apres;
+      }
+    }
+    lignes.push({ nom: comp.nom, avant: comp.niveau, de, apres });
+  }
+  f.marqueurs = [];
+  return { fiche: f, lignes };
 }

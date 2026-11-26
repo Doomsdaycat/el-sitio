@@ -165,6 +165,29 @@ function BoutonJet(p: {
   );
 }
 
+/**
+ * Marqueur de progression d'une compétence : coché tout seul sur un Dragon ou un Démon (jet
+ * depuis la fiche), ou à la main. Effacé après les jets de progression de fin de séance.
+ */
+function CaseMarqueur(p: { cle: string; nom: string; fiche: Fiche; modifiable: boolean; modifier: (m: ModificationFiche) => void }) {
+  const coche = marqueursDe(p.fiche).includes(p.cle);
+  return (
+    <button
+      type="button"
+      className={coche ? "case-marqueur coche" : "case-marqueur"}
+      disabled={!p.modifiable}
+      aria-pressed={coche}
+      aria-label={`Marqueur de progression : ${p.nom}`}
+      title={coche ? "Marqueur de progression coché (jet de progression en fin de séance)" : "Marqueur de progression"}
+      onClick={() => p.modifier({ champ: "marqueur", cle: p.cle, actif: !coche })}
+    >
+      {coche ? "✓" : ""}
+    </button>
+  );
+}
+
+const marqueursDe = (f: Fiche) => f.marqueurs ?? [];
+
 function LigneCompetence(p: {
   c: (typeof COMPETENCES)[number];
   fiche: Fiche;
@@ -176,6 +199,7 @@ function LigneCompetence(p: {
   const etat = etatGenant(fiche, c.carac);
   return (
     <li className="ligne-competence">
+      <CaseMarqueur cle={c.id} nom={c.nom} fiche={fiche} modifiable={lancer !== null} modifier={modifier} />
       <BoutonJet cible={{ type: "competence", id: c.id }} titre={`Lancer ${c.nom} (${niveau})`} lancer={lancer}>
         {c.nom}
       </BoutonJet>
@@ -428,7 +452,8 @@ function FicheVue(props: {
         <h3>Compétences</h3>
         <p className="discret petit">
           {modifiable ? "Clique sur une compétence pour lancer le dé. " : ""}
-          Un niveau vide vaut la chance de base (en gris).
+          Un niveau vide vaut la chance de base (en gris). La case ✓ est le marqueur de progression,
+          coché tout seul sur un Dragon ou un Démon.
         </p>
         <div className="fiche-competences">
           <ul>
@@ -447,6 +472,7 @@ function FicheVue(props: {
             <ul>
               {fiche.ecoles.map((e) => (
                 <li key={e.id} className="ligne-competence">
+                  <CaseMarqueur cle={`ecole:${e.id}`} nom={e.nom} fiche={fiche} modifiable={modifiable} modifier={modifier} />
                   <BoutonJet cible={{ type: "ecole", id: e.id }} titre={`Lancer ${e.nom} (${e.niveau})`} lancer={lanceur}>
                     {e.nom}
                   </BoutonJet>

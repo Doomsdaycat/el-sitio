@@ -8,7 +8,7 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 ## Ordre proposé (mis à jour le 26 novembre 2026)
 
 1. Séance test avec un cobaye, retrait de la protection Cloudflare Access, icône et nom de la page, puis finitions de l'interface (R3) et « Voir en joueur ».
-2. Marqueurs de progression et « Fin de séance », puis jet contre la mort. → **v1**
+2. Jet contre la mort. → **v1**
 3. Design system et nettoyage du code.
 4. Fiche de personnage améliorée (armes, armure, inventaire), attaques depuis la fiche, puis création de personnage.
 5. Monstres et PNJ avec leur fiche, bibliothèque, puis présentation d'un PNJ aux joueurs.
@@ -38,7 +38,6 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 
 | Idée | Statut | Notes |
 |---|---|---|
-| Marqueurs de progression et « Fin de séance » | à faire | Case cochée toute seule sur un Dragon ou un Démon avec une compétence ; bouton MJ « Fin de séance » avec les 5 questions du livre ; jets de progression lancés par le serveur (1D20 au-dessus de la valeur, 18 au plus), fiche mise à jour, trace dans le journal. |
 | Jet contre la mort | à faire | Compteur 3 réussites / 3 échecs sur la fiche et dans le combat ; Dragon et Démon comptent double ; pas de chance forcée ; dégâts reçus à 0 PS = un échec ; survie : 1D6 PS rendus. |
 | Plusieurs personnages par joueur, avec un personnage actif | à faire | Un joueur crée plusieurs fiches (remplaçant après une mort, compagnon d'armes, partie ponctuelle) et choisit lequel est actif : c'est lui qui a le pion dans les scènes, qui entre en combat et pour qui partent les jets en un clic. Les autres fiches restent visibles. Demande de revoir le lien « une fiche = un joueur » (pion, combat, jets « pour » un joueur). |
 | Création de personnage pas à pas | à faire | Famille, profession, âge, caractéristiques, compétences, équipement de départ, guidés étape par étape et calculés par l'outil. Après la fiche améliorée. |

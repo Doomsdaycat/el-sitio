@@ -28,6 +28,14 @@ export interface Invitation {
   dejaVenu: boolean;
 }
 
+/**
+ * Fin de séance en cours : pour chaque joueur (par son numéro), s'il a répondu aux questions
+ * et s'il a lancé ses jets de progression. null : pas de fin de séance en cours.
+ */
+export interface FinSeance {
+  joueurs: Record<string, { repondu: boolean; lance: boolean }>;
+}
+
 /** Une partie du serveur, telle que le MJ la voit dans son menu des parties. Réservé au MJ. */
 export interface PartieMj {
   id: number;
@@ -108,6 +116,8 @@ export interface MessagesServeur {
   exclu: () => void;
   /** Toutes les parties du serveur (MJ seulement), la principale en tête. */
   parties: (liste: PartieMj[]) => void;
+  /** Fin de séance ouverte (questions et jets de progression), ou null. */
+  finSeance: (f: FinSeance | null) => void;
   /** La partie vient d'être renommée par le MJ. */
   "partie:nom": (nom: string) => void;
 }
@@ -122,6 +132,12 @@ export interface MessagesClient {
   "mj:dupliquerPartie": (demande: { id: number }, reponse: (r: Reponse) => void) => void;
   /** Supprime une autre partie que celle qu'on a ouverte (jamais la dernière). */
   "mj:supprimerPartie": (demande: { id: number }, reponse: (r: Reponse) => void) => void;
+  /** MJ : ouvrir ou clore la fin de séance. */
+  "mj:finSeance": (demande: { ouvrir: boolean }, reponse: (r: Reponse) => void) => void;
+  /** Réponses aux questions de fin de séance : un marqueur par « oui » (compétences choisies). */
+  "progression:repondre": (demande: { joueurId: number; cles: string[] }, reponse: (r: Reponse) => void) => void;
+  /** Jets de progression d'un personnage (le joueur pour lui, ou le MJ). */
+  "progression:lancer": (demande: { joueurId: number }, reponse: (r: Reponse) => void) => void;
   "mj:creerInvitation": (demande: { etiquette: string }, reponse: (r: Reponse) => void) => void;
   "mj:supprimerInvitation": (demande: { id: number }, reponse: (r: Reponse) => void) => void;
   /** Nouvel ordre des invitations : tous les identifiants de joueurs, du haut vers le bas. */

@@ -9,6 +9,7 @@ import {
   deplacement,
   ErreurFiche,
   ficheVide,
+  jetsDeProgression,
   possede,
   niveauCompetence,
   preparerJetFiche,
@@ -152,5 +153,53 @@ describe("Capacités héroïques suivies par l'outil", () => {
 
   it("capacité inconnue : refusée", () => {
     assert.throws(() => modifier(ficheVide(1), { champ: "heroique", id: "inconnue" as "veteran", actif: true }), ErreurFiche);
+  });
+});
+
+describe("Marqueurs et jets de progression", () => {
+  const avecMarqueurs = () =>
+    modifier(
+      ficheVide(1),
+      { champ: "competence", id: "discretion", valeur: 12 },
+      { champ: "competence", id: "esquive", valeur: 18 },
+      { champ: "marqueur", cle: "discretion", actif: true },
+      { champ: "marqueur", cle: "esquive", actif: true },
+    );
+
+  it("dé au-dessus du niveau : +1 ; égal ou en dessous : rien ; marqueurs effacés", () => {
+    const des = [13, 12];
+    const { fiche, lignes } = jetsDeProgression(
+      modifier(avecMarqueurs(), { champ: "marqueur", cle: "esquive", actif: false }, { champ: "marqueur", cle: "esquive", actif: true }),
+      () => des.shift()!,
+    );
+    assert.deepEqual(
+      lignes.map((l) => [l.nom, l.avant, l.de, l.apres]),
+      [
+        ["Discrétion", 12, 13, 13],
+        ["Esquive", 18, 12, 18],
+      ],
+    );
+    assert.equal(fiche.competences.discretion, 13);
+    assert.deepEqual(fiche.marqueurs, []);
+  });
+
+  it("jamais au-delà de 18, et une compétence de base devient un niveau noté", () => {
+    const f = modifier(ficheVide(1), { champ: "marqueur", cle: "esquive", actif: true });
+    const { fiche, lignes } = jetsDeProgression(f, () => 20);
+    assert.equal(lignes[0].apres, lignes[0].avant + 1);
+    assert.equal(fiche.competences.esquive, lignes[0].apres);
+    const max = modifier(ficheVide(1), { champ: "competence", id: "esquive", valeur: 18 }, { champ: "marqueur", cle: "esquive", actif: true });
+    assert.equal(jetsDeProgression(max, () => 20).fiche.competences.esquive, 18);
+  });
+
+  it("école de magie : marqueur et progression", () => {
+    const f = modifier(ficheVide(1), { champ: "ajouterEcole", nom: "Élémentalisme", niveau: 9 });
+    const id = f.ecoles[0].id;
+    const coche = modifier(f, { champ: "marqueur", cle: `ecole:${id}`, actif: true });
+    assert.equal(jetsDeProgression(coche, () => 15).fiche.ecoles[0].niveau, 10);
+  });
+
+  it("marqueur inconnu : refusé", () => {
+    assert.throws(() => modifier(ficheVide(1), { champ: "marqueur", cle: "inconnue", actif: true }), ErreurFiche);
   });
 });

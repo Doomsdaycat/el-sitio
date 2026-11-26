@@ -3038,3 +3038,139 @@ label.case.garder-carte {
 .ligne-ordre-detail label.case.garder-carte {
   flex-basis: 100%;
 }
+
+/* --- Progression : marqueurs sur la fiche, fin de séance --- */
+
+button.case-marqueur {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 1.05rem;
+  height: 1.05rem;
+  padding: 0;
+  font-size: 0.75rem;
+  line-height: 1;
+  color: var(--accent-texte);
+  background: transparent;
+  border: 1px solid var(--bordure);
+  border-radius: 3px;
+}
+
+button.case-marqueur.coche {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+button.case-marqueur:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.lignes-progression {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.lignes-progression li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.lignes-progression li.progresse strong {
+  color: var(--ok);
+}
+
+.voile-fin-seance {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 55%);
+}
+
+.fenetre-fin-seance {
+  width: min(36rem, 100%);
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  display: grid;
+  gap: 0.75rem;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 50%);
+}
+
+.fenetre-fin-seance > p,
+.fenetre-fin-seance > button {
+  margin: 0;
+}
+
+.fenetre-fin-seance > button {
+  justify-self: start;
+}
+
+.entete-fin-seance {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.entete-fin-seance h2 {
+  margin: 0;
+  margin-right: auto;
+}
+
+.entete-fin-seance button {
+  padding: 0.1rem 0.6rem;
+}
+
+.questions-fin-seance {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.questions-fin-seance li {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.avancement-fin-seance {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.avancement-fin-seance li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--bordure);
+}
+
+.nom-avancement {
+  flex: 1;
+  min-width: 0;
+}
+
+.avancement-fin-seance button {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+button.rappel-fin-seance {
+  position: fixed;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+}
