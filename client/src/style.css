@@ -956,6 +956,21 @@ select {
   min-width: 0;
 }
 
+/* Capacités héroïques que l'outil connaît (cases à cocher). */
+.fiche-heroiques {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--bordure);
+  border-radius: 6px;
+}
+
+.titre-heroiques {
+  font-size: 0.85rem;
+  color: var(--discret);
+}
+
 .fiche-textes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));

@@ -23,6 +23,7 @@ import {
   type Combattant,
 } from "../shared/combat.ts";
 import { distanceMetres, type Case } from "../shared/carte.ts";
+import { possede } from "../shared/fiche.ts";
 import type { MessagesClient, MessagesServeur, Reponse } from "../shared/messages.ts";
 import { base } from "./base.ts";
 import { diffuserFiche } from "./fiches-socket.ts";
@@ -355,8 +356,9 @@ export function brancherCombat(io: Io, socket: SocketBrumeland, partieId: number
       // Un joueur sans PV restant tire normalement.
       const retenus = (c.gardes ?? []).filter((id) => {
         const x = c.combattants.find((y) => y.id === id);
-        if (!x || x.type !== "pj" || x.joueurId === null) return !!x;
-        return (lireFiche(partieId, x.joueurId)?.pvActuels ?? 0) >= 1;
+        if (!x || x.type !== "pj" || x.joueurId === null) return false;
+        const fiche = lireFiche(partieId, x.joueurId);
+        return possede(fiche, "veteran") && (fiche?.pvActuels ?? 0) >= 1;
       });
       const choisies = c.phase === "surprise" ? c.choixSurprise : c.phase === "round" ? cartesGardees(c, retenus) : {};
       const tire = tirerInitiative(c, hasard, choisies);
@@ -380,9 +382,11 @@ export function brancherCombat(io: Io, socket: SocketBrumeland, partieId: number
     agir((c, d: { combattantId: string; garder: boolean }) => {
       const x = verifierSien(c, String(d?.combattantId));
       const garder = d?.garder === true;
-      if (garder && x.type === "pj" && x.joueurId !== null) {
-        const fiche = lireFiche(partieId, x.joueurId);
-        if (!fiche || fiche.pvActuels < 1) throw new ErreurCombat("Il faut 1 PV pour garder sa carte (Vétéran).");
+      if (garder) {
+        // Seul un personnage joueur dont la fiche a la capacité Vétéran cochée.
+        const fiche = x.type === "pj" && x.joueurId !== null ? lireFiche(partieId, x.joueurId) : undefined;
+        if (!possede(fiche, "veteran")) throw new ErreurCombat("Seul un personnage avec la capacité Vétéran (cochée sur sa fiche) garde sa carte.");
+        if (fiche!.pvActuels < 1) throw new ErreurCombat("Il faut 1 PV pour garder sa carte (Vétéran).");
       }
       return garderCarte(c, x.id, garder);
     }),

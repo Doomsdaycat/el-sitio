@@ -9,6 +9,7 @@ import {
   deplacement,
   ErreurFiche,
   ficheVide,
+  possede,
   niveauCompetence,
   preparerJetFiche,
   psMax,
@@ -139,5 +140,17 @@ describe("Jets depuis la fiche", () => {
   it("école de magie : son niveau, fléau si Furieux (INT)", () => {
     const f = modifier(ficheVide(1), { champ: "ajouterEcole", nom: "Mentalisme", niveau: 11 }, { champ: "etat", etat: "furieux", actif: true });
     assert.deepEqual(preparerJetFiche(f, { type: "ecole", id: "e1" }), { libelle: "Mentalisme", valeur: 11, etat: "furieux" });
+  });
+});
+
+describe("Capacités héroïques suivies par l'outil", () => {
+  it("cocher puis décocher Vétéran", () => {
+    const f = modifier(ficheVide(1), { champ: "heroique", id: "veteran", actif: true });
+    assert.equal(possede(f, "veteran"), true);
+    assert.equal(possede(modifier(f, { champ: "heroique", id: "veteran", actif: false }), "veteran"), false);
+  });
+
+  it("capacité inconnue : refusée", () => {
+    assert.throws(() => modifier(ficheVide(1), { champ: "heroique", id: "inconnue" as "veteran", actif: true }), ErreurFiche);
   });
 });

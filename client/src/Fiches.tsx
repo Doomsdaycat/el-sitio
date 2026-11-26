@@ -22,6 +22,7 @@ import {
   pvMax,
   TEXTE_COURT_MAX,
   TEXTE_LONG_MAX,
+  HEROIQUES,
   TEXTES,
   type CibleJetFiche,
   type Fiche,
@@ -503,6 +504,24 @@ function FicheVue(props: {
             )}
           </div>
         </div>
+      </section>
+
+      <section className="fiche-heroiques">
+        <span className="titre-heroiques">Capacités héroïques suivies par l'outil</span>
+        {HEROIQUES.map((h) => (
+          <label key={h.id} className="case">
+            <input
+              type="checkbox"
+              checked={fiche.heroiques.includes(h.id)}
+              disabled={!modifiable}
+              onChange={(e) => modifier({ champ: "heroique", id: h.id, actif: e.target.checked })}
+            />
+            <span>
+              <strong>{h.nom}</strong> <span className="discret">: {h.effet}</span>
+            </span>
+          </label>
+        ))}
+        <span className="discret petit">Les autres capacités s'écrivent dans « Capacités et sorts ».</span>
       </section>
 
       <section className="fiche-textes">

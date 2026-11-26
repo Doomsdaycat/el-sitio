@@ -92,6 +92,15 @@ export const TEXTE_LONG_MAX = 5000;
 export const ECOLES_MAX = 6;
 
 /** École de magie : compétence secondaire (INT), sans chance de base. */
+/**
+ * Capacités héroïques que l'outil connaît (il en tient compte en jeu). Les autres s'écrivent
+ * en texte libre dans « Capacités et sorts ».
+ */
+export const HEROIQUES = [
+  { id: "veteran", nom: "Vétéran", effet: "garder sa carte d'initiative au round suivant (1 PV)" },
+] as const;
+export type IdHeroique = (typeof HEROIQUES)[number]["id"];
+
 export interface Ecole {
   id: string;
   nom: string;
@@ -113,6 +122,8 @@ export interface Fiche {
   competences: Partial<Record<IdCompetence, number>>;
   ecoles: Ecole[];
   textes: Record<IdTexte, string>;
+  /** Capacités héroïques suivies par l'outil (cochées sur la fiche). */
+  heroiques: IdHeroique[];
 }
 
 export function ficheVide(joueurId: number): Fiche {
@@ -129,8 +140,12 @@ export function ficheVide(joueurId: number): Fiche {
     competences: {},
     ecoles: [],
     textes: { capacites: "", armes: "", inventaire: "", notes: "" },
+    heroiques: [],
   };
 }
+
+/** Le personnage possède-t-il cette capacité héroïque (cochée sur sa fiche) ? */
+export const possede = (f: Fiche | undefined, id: IdHeroique): boolean => !!f?.heroiques?.includes(id);
 
 // ---------------------------------------------------------------------------
 // Valeurs calculées (règles du livre, chapitre 2)
@@ -198,7 +213,8 @@ export type ModificationFiche =
   | { champ: "ajouterEcole"; nom: string; niveau: number }
   | { champ: "ecole"; id: string; nom: string; niveau: number }
   | { champ: "retirerEcole"; id: string }
-  | { champ: "texte"; id: IdTexte; valeur: string };
+  | { champ: "texte"; id: IdTexte; valeur: string }
+  | { champ: "heroique"; id: IdHeroique; actif: boolean };
 
 export class ErreurFiche extends Error {}
 
@@ -291,6 +307,12 @@ export function appliquerModification(
       if (nom === "") throw new ErreurFiche("Donne un nom à l'école de magie.");
       ecole.nom = nom;
       ecole.niveau = entier(m.niveau, NIVEAU_MIN, NIVEAU_MAX, "Niveau");
+      break;
+    }
+    case "heroique": {
+      if (!HEROIQUES.some((h) => h.id === m.id)) throw new ErreurFiche("Capacité héroïque inconnue.");
+      const sans = (f.heroiques ?? []).filter((h) => h !== m.id);
+      f.heroiques = m.actif === true ? [...sans, m.id] : sans;
       break;
     }
     case "retirerEcole":

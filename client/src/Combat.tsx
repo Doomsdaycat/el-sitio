@@ -15,7 +15,7 @@ import {
   type Combat as DonneesCombat,
   type Combattant,
 } from "../../shared/combat.ts";
-import { deplacement, psMax } from "../../shared/fiche.ts";
+import { deplacement, possede, psMax } from "../../shared/fiche.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { socket } from "./connexion.ts";
 import { useEtat } from "./etat.ts";
@@ -386,7 +386,10 @@ function DetailJoueurMj(props: {
  */
 function GarderCarte(props: { combat: DonneesCombat; combattant: Combattant; emettre: Emettre; pour?: string }) {
   const { combat, combattant, emettre, pour } = props;
+  const { fiche } = useNoms();
   const siennes = cartesDe(combat, combattant.id);
+  // Seulement pour un personnage joueur dont la fiche a la capacité Vétéran cochée.
+  if (combattant.type !== "pj" || !possede(fiche(combattant), "veteran")) return null;
   if (combat.phase !== "round" || combattant.nbCartes !== 1 || siennes.length !== 1) return null;
   const garde = (combat.gardes ?? []).includes(combattant.id);
   return (
