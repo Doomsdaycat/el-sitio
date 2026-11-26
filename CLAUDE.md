@@ -99,6 +99,10 @@ L'étape est terminée quand :
 - chacun voit qui est présent, et la liste se met à jour quand quelqu'un part ou revient ;
 - après un redémarrage du serveur, la partie et les joueurs sont toujours là.
 
+## Backlog
+
+Les idées d'évolution sont dans `BACKLOG.md` : le lire au démarrage de chaque session et le tenir à jour (statut, décisions). Les données de règles déposées par Antoine (armes improvisées, tables, monstres…) sont dans `regles/`, exclu du dépôt (le dépôt el-sitio est public).
+
 ## État d'avancement
 
 - **Étape 1 terminée** le 17 novembre 2026 (sous-étapes 1.0 à 1.8), validée : un ami s'est connecté depuis chez lui par le tunnel.

@@ -22,6 +22,8 @@ medias/
 
 # Règles de Dragonbane : texte du livre, reste uniquement sur le PC
 regles-dragonbane.md
+# Données de règles déposées par Antoine (armes improvisées, tables, monstres…) : sur le PC seulement
+regles/
 
 # Divers
 *.log
