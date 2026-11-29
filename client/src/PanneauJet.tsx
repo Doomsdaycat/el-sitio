@@ -1,5 +1,6 @@
 // Barre pour lancer les dés, en bas de la colonne de droite : jet de compétence ou jet libre, sur une ligne.
-// Les options (pour qui, faveurs et fléaux, jet secret) se déplient au besoin ;
+// Faveurs et fléaux sont toujours visibles (jet de compétence). Les options du MJ (pour qui,
+// jet secret) se déplient au besoin ;
 // repliées, celles qui sont actives restent rappelées en bref.
 // Le navigateur n'invente aucun résultat : il envoie la demande, le serveur lance.
 
@@ -128,8 +129,6 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
   const pourNom = pourId !== null ? joueurs.find((j) => j.id === pourId)?.nom : null;
   const rappel = [
     pourNom ? `pour ${pourNom}` : null,
-    mode === "competence" && faveurs > 0 ? `${faveurs} faveur${faveurs > 1 ? "s" : ""}` : null,
-    mode === "competence" && fleaux > 0 ? `${fleaux} fléau${fleaux > 1 ? "x" : ""}` : null,
     estMj && secret ? "secret" : null,
   ].filter((x): x is string => x !== null);
 
@@ -158,8 +157,8 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
             </button>
           </span>
         )}
-        {/* Un joueur en jet libre n'a pas d'options : pas de bouton. */}
-        {(estMj || mode === "competence") && (
+                {/* Options réservées au MJ (pour qui, jet secret) : les joueurs n'ont pas de bouton. */}
+        {estMj && (
           <button type="button" className="lien bouton-options" aria-expanded={options} onClick={() => setOptions((o) => !o)}>
             {options ? "Masquer les options ▴" : "Options ▾"}
             {!options && rappel.length > 0 && <span className="rappel-options"> · {rappel.join(" · ")}</span>}
@@ -199,7 +198,7 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
 
       <form onSubmit={surLancer} className="formulaire-jet">
         {/* Les options se déplient au-dessus de la ligne de lancer (la barre est en bas du bloc). */}
-        {options && (estMj || mode === "competence") && (
+        {options && estMj && (
           <div className="options-jet">
             {estMj && (
               <label>
@@ -214,18 +213,19 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
                 </select>
               </label>
             )}
-            {mode === "competence" && (
-              <div className="compteurs">
-                <Compteur nom="Faveurs" valeur={faveurs} surChangement={setFaveurs} classe="faveur" />
-                <Compteur nom="Fléaux" valeur={fleaux} surChangement={setFleaux} classe="fleau" />
-              </div>
-            )}
             {estMj && (
               <label className="case">
                 <input type="checkbox" checked={secret} onChange={(e) => setSecret(e.target.checked)} />
                 <span>Jet secret (les joueurs ne voient pas le résultat)</span>
               </label>
             )}
+          </div>
+        )}
+        {/* Jet de compétence : faveurs et fléaux toujours visibles, sur une ligne. */}
+        {mode === "competence" && (
+          <div className="compteurs-ligne">
+            <Compteur nom="Faveurs" valeur={faveurs} surChangement={setFaveurs} classe="faveur" />
+            <Compteur nom="Fléaux" valeur={fleaux} surChangement={setFleaux} classe="fleau" />
           </div>
         )}
         <div className="ligne-jet">
