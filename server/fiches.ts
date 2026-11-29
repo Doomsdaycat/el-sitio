@@ -16,6 +16,8 @@ function completer(joueurId: number, brute: Partial<Fiche>): Fiche {
     caracs: { ...vide.caracs, ...brute.caracs },
     textes: { ...vide.textes, ...brute.textes },
     heroiques: Array.isArray(brute.heroiques) ? brute.heroiques : [],
+    jetsMort: { reussites: Number(brute.jetsMort?.reussites ?? 0), echecs: Number(brute.jetsMort?.echecs ?? 0) },
+    decede: brute.decede === true,
   };
 }
 

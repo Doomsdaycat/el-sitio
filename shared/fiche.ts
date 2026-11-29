@@ -124,6 +124,10 @@ export interface Fiche {
   textes: Record<IdTexte, string>;
   /** Capacités héroïques suivies par l'outil (cochées sur la fiche). */
   heroiques: IdHeroique[];
+  /** À 0 PS : jets contre la mort réussis et ratés (remis à zéro dès que les PS remontent). */
+  jetsMort: { reussites: number; echecs: number };
+  /** Trois jets contre la mort ratés : le personnage est mort. */
+  decede: boolean;
 }
 
 export function ficheVide(joueurId: number): Fiche {
@@ -141,6 +145,8 @@ export function ficheVide(joueurId: number): Fiche {
     ecoles: [],
     textes: { capacites: "", armes: "", inventaire: "", notes: "" },
     heroiques: [],
+    jetsMort: { reussites: 0, echecs: 0 },
+    decede: false,
   };
 }
 
@@ -214,7 +220,10 @@ export type ModificationFiche =
   | { champ: "ecole"; id: string; nom: string; niveau: number }
   | { champ: "retirerEcole"; id: string }
   | { champ: "texte"; id: IdTexte; valeur: string }
-  | { champ: "heroique"; id: IdHeroique; actif: boolean };
+  | { champ: "heroique"; id: IdHeroique; actif: boolean }
+  /** À 0 PS : un échec automatique (dégâts reçus), ou correction du MJ (remise à zéro, décès annulé). */
+  | { champ: "mortDegats" }
+  | { champ: "mortRemiseAZero" };
 
 export class ErreurFiche extends Error {}
 
@@ -275,6 +284,19 @@ export function appliquerModification(
     }
     case "ps":
       f.psActuels = entier(m.valeur, 0, psMax(f), "Points de santé");
+      // PS qui remontent : fin des jets contre la mort (et le personnage n'est plus mort).
+      if (f.psActuels > 0) {
+        f.jetsMort = { reussites: 0, echecs: 0 };
+        f.decede = false;
+      }
+      break;
+    case "mortDegats":
+      if (f.psActuels > 0 || f.decede) throw new ErreurFiche("Seulement pour un personnage à 0 PS, encore en vie.");
+      Object.assign(f, compterJetMort(f, 0, 1));
+      break;
+    case "mortRemiseAZero":
+      f.jetsMort = { reussites: 0, echecs: 0 };
+      f.decede = false;
       break;
     case "pv":
       f.pvActuels = entier(m.valeur, 0, pvMax(f), "Points de volonté");
@@ -364,4 +386,63 @@ export function preparerJetFiche(
     return { libelle: e.nom, valeur: e.niveau, etat: etatGenant(f, "INT") };
   }
   throw new ErreurFiche("Jet inconnu.");
+}
+
+// ---------------------------------------------------------------------------
+// Jets contre la mort (à 0 PS)
+
+/** Trois réussites : le personnage récupère 1D6 PS ; trois échecs : il meurt. */
+export const JETS_MORT_LIMITE = 3;
+
+/** Ajoute des réussites et des échecs ; le personnage meurt au troisième échec. */
+function compterJetMort(f: Fiche, reussites: number, echecs: number): Pick<Fiche, "jetsMort" | "decede"> {
+  const jetsMort = {
+    reussites: Math.min(JETS_MORT_LIMITE, f.jetsMort.reussites + reussites),
+    echecs: Math.min(JETS_MORT_LIMITE, f.jetsMort.echecs + echecs),
+  };
+  return { jetsMort, decede: jetsMort.echecs >= JETS_MORT_LIMITE };
+}
+
+/** Issue d'un jet contre la mort, pour le journal. */
+export interface IssueJetMort {
+  reussites: number;
+  echecs: number;
+  /** « sauve » : trois réussites, PS rendus ; « mort » : trois échecs ; null : on continue. */
+  issue: "sauve" | "mort" | null;
+  psRendus: number | null;
+}
+
+/**
+ * Applique un jet contre la mort (jet de CON déjà lancé) : un Dragon compte pour deux réussites,
+ * un Démon pour deux échecs. Trois réussites : 1D6 PS rendus (`d6()`) et compteurs remis à zéro.
+ */
+export function appliquerJetMort(
+  avant: Fiche,
+  jet: { reussi: boolean; dragon: boolean; demon: boolean },
+  d6: () => number,
+): { fiche: Fiche; issue: IssueJetMort } {
+  if (avant.psActuels > 0 || avant.decede) throw new ErreurFiche("Seulement pour un personnage à 0 PS, encore en vie.");
+  const f: Fiche = structuredClone(avant);
+  const reussites = jet.dragon ? 2 : jet.reussi ? 1 : 0;
+  const echecs = jet.demon ? 2 : jet.reussi ? 0 : 1;
+  Object.assign(f, compterJetMort(f, reussites, echecs));
+  const compte = { ...f.jetsMort };
+  if (f.decede) return { fiche: f, issue: { ...compte, issue: "mort", psRendus: null } };
+  if (f.jetsMort.reussites >= JETS_MORT_LIMITE) {
+    const psRendus = Math.min(psMax(f), d6());
+    f.psActuels = psRendus;
+    f.jetsMort = { reussites: 0, echecs: 0 };
+    return { fiche: f, issue: { ...compte, issue: "sauve", psRendus } };
+  }
+  return { fiche: f, issue: { ...compte, issue: null, psRendus: null } };
+}
+
+/** Sauvé par des SOINS réussis (ou la magie) : fin des jets contre la mort, 1D6 PS rendus. */
+export function sauverLaVie(avant: Fiche, d6: () => number): { fiche: Fiche; psRendus: number } {
+  if (avant.psActuels > 0 || avant.decede) throw new ErreurFiche("Seulement pour un personnage à 0 PS, encore en vie.");
+  const f: Fiche = structuredClone(avant);
+  const psRendus = Math.min(psMax(f), d6());
+  f.psActuels = psRendus;
+  f.jetsMort = { reussites: 0, echecs: 0 };
+  return { fiche: f, psRendus };
 }

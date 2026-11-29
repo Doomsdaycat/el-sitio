@@ -32,6 +32,7 @@ import { ETATS } from "../../shared/jets.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { socket } from "./connexion.ts";
 import { apresJet, useEtat } from "./etat.ts";
+import { JetsMort } from "./JetsMort.tsx";
 
 // ---------------------------------------------------------------------------
 // Champs : on garde ce que la personne tape tant qu'elle est dans le champ,
@@ -204,8 +205,9 @@ function FicheVue(props: {
   fiche: Fiche;
   nomJoueur: string | null;
   modifiable: boolean;
+  estMj: boolean;
 }) {
-  const { fiche, nomJoueur, modifiable } = props;
+  const { fiche, nomJoueur, modifiable, estMj: estMjFiche } = props;
   const reglages = useEtat("reglages");
   const cibleOpposition = useEtat("cibleOpposition");
   const [erreur, setErreur] = useState<string | null>(null);
@@ -367,6 +369,8 @@ function FicheVue(props: {
           })}
         </div>
       </section>
+
+      <JetsMort fiche={fiche} peutLancer={modifiable} estMj={estMjFiche} />
 
       <section className="fiche-derivees">
         {(
@@ -587,6 +591,7 @@ export function Fiches({ moiId, estMj }: { moiId: number; estMj: boolean }) {
               fiche={active}
               nomJoueur={nomJoueur(active.joueurId)}
               modifiable={estMj || active.joueurId === moiId}
+              estMj={estMj}
             />
           )}
         </>

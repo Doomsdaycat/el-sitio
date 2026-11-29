@@ -8,7 +8,9 @@ import {
   chanceDeBase,
   deplacement,
   ErreurFiche,
+  appliquerJetMort,
   ficheVide,
+  sauverLaVie,
   possede,
   niveauCompetence,
   preparerJetFiche,
@@ -152,5 +154,53 @@ describe("Capacités héroïques suivies par l'outil", () => {
 
   it("capacité inconnue : refusée", () => {
     assert.throws(() => modifier(ficheVide(1), { champ: "heroique", id: "inconnue" as "veteran", actif: true }), ErreurFiche);
+  });
+});
+
+describe("Jets contre la mort", () => {
+  const aTerre = () => modifier(ficheVide(1), { champ: "carac", carac: "CON", valeur: 12 }, { champ: "ps", valeur: 0 });
+  const jet = (reussi: boolean, extra: Partial<{ dragon: boolean; demon: boolean }> = {}) => ({ reussi, dragon: false, demon: false, ...extra });
+
+  it("trois réussites : 1D6 PS rendus, compteurs remis à zéro", () => {
+    let f = aTerre();
+    f = appliquerJetMort(f, jet(true), () => 4).fiche;
+    f = appliquerJetMort(f, jet(true), () => 4).fiche;
+    const { fiche, issue } = appliquerJetMort(f, jet(true), () => 4);
+    assert.equal(issue.issue, "sauve");
+    assert.equal(issue.psRendus, 4);
+    assert.equal(fiche.psActuels, 4);
+    assert.deepEqual(fiche.jetsMort, { reussites: 0, echecs: 0 });
+  });
+
+  it("trois échecs : le personnage meurt ; un Démon compte pour deux", () => {
+    let f = appliquerJetMort(aTerre(), jet(false), () => 1).fiche;
+    const { fiche, issue } = appliquerJetMort(f, jet(false, { demon: true }), () => 1);
+    assert.equal(issue.issue, "mort");
+    assert.equal(fiche.decede, true);
+    assert.throws(() => appliquerJetMort(fiche, jet(true), () => 1), ErreurFiche);
+  });
+
+  it("un Dragon compte pour deux réussites", () => {
+    const f = appliquerJetMort(aTerre(), jet(true, { dragon: true }), () => 2).fiche;
+    assert.deepEqual(f.jetsMort, { reussites: 2, echecs: 0 });
+  });
+
+  it("dégâts reçus à 0 PS : un échec ; PS qui remontent : tout est remis à zéro", () => {
+    const f = modifier(aTerre(), { champ: "mortDegats" }, { champ: "mortDegats" });
+    assert.deepEqual(f.jetsMort, { reussites: 0, echecs: 2 });
+    const soigne = modifier(f, { champ: "ps", valeur: 3 });
+    assert.deepEqual(soigne.jetsMort, { reussites: 0, echecs: 0 });
+  });
+
+  it("sauvé par des Soins : 1D6 PS, plus de jets", () => {
+    const f = modifier(aTerre(), { champ: "mortDegats" });
+    const { fiche, psRendus } = sauverLaVie(f, () => 5);
+    assert.equal(psRendus, 5);
+    assert.equal(fiche.psActuels, 5);
+    assert.deepEqual(fiche.jetsMort, { reussites: 0, echecs: 0 });
+  });
+
+  it("pas de jet contre la mort au-dessus de 0 PS", () => {
+    assert.throws(() => appliquerJetMort(ficheVide(1), jet(true), () => 1), ErreurFiche);
   });
 });

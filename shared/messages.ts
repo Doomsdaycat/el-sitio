@@ -147,6 +147,10 @@ export interface MessagesClient {
     reponse: (r: Reponse) => void,
   ) => void;
   /** Forcer la chance sur un de ses jets ratés, en choisissant un état. */
+  /** Jet contre la mort (personnage à 0 PS) : le joueur pour lui, ou le MJ. */
+  "jet:mort": (demande: { joueurId: number }, reponse: (r: Reponse) => void) => void;
+  /** Personnage à 0 PS sauvé par des SOINS réussis (ou la magie) : 1D6 PS rendus. */
+  "mort:sauver": (demande: { joueurId: number }, reponse: (r: Reponse) => void) => void;
   "jet:forcer": (demande: { id: number; etat: IdEtat }, reponse: (r: Reponse) => void) => void;
   "fiche:modifier": (
     demande: { joueurId: number; modification: ModificationFiche },

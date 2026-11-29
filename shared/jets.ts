@@ -38,6 +38,8 @@ export interface ResultatCompetence {
   demon: boolean;
   /** Jet lancé depuis la fiche : état qui a ajouté un fléau (compté dans `fleaux`). */
   fleauEtat?: IdEtat | null;
+  /** Jet contre la mort (contre la CON, à 0 PS) : on ne peut pas forcer la chance ; compte après ce jet. */
+  contreLaMort?: { reussites: number; echecs: number; issue: "sauve" | "mort" | null; psRendus: number | null } | null;
 }
 
 /** Un terme d'une formule libre : « 2D6 », « D3 » ou un nombre fixe. */
@@ -167,7 +169,9 @@ export function peutForcer(entree: EntreeJournal): boolean {
     r !== null &&
     r.type === "competence" &&
     !r.reussi &&
-    !r.demon
+    !r.demon &&
+    // Pas de chance forcée sur un jet contre la mort.
+    !r.contreLaMort
   );
 }
 

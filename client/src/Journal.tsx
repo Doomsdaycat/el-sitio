@@ -269,7 +269,16 @@ export function Entree(props: {
         ) : (
           <DesLibre r={r} />
         )}
-        {entree.auteurId === moiId && entree.auteurRole === "joueur" && r?.type === "competence" && r.demon && (
+        {r?.type === "competence" && r.contreLaMort && (
+          <p className="note-jet">
+            {r.contreLaMort.issue === "sauve"
+              ? `Trois réussites : sauvé, ${r.contreLaMort.psRendus} PS rendu${(r.contreLaMort.psRendus ?? 0) > 1 ? "s" : ""}.`
+              : r.contreLaMort.issue === "mort"
+                ? "† Trois échecs : le personnage meurt."
+                : `Jets contre la mort : ${r.contreLaMort.reussites} réussite${r.contreLaMort.reussites > 1 ? "s" : ""}, ${r.contreLaMort.echecs} échec${r.contreLaMort.echecs > 1 ? "s" : ""}.`}
+          </p>
+        )}
+        {entree.auteurId === moiId && entree.auteurRole === "joueur" && r?.type === "competence" && r.demon && !r.contreLaMort && (
           <p className="discret note-jet">Démon : impossible de forcer la chance sur ce jet.</p>
         )}
       </div>

@@ -1,7 +1,16 @@
 // Jets de dés et journal : réception des demandes et diffusion des résultats.
 
+import { randomInt } from "node:crypto";
 import type { Server, Socket } from "socket.io";
-import { appliquerModification, ErreurFiche, preparerJetFiche, type CibleJetFiche } from "../shared/fiche.ts";
+import {
+  appliquerJetMort,
+  appliquerModification,
+  ErreurFiche,
+  etatGenant,
+  preparerJetFiche,
+  sauverLaVie,
+  type CibleJetFiche,
+} from "../shared/fiche.ts";
 import {
   BONUS_MAX,
   ETATS,
@@ -26,6 +35,7 @@ import {
 } from "./journal.ts";
 import { diffuserFiche, peutGererFiche } from "./fiches-socket.ts";
 import { enregistrerFiche, lireFiche } from "./fiches.ts";
+import { etatSelonPs } from "./scenes.ts";
 import { listerParticipants, type Participant } from "./partie.ts";
 import { salleJoueurs, salleMj, sallePartie } from "./salles.ts";
 
@@ -207,6 +217,50 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
         }
         throw erreur;
       }
+      return { ok: true };
+    }),
+  );
+
+  // Jet contre la mort : à 0 PS, un jet de CON (fléau si Malade), sans chance forcée possible.
+  // Dragon = deux réussites, Démon = deux échecs ; trois réussites rendent 1D6 PS, trois échecs tuent.
+  socket.on(
+    "jet:mort",
+    proteger((d: { joueurId: number; secret?: boolean }) => {
+      const joueurId = Number(d?.joueurId);
+      const fiche = Number.isInteger(joueurId) ? lireFiche(partieId, joueurId) : undefined;
+      if (!fiche) return { ok: false, erreur: "Cette fiche n'existe plus." };
+      if (!peutGererFiche(moi(), joueurId)) return { ok: false, erreur: "Seulement pour ton personnage." };
+      if (fiche.psActuels > 0 || fiche.decede) return { ok: false, erreur: "Seulement pour un personnage à 0 PS, encore en vie." };
+      const etat = etatGenant(fiche, "CON");
+      const resultat = jetCompetence({ valeur: fiche.caracs.CON, faveurs: 0, fleaux: etat ? 1 : 0 });
+      resultat.fleauEtat = etat;
+      const { fiche: apres, issue } = appliquerJetMort(fiche, resultat, () => randomInt(1, 7));
+      resultat.contreLaMort = issue;
+      const pour = estMj() ? lirePour(joueurId) : null;
+      if (typeof pour === "string") return { ok: false, erreur: pour };
+      enregistrerEtDiffuser("Jet contre la mort", false, resultat, pour);
+      enregistrerFiche(partieId, apres);
+      diffuserFiche(io, partieId, apres);
+      if (apres.psActuels > 0) etatSelonPs(io, partieId, { joueurId }, 0, apres.psActuels);
+      return { ok: true };
+    }),
+  );
+
+  // Sauvé par des SOINS réussis (ou la magie) : fin des jets contre la mort, 1D6 PS rendus.
+  socket.on(
+    "mort:sauver",
+    proteger((d: { joueurId: number }) => {
+      const joueurId = Number(d?.joueurId);
+      const fiche = Number.isInteger(joueurId) ? lireFiche(partieId, joueurId) : undefined;
+      if (!fiche) return { ok: false, erreur: "Cette fiche n'existe plus." };
+      if (fiche.psActuels > 0 || fiche.decede) return { ok: false, erreur: "Seulement pour un personnage à 0 PS, encore en vie." };
+      const resultat = jetLibre("1D6");
+      const { fiche: apres } = sauverLaVie(fiche, () => resultat.total);
+      const pour = lirePour(joueurId);
+      enregistrerEtDiffuser("Sauvé de la mort : PS rendus", false, resultat, typeof pour === "string" ? null : pour);
+      enregistrerFiche(partieId, apres);
+      diffuserFiche(io, partieId, apres);
+      etatSelonPs(io, partieId, { joueurId }, 0, apres.psActuels);
       return { ok: true };
     }),
   );

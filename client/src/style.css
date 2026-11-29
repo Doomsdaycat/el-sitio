@@ -3159,3 +3159,73 @@ label.case.garder-carte {
   color: var(--attente);
   border: 1px solid var(--attente);
 }
+
+/* Jets contre la mort (personnage à 0 PS), sur la fiche et dans le combat. */
+.jets-mort {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.5rem 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--erreur);
+  border-radius: 6px;
+}
+
+.jets-mort.compact {
+  margin: 0;
+  padding: 0.4rem 0.55rem;
+}
+
+.jets-mort.decede {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  color: var(--erreur);
+}
+
+.ligne-jets-mort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.titre-jets-mort {
+  font-weight: 600;
+  margin-right: auto;
+}
+
+.cases-mort {
+  display: inline-flex;
+  gap: 0.2rem;
+}
+
+.case-mort {
+  display: inline-grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  font-size: 0.75rem;
+  border: 1px solid var(--bordure);
+  border-radius: 3px;
+}
+
+.cases-mort.reussites .case-mort.pleine {
+  color: var(--accent-texte);
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
+.cases-mort.echecs .case-mort.pleine {
+  color: #fff;
+  background: var(--erreur);
+  border-color: var(--erreur);
+}
+
+.jets-mort button:not(.lien) {
+  padding: 0.25rem 0.7rem;
+}
+
+.jets-mort button.lien {
+  justify-self: start;
+}

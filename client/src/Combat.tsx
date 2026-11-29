@@ -19,6 +19,7 @@ import { deplacement, possede, psMax } from "../../shared/fiche.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { socket } from "./connexion.ts";
 import { preparerScene, useEtat } from "./etat.ts";
+import { JetsMort } from "./JetsMort.tsx";
 import { nomPersonnage } from "./noms.ts";
 
 type Emettre = (evenement: string, donnees?: object) => void;
@@ -279,7 +280,11 @@ function Ordre(props: { combat: DonneesCombat; moiId: number; estMj: boolean; em
                 🎖 garde
               </span>
             )}
-            {aTerre && <span className="etiquette-danger">à terre</span>}
+            {f?.decede ? (
+              <span className="etiquette-danger">† mort</span>
+            ) : (
+              aTerre && <span className="etiquette-danger">à terre</span>
+            )}
             {horsCombat && <span className="etiquette-danger">mort</span>}
           </>
         );
@@ -471,6 +476,10 @@ function MesActions(props: { combat: DonneesCombat; moiId: number; estMj: boolea
         </div>
       )}
 
+      {/* À 0 PS, à son tour : le jet contre la mort (le joueur, ou le MJ à sa place). */}
+      {duTour?.type === "pj" && monTour && combat.phase === "round" && fiche(duTour) && (
+        <JetsMort fiche={fiche(duTour)!} peutLancer estMj={estMj} compact />
+      )}
       {moi && combat.phase === "round" && <MonDeplacement combat={combat} combattant={moi} emettre={emettre} fiche={fiche(moi)} />}
       {moi && !estMj && <GarderCarte combat={combat} combattant={moi} emettre={emettre} />}
       {/* MJ : pendant le tour d'un joueur, il peut jouer à sa place (course, réaction, déplacement). */}
