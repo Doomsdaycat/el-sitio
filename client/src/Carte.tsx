@@ -37,6 +37,7 @@ import { ajouterPointeur, useEtat } from "./etat.ts";
 import { Bascule } from "./Bascule.tsx";
 import { BlocReglages, PanneauReglages } from "./ReglagesScene.tsx";
 import { nomPersonnage } from "./noms.ts";
+import { BLANC, BROUILLARD, BROUILLARD_TRANSPARENT, ERREUR, ETIQUETTE_PION_MORT, FOND, FOND_ETIQUETTE, GRILLE_CLAIRE, GRIS_RECOUVRIR, OMBRE, OMBRE_FORTE, OMBRE_LEGERE, OR, OR_CLAIR, OR_CLAIR_LEGER, OR_CLAIR_VOILE, OR_VOILE, PION_MORT, ROUGE_CLAIR, ROUGE_VIF, SIGNAL, TEXTE_PION_MORT } from "./couleurs.ts";
 
 type Outil = "deplacer" | "regle" | "pointeur" | "brouillard";
 
@@ -87,7 +88,7 @@ function initiales(nom: string): string {
 function texteSur(couleur: string): string {
   const n = parseInt(couleur.slice(1), 16);
   const clarte = ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114;
-  return clarte > 150 ? "#1d1b22" : "#ffffff";
+  return clarte > 150 ? FOND : BLANC;
 }
 
 function libelleDistance(cases: number): string {
@@ -112,10 +113,10 @@ function LignesGrille(props: { grille: Grille; l: number; h: number; echelle: nu
         }
         // Trait fin et constant quel que soit le zoom : sombre dessous, clair dessus.
         ctx.lineWidth = 2.5 / echelle;
-        ctx.strokeStyle = "rgba(0, 0, 0, 0.35)";
+        ctx.strokeStyle = OMBRE_LEGERE;
         ctx.stroke();
         ctx.lineWidth = 1 / echelle;
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+        ctx.strokeStyle = GRILLE_CLAIRE;
         ctx.stroke();
       }}
     />
@@ -138,13 +139,13 @@ function Etiquette(props: {
   const hauteur = 20 / props.echelle;
   return (
     <Group x={props.x - largeur / 2} y={props.y} listening={false}>
-      <Rect width={largeur} height={hauteur} fill="rgba(0,0,0,0.7)" cornerRadius={4 / props.echelle} />
+      <Rect width={largeur} height={hauteur} fill={FOND_ETIQUETTE} cornerRadius={4 / props.echelle} />
       <Text
         width={largeur}
         height={hauteur}
         text={props.texte}
         fontSize={taillePolice}
-        fill={props.couleur ?? "#ffffff"}
+        fill={props.couleur ?? BLANC}
         align="center"
         verticalAlign="middle"
         padding={3 / props.echelle}
@@ -170,17 +171,17 @@ function Mesure(props: { de: Case; a: Case; grille: Grille; echelle: number; aut
         y={p2.y}
         width={grille.taille}
         height={grille.taille}
-        stroke="#c9a25b"
+        stroke={OR}
         strokeWidth={2 / echelle}
-        fill="rgba(201,162,91,0.18)"
+        fill={OR_VOILE}
       />
       <Line
         points={[p1.x + demi, p1.y + demi, p2.x + demi, p2.y + demi]}
-        stroke="#c9a25b"
+        stroke={OR}
         strokeWidth={3 / echelle}
         dash={[10 / echelle, 6 / echelle]}
       />
-      <Etiquette x={p2.x + demi} y={p2.y + grille.taille + 4 / echelle} texte={texte} echelle={echelle} couleur="#f3d58f" />
+      <Etiquette x={p2.x + demi} y={p2.y + grille.taille + 4 / echelle} texte={texte} echelle={echelle} couleur={OR_CLAIR} />
     </Group>
   );
 }
@@ -208,8 +209,8 @@ function Trace(props: {
     y: grille.decalageY + c.lig * grille.taille + demi,
   });
   const { morceaux, metres, depassement } = decouperTrace(points, limite);
-  const dore = actif ? "#f3d58f" : "#c9a25b";
-  const rouge = "#ff6b5e";
+  const dore = actif ? OR_CLAIR : OR;
+  const rouge = ROUGE_VIF;
   const etapes = points.slice(0, -1).map(centre);
   const depart = centre(points[0]);
   return (
@@ -219,7 +220,7 @@ function Trace(props: {
         const b = centre(m.a);
         return (
           <Group key={i}>
-            <Line points={[a.x, a.y, b.x, b.y]} stroke="rgba(0,0,0,0.55)" strokeWidth={7 / echelle} lineCap="round" />
+            <Line points={[a.x, a.y, b.x, b.y]} stroke={OMBRE_FORTE} strokeWidth={7 / echelle} lineCap="round" />
             <Line
               points={[a.x, a.y, b.x, b.y]}
               stroke={m.depasse ? rouge : dore}
@@ -231,14 +232,14 @@ function Trace(props: {
         );
       })}
       {etapes.map((p, i) => (
-        <Circle key={i} x={p.x} y={p.y} radius={(i === 0 ? 6 : 4) / echelle} fill={dore} stroke="#1d1b22" strokeWidth={1.5 / echelle} />
+        <Circle key={i} x={p.x} y={p.y} radius={(i === 0 ? 6 : 4) / echelle} fill={dore} stroke={FOND} strokeWidth={1.5 / echelle} />
       ))}
       <Etiquette
         x={depart.x}
         y={depart.y + 8 / echelle}
         texte={depassement > 0 ? `${metres} m parcourus (${depassement} m de trop)` : `${metres} m parcourus`}
         echelle={echelle}
-        couleur={depassement > 0 ? rouge : "#f3d58f"}
+        couleur={depassement > 0 ? rouge : OR_CLAIR}
       />
     </Group>
   );
@@ -271,8 +272,8 @@ function Eclat(props: { x: number; y: number; rayon: number }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Group listening={false}>
-      <Circle ref={anneau} x={x} y={y} radius={rayon} stroke="#f3d58f" strokeWidth={rayon * 0.18} opacity={0.95} shadowColor="#f3d58f" shadowBlur={20} />
-      <Circle ref={anneau2} x={x} y={y} radius={rayon * 0.6} fill="rgba(243,213,143,0.55)" opacity={0.9} />
+      <Circle ref={anneau} x={x} y={y} radius={rayon} stroke={OR_CLAIR} strokeWidth={rayon * 0.18} opacity={0.95} shadowColor={OR_CLAIR} shadowBlur={20} />
+      <Circle ref={anneau2} x={x} y={y} radius={rayon * 0.6} fill={OR_CLAIR_VOILE} opacity={0.9} />
       {Array.from({ length: NB }, (_, i) => (
         <Circle
           key={i}
@@ -282,8 +283,8 @@ function Eclat(props: { x: number; y: number; rayon: number }) {
           x={x}
           y={y}
           radius={rayon * 0.11}
-          fill={i % 2 === 0 ? "#f3d58f" : "#ffffff"}
-          shadowColor="#f3d58f"
+          fill={i % 2 === 0 ? OR_CLAIR : BLANC}
+          shadowColor={OR_CLAIR}
           shadowBlur={8}
         />
       ))}
@@ -304,8 +305,7 @@ function casesDeLImage(l: number, h: number, g: Grille): Case[] {
 const BROUILLARD_RESOLUTION_MAX = 1600;
 /** Le brouillard déborde toujours de 20 % d'une case sur les cases révélées voisines, en fondu. */
 const BROUILLARD_DEBORDEMENT = 0.2;
-const COULEUR_BROUILLARD = "#0b0a0e";
-const BROUILLARD_TRANSPARENT = "rgba(11, 10, 14, 0)";
+const COULEUR_BROUILLARD = BROUILLARD;
 
 /**
  * Brouillard de guerre : toutes les cases non révélées sont couvertes, en noir uni. Une case
@@ -412,15 +412,15 @@ function ApercuBrouillard(props: { cases: Case[]; grille: Grille; reveler: boole
         }
         ctx.fillStrokeShape(forme);
       }}
-      fill={reveler ? "rgba(243, 213, 143, 0.28)" : "rgba(0, 0, 0, 0.45)"}
-      stroke={reveler ? "#f3d58f" : "#9c94a8"}
+      fill={reveler ? OR_CLAIR_LEGER : OMBRE}
+      stroke={reveler ? OR_CLAIR : GRIS_RECOUVRIR}
       strokeWidth={2 / echelle}
     />
   );
 }
 
 /** Couleur du signal « Pointer du doigt » : le vert mousse de l'interface, plus clair et plus vif pour se voir sur la carte. */
-const COULEUR_SIGNAL = "#cdee55";
+const COULEUR_SIGNAL = SIGNAL;
 
 /** Signal animé qui s'agrandit et s'efface. */
 function Signal(props: { x: number; y: number; auteur: string; echelle: number }) {
@@ -430,7 +430,7 @@ function Signal(props: { x: number; y: number; auteur: string; echelle: number }
   }, [props.echelle]);
   return (
     <Group listening={false}>
-      <Circle x={props.x} y={props.y} radius={8 / props.echelle} fill={COULEUR_SIGNAL} stroke="#191e1b" strokeWidth={1.5 / props.echelle} />
+      <Circle x={props.x} y={props.y} radius={8 / props.echelle} fill={COULEUR_SIGNAL} stroke={FOND} strokeWidth={1.5 / props.echelle} />
       <Circle
         ref={cercle}
         x={props.x}
@@ -506,7 +506,7 @@ function PionCarte(props: {
           y={visee.y}
           width={cote}
           height={cote}
-          stroke={trop ? "#d9645a" : "#c9a25b"}
+          stroke={trop ? ERREUR : OR}
           strokeWidth={2 / echelle}
           dash={[8 / echelle, 5 / echelle]}
           listening={false}
@@ -562,9 +562,9 @@ function PionCarte(props: {
             x={cote / 2}
             y={cote / 2}
             radius={r * 1.22}
-            stroke="#f3d58f"
+            stroke={OR_CLAIR}
             strokeWidth={Math.max(3, cote * 0.07)}
-            shadowColor="#f3d58f"
+            shadowColor={OR_CLAIR}
             shadowBlur={18}
             shadowOpacity={0.9}
             listening={false}
@@ -575,8 +575,8 @@ function PionCarte(props: {
           y={cote / 2}
           radius={r}
           // Mort : pion grisé.
-          fill={mort ? "#5a5a5a" : pion.couleur}
-          stroke={aTerre ? "#d9645a" : pion.type === "pj" ? "#f3d58f" : "#1d1b22"}
+          fill={mort ? PION_MORT : pion.couleur}
+          stroke={aTerre ? ERREUR : pion.type === "pj" ? OR_CLAIR : FOND}
           strokeWidth={Math.max(2, cote * (aTerre ? 0.08 : 0.05))}
           dash={pion.cache || aTerre ? [cote * 0.12, cote * 0.08] : undefined}
           shadowColor="black"
@@ -589,7 +589,7 @@ function PionCarte(props: {
           text={initiales(nom)}
           fontSize={cote * 0.34}
           fontStyle="bold"
-          fill={mort ? "#bdbdbd" : texteSur(pion.couleur)}
+          fill={mort ? TEXTE_PION_MORT : texteSur(pion.couleur)}
           align="center"
           verticalAlign="middle"
           // À terre : les initiales sont couchées.
@@ -601,7 +601,7 @@ function PionCarte(props: {
           // Grande croix rouge sur un pion mort.
           <Line
             points={[cote / 2 - r * 0.7, cote / 2 - r * 0.7, cote / 2 + r * 0.7, cote / 2 + r * 0.7, cote / 2, cote / 2, cote / 2 + r * 0.7, cote / 2 - r * 0.7, cote / 2 - r * 0.7, cote / 2 + r * 0.7]}
-            stroke="#d9645a"
+            stroke={ERREUR}
             strokeWidth={Math.max(3, cote * 0.09)}
             lineCap="round"
             lineJoin="round"
@@ -618,7 +618,7 @@ function PionCarte(props: {
           y={(visee ?? coin).y + cote + 2 / echelle}
           texte={glisse ? texteGlisse : nomAffiche}
           echelle={echelle}
-          couleur={(glisse && trop) || aTerre ? "#ff9a8f" : mort ? "#b0b0b0" : undefined}
+          couleur={(glisse && trop) || aTerre ? ROUGE_CLAIR : mort ? ETIQUETTE_PION_MORT : undefined}
           largeurMax={glisse || props.survole ? undefined : cote}
         />
       )}

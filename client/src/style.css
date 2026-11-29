@@ -1,3 +1,28 @@
+/* Feuille de style de Brumeland VTT.
+   Référence de l'apparence : docs/design-system/. Toute valeur vient des variables ci-dessous.
+
+   Sommaire (rechercher « --- N. ») :
+     1. Variables, bases et composants communs (boutons, étiquettes, encadrés, ascenseurs)
+     2. Écran d'arrivée, présents et reconnexion
+     3. Table de jeu et colonne de droite : onglets, lancer de dés, journal
+     4. Colonne de droite : jets en opposition
+     5. Fiches de personnage
+     6. Scène : onglets, illustration, bibliothèque d'images
+     7. Scène immersive : carte, outils, grille et pions
+     8. Gestion : onglet « Scènes » (MJ)
+     9. Colonne de droite : combat
+     10. Scène : barres au-dessus de la scène (trois lignes)
+     11. Scène : brouillard des illustrations, puis ordre des invitations et chargement
+     12. Gestion : mes parties, export et import
+     13. Barre du haut, connexion, panneau Gestion
+     14. Scène : menu des scènes (MJ), dans la barre de la scène
+     15. Scène : panneau « Réglages de la scène », à droite de la scène (il la rétrécit)
+     16. Hauteurs de la colonne de gauche (en dernier : elle corrige les sections précédentes)
+
+   L'ordre des sections compte : une règle placée plus bas l'emporte à précision égale. Les
+   sections ne sont donc pas déplacées ; une nouvelle règle va dans la section de sa zone. */
+
+/* --- 1. Variables, bases et composants communs --- */
 :root {
   --fond: #191e1b;
   --fond-carte: #222924;
@@ -250,7 +275,6 @@ button.danger {
 .zoom button,
 .carte-image-actions button,
 .ligne-scene-actions button,
-.liste-pions-mj button,
 .ligne-ordre-detail button.secondaire,
 .combat-vide-ligne button,
 .ajout-participant button,
@@ -278,7 +302,7 @@ button.lien {
   margin-bottom: var(--esp-8);
 }
 
-/* --- Étape 1.5 : présents et reconnexion --- */
+/* --- 2. Écran d'arrivée, présents et reconnexion --- */
 
 .colonnes {
   display: grid;
@@ -334,7 +358,7 @@ button.lien {
   pointer-events: none;
 }
 
-/* --- Étape 2 : dés et journal --- */
+/* --- 3. Table de jeu et colonne de droite : onglets, lancer de dés, journal --- */
 
 /* La table tient dans l'écran : la page ne défile plus, chaque colonne défile seule.
    L'ascenseur de la colonne de la scène se trouve donc entre les deux colonnes. */
@@ -348,20 +372,6 @@ button.lien {
 /* Colonne de droite : combat, lancer de dés et journal empilés. Elle reste à l'écran quand la
    page défile, et le journal prend la hauteur restante (il défile à l'intérieur). */
 /* Colonne de gauche : la barre du haut, puis la scène. */
-.colonne-gauche {
-  display: grid;
-  align-content: start;
-  gap: var(--esp-5);
-  min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-  padding-right: var(--esp-5);
-  scrollbar-gutter: stable;
-}
-
-.colonne-gauche > .barre-haut {
-  margin-bottom: 0;
-}
 
 .colonne-droite {
   display: flex;
@@ -500,11 +510,6 @@ button.onglet-droite.mon-tour .etiquette {
   margin: 0;
 }
 
-.barre-jet .formulaire-jet {
-  gap: var(--esp-3);
-  grid-template-columns: minmax(0, 1fr);
-}
-
 .barre-jet .bandeau-opposition {
   margin: 0;
 }
@@ -572,7 +577,6 @@ button.onglet-droite.mon-tour .etiquette {
   color: var(--discret);
 }
 
-
 .compteurs {
   display: grid;
   gap: var(--esp-3);
@@ -611,16 +615,6 @@ button.onglet-droite.mon-tour .etiquette {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-}
-
-.liste-journal {
-  list-style: none;
-  padding: 0;
-  margin: var(--esp-5) 0 0;
-  display: grid;
-  gap: var(--esp-5);
-  max-height: 70vh;
-  overflow-y: auto;
 }
 
 /* Carte d'un jet : à gauche ce qui s'est passé, à droite (largeur fixe) l'heure, le verdict et
@@ -690,14 +684,6 @@ button.onglet-droite.mon-tour .etiquette {
 
 .heure {
   font-size: var(--texte-xs);
-  color: var(--discret);
-}
-
-.badge-secret {
-  font-size: var(--texte-xs);
-  padding: var(--esp-1) var(--esp-4);
-  border-radius: var(--arrondi-pilule);
-  border: 1px dashed var(--discret);
   color: var(--discret);
 }
 
@@ -825,7 +811,7 @@ select option {
   color: var(--texte);
 }
 
-/* --- Jets en opposition --- */
+/* --- 4. Colonne de droite : jets en opposition --- */
 
 .bandeau-opposition {
   display: grid;
@@ -853,7 +839,7 @@ select option {
   color: var(--attente);
 }
 
-/* --- Étape 3 : fiches de personnage --- */
+/* --- 5. Fiches de personnage --- */
 
 /* Écran étroit : la colonne de droite passe sous la scène. */
 @media (max-width: 1000px) {
@@ -861,17 +847,10 @@ select option {
     grid-template-columns: minmax(0, 1fr);
     height: auto;
   }
-  .colonne-gauche {
-    overflow: visible;
-    padding-right: 0;
-  }
+  
   .colonne-droite > .bloc-droite {
     height: 80vh;
   }
-}
-
-.fiches .onglets {
-  flex-wrap: wrap;
 }
 
 .fiche {
@@ -1111,11 +1090,18 @@ textarea {
 
 /* Journal : la barre de défilement a sa propre place et ne recouvre plus les jets. */
 .liste-journal {
+  list-style: none;
+  padding: 0;
+  margin: var(--esp-5) 0 0;
+  display: grid;
+  gap: var(--esp-5);
+  max-height: 70vh;
+  overflow-y: auto;
   padding-right: var(--esp-5);
   scrollbar-gutter: stable;
 }
 
-/* --- Étape 4 : scènes et images --- */
+/* --- 6. Scène : onglets, illustration, bibliothèque d'images --- */
 
 .onglets-centre {
   margin-top: 0;
@@ -1189,7 +1175,6 @@ textarea {
   align-items: center;
   gap: var(--esp-3);
 }
-
 
 .zoom-valeur {
   min-width: 3.2rem;
@@ -1285,7 +1270,6 @@ textarea {
   border-color: var(--accent);
 }
 
-
 .vignette {
   position: relative;
   padding: 0;
@@ -1301,17 +1285,6 @@ textarea {
   width: 100%;
   height: 7rem;
   object-fit: cover;
-}
-
-.badge-montree {
-  position: absolute;
-  top: 0.3rem;
-  left: 0.3rem;
-  font-size: var(--texte-xs);
-  padding: var(--esp-1) var(--esp-4);
-  border-radius: var(--arrondi-pilule);
-  color: var(--accent-texte);
-  background: var(--accent);
 }
 
 .nom-image {
@@ -1342,9 +1315,7 @@ textarea {
   font-size: var(--texte-s);
 }
 
-
-
-/* --- Étape 5 : carte de combat --- */
+/* --- 7. Scène immersive : carte, outils, grille et pions --- */
 
 .carte-combat {
   display: grid;
@@ -1356,7 +1327,6 @@ textarea {
   display: grid;
   gap: var(--esp-4);
 }
-
 
 .groupe-outils {
   display: inline-flex;
@@ -1377,7 +1347,6 @@ textarea {
   border: 1px solid var(--bordure);
 }
 
-
 /* Plein écran : la carte occupe tout l'écran, les outils restent en haut. */
 .carte-cadre:fullscreen {
   box-sizing: border-box;
@@ -1390,25 +1359,6 @@ textarea {
 
 .carte-cadre:fullscreen .carte-zone {
   height: 100%;
-}
-
-.reglages-carte h3 {
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: var(--texte-l);
-  margin: 0 0 var(--esp-5);
-}
-
-.reglages-carte h4 {
-  margin: 0 0 var(--esp-3);
-  font-size: var(--texte-m);
-}
-
-
-
-.bloc-reglages {
-  margin-top: var(--esp-6);
-  padding-top: var(--esp-5);
-  border-top: 1px solid var(--bordure);
 }
 
 .ligne-reglages {
@@ -1443,33 +1393,6 @@ textarea {
   width: 4.2rem;
 }
 
-.ajout-pion {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--esp-3);
-  margin: var(--esp-3) 0;
-}
-
-.ajout-pion input {
-  flex: 1;
-  min-width: 10rem;
-}
-
-.liste-pions {
-  list-style: none;
-  margin: var(--esp-3) 0 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--esp-3) var(--esp-6);
-}
-
-.liste-pions li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--esp-3);
-}
-
 .pastille-couleur {
   width: 0.8rem;
   height: 0.8rem;
@@ -1477,7 +1400,7 @@ textarea {
   border: 1px solid var(--bordure);
 }
 
-/* --- Scènes : onglet « Scènes » du panneau Gestion (MJ) --- */
+/* --- 8. Gestion : onglet « Scènes » (MJ) --- */
 
 .mes-scenes h3 {
   font-family: Georgia, "Times New Roman", serif;
@@ -1643,35 +1566,7 @@ button.secondaire.actif {
   box-shadow: 0 3px 0 var(--accent);
 }
 
-/* Liste des pions dans les réglages du MJ. */
-.liste-pions-mj {
-  list-style: none;
-  margin: var(--esp-4) 0 0;
-  padding: 0;
-  display: grid;
-  gap: var(--esp-3);
-}
-
-.liste-pions-mj li {
-  display: flex;
-  align-items: center;
-  gap: var(--esp-4);
-}
-
-.liste-pions-mj li.cache .nom-pion {
-  color: var(--discret);
-}
-
-.liste-pions-mj .nom-pion {
-  flex: 1;
-  min-width: 0;
-}
-
-.liste-pions-mj button {
-  font-size: var(--texte-s);
-}
-
-/* --- Étape 6 : combat --- */
+/* --- 9. Colonne de droite : combat --- */
 
 .combat {
   border-color: var(--accent);
@@ -1709,28 +1604,10 @@ button.secondaire.actif {
   opacity: 1;
 }
 
-.ordre-combat {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--esp-3);
-}
-
-.ligne-ordre {
-  padding: var(--esp-1) var(--esp-3);
-  border-radius: var(--arrondi-m);
-}
-
 .ligne-ordre-resume {
   display: flex;
   align-items: center;
   gap: var(--esp-4);
-}
-
-.ligne-ordre .nom-participant {
-  flex: 1;
-  min-width: 0;
 }
 
 /* Nom cliquable (détails) : il garde l'allure d'un texte. */
@@ -1781,7 +1658,6 @@ button.nom-depliable {
   font-variant-numeric: tabular-nums;
 }
 
-
 .ligne-ordre-detail .ps-pnj button {
   padding: 0;
 }
@@ -1808,26 +1684,7 @@ button.nom-depliable {
   gap: var(--esp-4);
 }
 
-
-.ligne-ordre.courante {
-  background: var(--accent-voile);
-  outline: 1px solid var(--accent);
-}
-
-.ligne-ordre.moi .nom-participant {
-  font-weight: 700;
-}
-
 /* Carte retournée : le tour est joué. */
-.ligne-ordre.jouee .carte-initiative {
-  color: var(--discret);
-  background: var(--fond);
-  border-color: var(--bordure);
-}
-
-.ligne-ordre.jouee .nom-participant {
-  color: var(--discret);
-}
 
 .ps-combat {
   font-size: var(--texte-s);
@@ -1960,25 +1817,7 @@ button.nom-depliable {
   margin: var(--esp-3) 0;
 }
 
-/* Combat : les lignes passent à la ligne plutôt que de déborder. */
-.ligne-ordre {
-  flex-wrap: wrap;
-}
-
-.ligne-ordre .nom-participant {
-  min-width: 6rem;
-}
-
-/* --- Étape 7 : brouillard de guerre --- */
-
-
-.bloc-reglages.premier {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: none;
-}
-
-/* --- Barres au-dessus d'une scène : trois lignes rangées --- */
+/* --- 10. Scène : barres au-dessus de la scène (trois lignes) --- */
 
 .barres-scene {
   display: grid;
@@ -2047,7 +1886,7 @@ button.nom-depliable {
   color: var(--texte);
 }
 
-/* --- Brouillard des illustrations --- */
+/* --- 11. Scène : brouillard des illustrations, puis ordre des invitations et chargement --- */
 
 .scene-contenu {
   position: absolute;
@@ -2145,7 +1984,6 @@ button.nom-depliable {
   margin-left: auto;
 }
 
-
 /* Annuler un déplacement : petite botte barrée d'un trait rouge. */
 /* Même hauteur que les autres boutons d'outils (même marge verticale), juste plus étroit. */
 .groupe-outils .bouton-annuler {
@@ -2188,10 +2026,11 @@ button.nom-depliable {
 }
 
 .fiches .onglets {
+  flex-wrap: wrap;
   overflow-x: auto;
 }
 
-/* --- Étape 9 : plusieurs parties --- */
+/* --- 12. Gestion : mes parties, export et import --- */
 
 .parties {
   margin-bottom: var(--esp-7);
@@ -2247,7 +2086,7 @@ button.nom-depliable {
   margin: var(--esp-2) 0 0;
 }
 
-/* --- Refonte R1 : barre du haut, connexion, panneau Gestion --- */
+/* --- 13. Barre du haut, connexion, panneau Gestion --- */
 
 .barre-haut {
   display: flex;
@@ -2466,10 +2305,9 @@ button.mode.actif {
   background: var(--fond);
 }
 
-.barre-jet .formulaire-jet,
-.panneau-jet .formulaire-jet {
-  gap: var(--esp-3);
+.barre-jet .formulaire-jet {
   /* Sans cela, la ligne du jet élargit la grille au-delà du panneau. */
+  gap: var(--esp-3);
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -2547,10 +2385,16 @@ button.mode.actif {
    À venir : carte au contour vert ; tour en cours : carte pleine, ligne surlignée ;
    joué : carte et nom effacés. Pas de chiffres sur la ligne (PS dans le détail). */
 .ordre-combat {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
   gap: var(--esp-2);
 }
 
 .ligne-ordre {
+  border-radius: var(--arrondi-m);
+  flex-wrap: wrap;
   padding: var(--esp-2) var(--esp-3);
   border: 1px solid transparent;
 }
@@ -2598,6 +2442,8 @@ button.mode.actif {
 }
 
 .ligne-ordre .nom-participant {
+  flex: 1;
+  min-width: 6rem;
   display: flex;
   align-items: center;
   gap: var(--esp-3);
@@ -2618,7 +2464,7 @@ button.mode.actif {
   font-size: var(--texte-l);
 }
 
-/* --- S1 : menu des scènes (MJ), dans la barre de la scène --- */
+/* --- 14. Scène : menu des scènes (MJ), dans la barre de la scène --- */
 
 .menu-scenes {
   position: relative;
@@ -2730,14 +2576,7 @@ button.choix-scene.actuelle {
   margin-bottom: var(--esp-4);
 }
 
-/* --- S2 : panneau « Réglages de la scène », à droite de la scène (il la rétrécit) --- */
-
-.carte-combat.avec-reglages,
-.scene-et-reglages.avec-reglages {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 21rem;
-  gap: var(--esp-5);
-}
+/* --- 15. Scène : panneau « Réglages de la scène », à droite de la scène (il la rétrécit) --- */
 
 .carte-combat.avec-reglages > .erreur {
   grid-column: 1 / -1;
@@ -2797,14 +2636,9 @@ button.choix-scene.actuelle {
 }
 
 /* Dans le panneau étroit, les réglages et formulaires passent les uns sous les autres. */
-.panneau-reglages .ligne-reglages,
-.panneau-reglages .ajout-pion {
+.panneau-reglages .ligne-reglages {
   display: grid;
   gap: var(--esp-3);
-}
-
-.panneau-reglages .liste-pions-mj li {
-  flex-wrap: wrap;
 }
 
 /* Panneau Réglages : un bloc à la fois, titre cliquable. */
@@ -2918,10 +2752,16 @@ button.titre-bloc {
   margin: 0;
 }
 
-/* --- Colonne de gauche sans défilement : la scène remplit exactement la place restante ---
+/* --- 16. Hauteurs de la colonne de gauche (à garder en dernier : elle corrige les sections
+   précédentes) : la scène remplit exactement la place restante ---
    Chaîne de hauteurs : colonne → cadre central → onglet Scène → scène (et réglages) → cadre de
    l'image ou de la carte → zone d'affichage. L'onglet Personnages défile à l'intérieur. */
 .colonne-gauche {
+  align-content: start;
+  gap: var(--esp-5);
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -2973,6 +2813,9 @@ button.titre-bloc {
 
 .carte-combat.avec-reglages,
 .scene-et-reglages.avec-reglages {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 21rem;
+  gap: var(--esp-5);
   grid-template-rows: minmax(0, 1fr);
 }
 
@@ -2992,8 +2835,9 @@ button.titre-bloc {
 /* Écran étroit : retour au défilement de la page, hauteurs fixes. */
 @media (max-width: 1000px) {
   .colonne-gauche {
-    overflow: visible;
-  }
+  padding-right: 0;
+  overflow: visible;
+}
   .carte-cadre .carte-zone,
   .scene-affichage .scene-zone {
     height: 70vh;
@@ -3001,14 +2845,13 @@ button.titre-bloc {
 }
 
 /* Barre du haut : même hauteur que les onglets de la colonne de droite. */
+
 .colonne-gauche > .barre-haut {
+  margin-bottom: 0;
   box-sizing: border-box;
   height: 2.9rem;
   min-height: 2.9rem;
   flex: 0 0 auto;
-}
-
-.colonne-gauche > .barre-haut {
   padding-top: 0;
   padding-bottom: 0;
 }
@@ -3028,7 +2871,6 @@ button.titre-bloc {
 .avertissement-combat p {
   margin: 0;
 }
-
 
 /* Mention « sans carte » dans le titre du combat. */
 h2 > .etiquette {
@@ -3094,7 +2936,6 @@ h2 > .etiquette {
   background: var(--erreur);
   border-color: var(--erreur);
 }
-
 
 .jets-mort button.lien {
   justify-self: start;

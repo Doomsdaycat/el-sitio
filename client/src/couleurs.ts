@@ -1,0 +1,41 @@
+// Couleurs dessinées sur la carte et les illustrations (Konva et canvas), qui ne peuvent pas lire
+// les variables CSS. Référence : docs/design-system/couleurs.md. Les pions, la règle et le halo
+// du tour restent en or sur la carte (choix du 19 novembre 2026), le reste suit la palette.
+
+/** Palette de l'interface (mêmes valeurs que :root dans style.css). */
+export const FOND = "#191e1b";
+export const ERREUR = "#d9645a";
+
+/** Or de la carte : règle, trace, contour des pions de personnage, halo du tour. */
+export const OR = "#c9a25b";
+export const OR_CLAIR = "#f3d58f";
+export const OR_VOILE = "rgba(201, 162, 91, 0.18)";
+export const OR_CLAIR_VOILE = "rgba(243, 213, 143, 0.55)";
+export const OR_CLAIR_LEGER = "rgba(243, 213, 143, 0.28)";
+
+/** Dépassement du déplacement autorisé : trace et texte. */
+export const ROUGE_VIF = "#ff6b5e";
+export const ROUGE_CLAIR = "#ff9a8f";
+
+/** « Pointer du doigt » : vert mousse clair et vif, cerclé de sombre. */
+export const SIGNAL = "#cdee55";
+
+/** Textes et contours sur la carte. */
+export const BLANC = "#ffffff";
+export const OMBRE_LEGERE = "rgba(0, 0, 0, 0.35)";
+export const OMBRE = "rgba(0, 0, 0, 0.45)";
+export const OMBRE_FORTE = "rgba(0, 0, 0, 0.55)";
+export const FOND_ETIQUETTE = "rgba(0, 0, 0, 0.7)";
+export const GRILLE_CLAIRE = "rgba(255, 255, 255, 0.45)";
+/** Contour d'une zone de brouillard en mode « Recouvrir ». */
+export const GRIS_RECOUVRIR = "#9c94a8";
+
+/** Pion mort : grisé. */
+export const PION_MORT = "#5a5a5a";
+export const TEXTE_PION_MORT = "#bdbdbd";
+export const ETIQUETTE_PION_MORT = "#b0b0b0";
+
+/** Brouillard de guerre : noir uni (carte et illustrations). */
+export const BROUILLARD = "#0b0a0e";
+export const BROUILLARD_TRANSPARENT = "rgba(11, 10, 14, 0)";
+export const BROUILLARD_OPAQUE = "rgba(11, 10, 14, 1)";

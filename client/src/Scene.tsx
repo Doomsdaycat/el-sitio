@@ -22,6 +22,7 @@ import { MenuScenes } from "./MenuScenes.tsx";
 import { BlocReglages, BoutonReglages, PanneauReglages } from "./ReglagesScene.tsx";
 import { jeton, socket } from "./connexion.ts";
 import { fermerGestion, ouvrirGestion, ouvrirReglages, preparerScene, proposerScene, useEtat } from "./etat.ts";
+import { BROUILLARD, BROUILLARD_OPAQUE, BROUILLARD_TRANSPARENT } from "./couleurs.ts";
 
 function mega(octets: number): string {
   return `${(octets / 1024 / 1024).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`;
@@ -65,7 +66,7 @@ function borner(vue: Vue, l: number, h: number): Vue {
  */
 /** Dessin du brouillard d'une illustration : limite de résolution du calque (plus léger). */
 const BROUILLARD_RESOLUTION_MAX = 1600;
-const COULEUR_BROUILLARD = "#0b0a0e";
+const COULEUR_BROUILLARD = BROUILLARD;
 
 /** Dessine les coups de pinceau sur le calque du brouillard (en pixels de l'image × échelle). */
 function dessinerBrouillard(ctx: CanvasRenderingContext2D, traits: TraitBrouillard[], echelle: number) {
@@ -86,8 +87,8 @@ function dessinerBrouillard(ctx: CanvasRenderingContext2D, traits: TraitBrouilla
     const r = t.r * echelle;
     // Pinceau rond aux bords doux, façon jeu de stratégie.
     const degrade = ctx.createRadialGradient(x, y, r * 0.55, x, y, r);
-    degrade.addColorStop(0, "rgba(11, 10, 14, 1)");
-    degrade.addColorStop(1, "rgba(11, 10, 14, 0)");
+    degrade.addColorStop(0, BROUILLARD_OPAQUE);
+    degrade.addColorStop(1, BROUILLARD_TRANSPARENT);
     ctx.globalCompositeOperation = t.reveler ? "destination-out" : "source-over";
     ctx.fillStyle = degrade;
     ctx.beginPath();
