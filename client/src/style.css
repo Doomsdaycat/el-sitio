@@ -2038,6 +2038,11 @@ button.nom-depliable {
   margin-right: auto;
 }
 
+/* Joueurs : le nom de la scène seul (sans le menu du MJ), avec le même retrait que le menu. */
+.barre-scene > .scene-titre {
+  padding: calc(0.2rem + 1px) calc(0.5rem + 1px);
+}
+
 .actions-scene {
   display: inline-flex;
   align-items: center;
