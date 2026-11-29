@@ -5,13 +5,13 @@ Idées d'évolution, rangées par thème. Claude lit ce fichier au début de cha
 
 Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontairement). Une idée terminée est retirée du fichier (elle reste notée dans CLAUDE.md et l'historique git).
 
-## Ordre proposé (mis à jour le 26 novembre 2026)
+## Ordre proposé (mis à jour le 29 novembre 2026)
 
 1. **Prochain** : fiche F1 (en cours), puis dessin sur les scènes.
 2. Séance test avec un cobaye, retrait de la protection Cloudflare Access, icône et nom de la page, puis finitions de l'interface (R3) et « Voir en joueur ». → **v1**
-3. Fiche de personnage améliorée (armes, armure, inventaire), attaques depuis la fiche, puis création de personnage.
+3. Suite de la fiche (F2 inventaire, F3 armes et armures, F4 attaques), attaques depuis la fiche, puis création de personnage.
 4. Monstres et PNJ avec leur fiche, bibliothèque, puis présentation d'un PNJ aux joueurs.
-5. Carte : dessin, puis horloge.
+5. Carte : horloge.
 6. Sorts, tables aléatoires.
 7. Habillage : avatars, parcours d'accueil, dés 3D.
 
