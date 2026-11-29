@@ -22,15 +22,15 @@ vert mousse (choix d'Antoine du 19 novembre 2026).
 **Règle :** `--ok` (réussite) et `--accent` (action) sont deux verts différents : ne pas les
 échanger. Un bouton n'est jamais en `--ok`.
 
-## Couleurs à ajouter en variables (écrites à la main aujourd'hui)
+## Couleurs complémentaires (variables ajoutées le 29 novembre 2026)
 
-| Usage | Valeur actuelle | Variable proposée |
+| Usage | Valeur actuelle | Variable |
 |---|---|---|
 | Surlignage léger (ligne ouverte, encadrés) | `rgba(164, 184, 102, 0.06)` | `--accent-voile-leger` |
-| Surlignage (tour en cours, ligne survolée) | `rgba(164, 184, 102, 0.14)` / `0.18` | `--accent-voile` (une seule valeur, 0.16) |
+| Surlignage (tour en cours, ligne survolée) | `rgba(164, 184, 102, 0.14)` / `0.18` | `--accent-voile` (une seule valeur, 0,16) |
 | Texte sur un fond rouge (bouton danger) | `#fff` | `--texte-sur-danger` |
 | Ombre des éléments flottants (menus, bandeau) | `rgb(0 0 0 / 35 à 45 %)` | `--ombre-flottante` |
-| Brouillard de guerre | `#0b0a0e` | `--brouillard` |
+| Brouillard de guerre | `#0b0a0e` | dessiné en JavaScript : dans `couleurs.ts` (étape 3) |
 
 ## Couleurs de la carte (dessin Konva, `Carte.tsx`)
 

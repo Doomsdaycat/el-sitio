@@ -10,6 +10,41 @@
   --ok: #6fbf73;
   --attente: #e0b04f;
   --erreur: #d9645a;
+  /* Couleurs complémentaires (voir docs/design-system/couleurs.md). */
+  --accent-voile-leger: rgba(164, 184, 102, 0.06);
+  --accent-voile: rgba(164, 184, 102, 0.16);
+  --texte-sur-danger: #fff;
+  --ombre-flottante: 0 8px 24px rgb(0 0 0 / 40%);
+
+  /* Tailles de texte (docs/design-system/typographie.md). */
+  --texte-xs: 0.75rem;
+  --texte-s: 0.85rem;
+  --texte-m: 1rem;
+  --texte-l: 1.1rem;
+  --texte-xl: 1.3rem;
+
+  /* Espacements : marges intérieures et écarts (docs/design-system/espacements-et-formes.md). */
+  --esp-1: 0.125rem;
+  --esp-2: 0.25rem;
+  --esp-3: 0.375rem;
+  --esp-4: 0.5rem;
+  --esp-5: 0.75rem;
+  --esp-6: 1rem;
+  --esp-7: 1.25rem;
+  --esp-8: 1.5rem;
+  --esp-9: 2rem;
+
+  /* Arrondis. */
+  --arrondi-s: 4px;
+  --arrondi-m: 6px;
+  --arrondi-l: 8px;
+  --arrondi-pilule: 999px;
+
+  /* Plans de superposition (du plus bas au plus haut). */
+  --plan-panneau: 20;
+  --plan-menu: 25;
+  --plan-detail: 30;
+  --plan-bandeau: 40;
   font-family: system-ui, "Segoe UI", sans-serif;
   color: var(--texte);
   background: var(--fond);
@@ -24,19 +59,19 @@ body {
 .page {
   max-width: 110rem;
   margin: 0 auto;
-  padding: 0.75rem 1rem;
+  padding: var(--esp-5) var(--esp-6);
 }
 
 h2 {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.3rem;
-  margin: 0 0 0.25rem;
+  font-size: var(--texte-xl);
+  margin: 0 0 var(--esp-2);
 }
 
 .statut {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--esp-4);
   margin: 0;
 }
 
@@ -60,15 +95,15 @@ h2 {
 }
 
 .version {
-  font-size: 0.85rem;
-  margin-top: 2rem;
+  font-size: var(--texte-s);
+  margin-top: var(--esp-9);
 }
 
 .carte {
   background: var(--fond-carte);
   border: 1px solid var(--bordure);
-  border-radius: 8px;
-  padding: 1.25rem;
+  border-radius: var(--arrondi-l);
+  padding: var(--esp-7);
 }
 
 input {
@@ -76,8 +111,8 @@ input {
   color: var(--texte);
   background: var(--fond);
   border: 1px solid var(--bordure);
-  border-radius: 6px;
-  padding: 0.45rem 0.6rem;
+  border-radius: var(--arrondi-m);
+  padding: var(--esp-4) var(--esp-5);
   min-width: 0;
 }
 
@@ -92,8 +127,8 @@ button {
   color: var(--accent-texte);
   background: var(--accent);
   border: 1px solid var(--accent);
-  border-radius: 6px;
-  padding: 0.45rem 0.9rem;
+  border-radius: var(--arrondi-m);
+  padding: var(--esp-4) var(--esp-6);
   white-space: nowrap;
 }
 
@@ -110,7 +145,7 @@ button.secondaire {
 }
 
 button.danger {
-  color: #fff;
+  color: var(--texte-sur-danger);
   background: var(--erreur);
   border-color: var(--erreur);
 }
@@ -121,8 +156,8 @@ button.danger {
 
 .ajout {
   display: flex;
-  gap: 0.5rem;
-  margin: 1rem 0;
+  gap: var(--esp-4);
+  margin: var(--esp-6) 0;
 }
 
 .ajout input {
@@ -134,26 +169,26 @@ button.danger {
   padding: 0;
   margin: 0;
   display: grid;
-  gap: 0.75rem;
+  gap: var(--esp-5);
 }
 
 .invitation {
   border-top: 1px solid var(--bordure);
-  padding-top: 0.75rem;
+  padding-top: var(--esp-5);
 }
 
 .invitation-entete {
   display: flex;
   align-items: baseline;
-  gap: 0.5rem;
-  margin-bottom: 0.4rem;
+  gap: var(--esp-4);
+  margin-bottom: var(--esp-3);
 }
 
 .etiquette-etat {
   margin-left: auto;
-  font-size: 0.8rem;
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
+  font-size: var(--texte-s);
+  padding: var(--esp-1) var(--esp-4);
+  border-radius: var(--arrondi-pilule);
   border: 1px solid var(--bordure);
   color: var(--discret);
 }
@@ -165,13 +200,13 @@ button.danger {
 
 .invitation-lien {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--esp-4);
 }
 
 .invitation-lien input {
   flex: 1;
   font-family: ui-monospace, Consolas, monospace;
-  font-size: 0.85rem;
+  font-size: var(--texte-s);
 }
 
 button.lien {
@@ -180,11 +215,11 @@ button.lien {
   border: none;
   padding: 0;
   text-decoration: underline;
-  font-size: 0.9rem;
+  font-size: var(--texte-m);
 }
 
 .choix-nom {
-  margin-bottom: 1.5rem;
+  margin-bottom: var(--esp-8);
 }
 
 /* --- Étape 1.5 : présents et reconnexion --- */
@@ -192,7 +227,7 @@ button.lien {
 .colonnes {
   display: grid;
   grid-template-columns: 16rem 1fr;
-  gap: 1.25rem;
+  gap: var(--esp-7);
   align-items: start;
 }
 
@@ -204,7 +239,7 @@ button.lien {
 .present {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--esp-4);
 }
 
 .present.connecte .pastille { background: var(--ok); }
@@ -213,9 +248,9 @@ button.lien {
 
 .badge-mj {
   margin-left: auto;
-  font-size: 0.75rem;
-  padding: 0.05rem 0.45rem;
-  border-radius: 999px;
+  font-size: var(--texte-xs);
+  padding: var(--esp-1) var(--esp-4);
+  border-radius: var(--arrondi-pilule);
   color: var(--accent);
   border: 1px solid var(--accent);
 }
@@ -235,14 +270,14 @@ button.lien {
   top: 0.75rem;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 40;
+  z-index: var(--plan-bandeau);
   max-width: calc(100vw - 2rem);
-  padding: 0.55rem 1.25rem;
+  padding: var(--esp-4) var(--esp-7);
   text-align: center;
   color: var(--accent-texte);
   background: var(--attente);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+  border-radius: var(--arrondi-l);
+  box-shadow: var(--ombre-flottante);
 }
 
 /* Pendant une coupure, l'écran reste visible mais grisé : rien n'y est à jour. */
@@ -259,7 +294,7 @@ button.lien {
 .table-de-jeu {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 28rem;
-  gap: 1rem;
+  gap: var(--esp-6);
   height: calc(100dvh - 1.5rem);
 }
 
@@ -269,11 +304,11 @@ button.lien {
 .colonne-gauche {
   display: grid;
   align-content: start;
-  gap: 0.75rem;
+  gap: var(--esp-5);
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
-  padding-right: 0.6rem;
+  padding-right: var(--esp-5);
   scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: var(--bordure) transparent;
@@ -285,7 +320,7 @@ button.lien {
 
 .colonne-gauche::-webkit-scrollbar-thumb {
   background: var(--bordure);
-  border-radius: 4px;
+  border-radius: var(--arrondi-s);
 }
 
 .colonne-gauche::-webkit-scrollbar-track {
@@ -299,7 +334,7 @@ button.lien {
 .colonne-droite {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--esp-5);
   min-height: 0;
   min-width: 0;
 }
@@ -336,8 +371,8 @@ button.onglet-droite {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
-  padding: 0 0.5rem;
+  gap: var(--esp-3);
+  padding: 0 var(--esp-4);
   color: var(--discret);
   background: none;
   border: none;
@@ -351,9 +386,9 @@ button.onglet-droite.actif {
 }
 
 .pastille-onglet {
-  font-size: 0.72rem;
-  padding: 0.05rem 0.45rem;
-  border-radius: 999px;
+  font-size: var(--texte-xs);
+  padding: var(--esp-1) var(--esp-4);
+  border-radius: var(--arrondi-pilule);
   color: var(--accent);
   border: 1px solid var(--accent);
 }
@@ -377,7 +412,7 @@ button.onglet-droite.mon-tour .pastille-onglet {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 0.5rem 0.4rem 0 0.75rem;
+  padding: var(--esp-4) var(--esp-3) 0 var(--esp-5);
 }
 
 .corps-droite .liste-journal {
@@ -385,11 +420,11 @@ button.onglet-droite.mon-tour .pastille-onglet {
   min-height: 0;
   max-height: none;
   margin: 0;
-  padding-bottom: 0.5rem;
+  padding-bottom: var(--esp-4);
 }
 
 .journal-vide {
-  margin: 0.5rem 0;
+  margin: var(--esp-4) 0;
 }
 
 .liste-journal > li.journal-entete {
@@ -403,8 +438,8 @@ button.onglet-droite.mon-tour .pastille-onglet {
   overflow-y: auto;
   display: grid;
   align-content: start;
-  gap: 0.75rem;
-  padding: 0.6rem 0.6rem 0.6rem 0.75rem;
+  gap: var(--esp-5);
+  padding: var(--esp-5) var(--esp-5) var(--esp-5) var(--esp-5);
 }
 
 /* Le panneau Combat, dans son onglet : sans cadre propre. */
@@ -416,8 +451,8 @@ button.onglet-droite.mon-tour .pastille-onglet {
 
 .dernier-jet {
   display: grid;
-  gap: 0.3rem;
-  padding-top: 0.6rem;
+  gap: var(--esp-3);
+  padding-top: var(--esp-5);
   border-top: 1px dashed var(--bordure);
 }
 
@@ -431,8 +466,8 @@ button.onglet-droite.mon-tour .pastille-onglet {
 .barre-jet {
   flex: 0 0 auto;
   display: grid;
-  gap: 0.4rem;
-  padding: 0.5rem 0.75rem 0.6rem;
+  gap: var(--esp-3);
+  padding: var(--esp-4) var(--esp-5) var(--esp-5);
   background: var(--fond);
   border-top: 1px solid var(--bordure);
 }
@@ -442,7 +477,7 @@ button.onglet-droite.mon-tour .pastille-onglet {
 }
 
 .barre-jet .formulaire-jet {
-  gap: 0.4rem;
+  gap: var(--esp-3);
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -451,14 +486,14 @@ button.onglet-droite.mon-tour .pastille-onglet {
 }
 
 .export {
-  margin-top: 1.25rem;
+  margin-top: var(--esp-7);
 }
 
 .actions-export,
 .actions-installation {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--esp-4);
   align-items: center;
 }
 
@@ -468,19 +503,19 @@ button.onglet-droite.mon-tour .pastille-onglet {
 }
 
 .installation {
-  margin-top: 1.25rem;
+  margin-top: var(--esp-7);
   max-width: 44rem;
 }
 
 .avertissement-export {
-  font-size: 0.9rem;
+  font-size: var(--texte-m);
   margin-bottom: 0;
 }
 
 .onglets {
   display: flex;
-  gap: 0.25rem;
-  margin: 0.75rem 0;
+  gap: var(--esp-2);
+  margin: var(--esp-5) 0;
   border-bottom: 1px solid var(--bordure);
 }
 
@@ -490,7 +525,7 @@ button.onglet-droite.mon-tour .pastille-onglet {
   border: none;
   border-bottom: 2px solid transparent;
   border-radius: 0;
-  padding: 0.4rem 0.75rem;
+  padding: var(--esp-3) var(--esp-5);
 }
 
 .onglet.actif {
@@ -500,29 +535,29 @@ button.onglet-droite.mon-tour .pastille-onglet {
 
 .formulaire-jet {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--esp-5);
 }
 
 .formulaire-jet label {
   display: grid;
-  gap: 0.25rem;
+  gap: var(--esp-2);
 }
 
 .formulaire-jet label > span {
-  font-size: 0.85rem;
+  font-size: var(--texte-s);
   color: var(--discret);
 }
 
 
 .compteurs {
   display: grid;
-  gap: 0.4rem;
+  gap: var(--esp-3);
 }
 
 .compteur {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--esp-4);
 }
 
 .compteur-nom {
@@ -531,7 +566,7 @@ button.onglet-droite.mon-tour .pastille-onglet {
 
 .compteur button {
   width: 2rem;
-  padding: 0.2rem 0;
+  padding: var(--esp-2) 0;
 }
 
 .compteur-valeur {
@@ -546,17 +581,17 @@ button.onglet-droite.mon-tour .pastille-onglet {
 label.case {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--esp-4);
 }
 
 label.case > span {
-  font-size: 0.9rem;
+  font-size: var(--texte-m);
   color: var(--texte);
 }
 
 .bouton-lancer {
-  font-size: 1.05rem;
-  padding: 0.6rem;
+  font-size: var(--texte-l);
+  padding: var(--esp-5);
 }
 
 .journal-entete {
@@ -568,9 +603,9 @@ label.case > span {
 .liste-journal {
   list-style: none;
   padding: 0;
-  margin: 0.75rem 0 0;
+  margin: var(--esp-5) 0 0;
   display: grid;
-  gap: 0.6rem;
+  gap: var(--esp-5);
   max-height: 70vh;
   overflow-y: auto;
 }
@@ -581,12 +616,12 @@ label.case > span {
 .entree {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 8.5rem;
-  gap: 0.25rem 0.75rem;
-  padding: 0.5rem 0.6rem;
+  gap: var(--esp-2) var(--esp-5);
+  padding: var(--esp-4) var(--esp-5);
   background: var(--fond);
   border: 1px solid var(--bordure);
   border-left: 4px solid var(--bordure);
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 var(--arrondi-m) var(--arrondi-m) 0;
 }
 
 .entree.barre-reussite {
@@ -599,7 +634,7 @@ label.case > span {
 
 /* Jet secret : un ninja après le nom de l'auteur (estompé une fois le jet révélé). */
 .icone-secret {
-  font-size: 0.85rem;
+  font-size: var(--texte-s);
 }
 
 .icone-secret.revele {
@@ -608,7 +643,7 @@ label.case > span {
 
 .entree-gauche {
   display: grid;
-  gap: 0.25rem;
+  gap: var(--esp-2);
   min-width: 0;
 }
 
@@ -617,7 +652,7 @@ label.case > span {
 }
 
 .entree-contexte {
-  font-size: 0.8rem;
+  font-size: var(--texte-s);
   color: var(--discret);
 }
 
@@ -625,7 +660,7 @@ label.case > span {
   display: grid;
   justify-items: end;
   align-content: start;
-  gap: 0.3rem;
+  gap: var(--esp-3);
   text-align: right;
 }
 
@@ -641,14 +676,14 @@ label.case > span {
 }
 
 .heure {
-  font-size: 0.75rem;
+  font-size: var(--texte-xs);
   color: var(--discret);
 }
 
 .badge-secret {
-  font-size: 0.75rem;
-  padding: 0.05rem 0.45rem;
-  border-radius: 999px;
+  font-size: var(--texte-xs);
+  padding: var(--esp-1) var(--esp-4);
+  border-radius: var(--arrondi-pilule);
   border: 1px dashed var(--discret);
   color: var(--discret);
 }
@@ -657,15 +692,15 @@ label.case > span {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  font-size: 0.85rem;
+  gap: var(--esp-4);
+  font-size: var(--texte-s);
 }
 
 .des {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.3rem;
+  gap: var(--esp-3);
 }
 
 .de {
@@ -673,11 +708,11 @@ label.case > span {
   place-items: center;
   min-width: 1.8rem;
   height: 1.8rem;
-  padding: 0 0.2rem;
-  border-radius: 5px;
+  padding: 0 var(--esp-2);
+  border-radius: var(--arrondi-s);
   border: 1px solid var(--bordure);
   background: var(--fond);
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -694,17 +729,17 @@ label.case > span {
 .terme {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: var(--esp-3);
 }
 
 .signe,
 .fixe {
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .verdict {
   font-weight: 700;
-  font-size: 1.05rem;
+  font-size: var(--texte-l);
   line-height: 1.2;
 }
 
@@ -726,7 +761,7 @@ label.case > span {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 0.3rem;
+  gap: var(--esp-3);
 }
 
 .entree-actions:empty {
@@ -734,30 +769,30 @@ label.case > span {
 }
 
 .entree-actions button {
-  padding: 0.15rem 0.5rem;
-  font-size: 0.78rem;
+  padding: var(--esp-1) var(--esp-4);
+  font-size: var(--texte-xs);
 }
 
 .etats button {
-  padding: 0.2rem 0.6rem;
-  font-size: 0.85rem;
+  padding: var(--esp-2) var(--esp-5);
+  font-size: var(--texte-s);
 }
 
 .choix-etat p {
-  margin: 0.4rem 0;
-  font-size: 0.9rem;
+  margin: var(--esp-3) 0;
+  font-size: var(--texte-m);
 }
 
 .etats {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: var(--esp-3);
   align-items: center;
 }
 
 .note-jet {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--texte-s);
   font-style: italic;
 }
 
@@ -766,19 +801,19 @@ select {
   color: var(--texte);
   background: var(--fond);
   border: 1px solid var(--bordure);
-  border-radius: 6px;
-  padding: 0.45rem 0.6rem;
+  border-radius: var(--arrondi-m);
+  padding: var(--esp-4) var(--esp-5);
 }
 
 /* --- Jets en opposition --- */
 
 .bandeau-opposition {
   display: grid;
-  gap: 0.4rem;
-  margin: 0.75rem 0;
-  padding: 0.6rem 0.75rem;
+  gap: var(--esp-3);
+  margin: var(--esp-5) 0;
+  padding: var(--esp-5) var(--esp-5);
   border: 1px solid var(--accent);
-  border-radius: 6px;
+  border-radius: var(--arrondi-m);
 }
 
 .bandeau-opposition p {
@@ -790,11 +825,11 @@ select {
 }
 
 .issue-opposition {
-  margin: 0.15rem 0 0;
-  padding: 0.35rem 0 0;
+  margin: var(--esp-1) 0 0;
+  padding: var(--esp-3) 0 0;
   border-top: 1px dashed var(--bordure);
-  font-size: 0.9rem;
-  font-weight: 600;
+  font-size: var(--texte-m);
+  font-weight: 700;
 }
 
 .issue-opposition.egalite {
@@ -803,7 +838,7 @@ select {
 
 /* Case « Opposition ouverte » : plus grande, pour être facile à voir et à cocher. */
 .bandeau-opposition label.case {
-  gap: 0.65rem;
+  gap: var(--esp-5);
   cursor: pointer;
 }
 
@@ -817,7 +852,7 @@ select {
 }
 
 .bandeau-opposition label.case > span {
-  font-size: 1rem;
+  font-size: var(--texte-m);
 }
 
 /* --- Étape 3 : fiches de personnage --- */
@@ -843,32 +878,32 @@ select {
 
 .fiche {
   display: grid;
-  gap: 1.1rem;
+  gap: var(--esp-6);
 }
 
 .fiche h3 {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.05rem;
-  margin: 0 0 0.5rem;
+  font-size: var(--texte-l);
+  margin: 0 0 var(--esp-4);
 }
 
 .fiche h4 {
-  font-size: 0.9rem;
+  font-size: var(--texte-m);
   color: var(--discret);
-  margin: 0.75rem 0 0.35rem;
+  margin: var(--esp-5) 0 var(--esp-3);
 }
 
 .petit {
-  font-size: 0.85rem;
+  font-size: var(--texte-s);
 }
 
 .fiche label {
   display: grid;
-  gap: 0.2rem;
+  gap: var(--esp-2);
 }
 
 .fiche label > span {
-  font-size: 0.8rem;
+  font-size: var(--texte-s);
   color: var(--discret);
 }
 
@@ -883,22 +918,22 @@ select {
   display: grid;
   /* Autant de colonnes que la place le permet ; les champs passent à la ligne sinon. */
   grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-  gap: 0.6rem;
+  gap: var(--esp-5);
 }
 
 .fiche-caracs {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
-  gap: 0.5rem;
+  gap: var(--esp-4);
 }
 
 .carte-carac {
   display: grid;
   justify-items: center;
-  gap: 0.25rem;
-  padding: 0.5rem 0.25rem;
+  gap: var(--esp-2);
+  padding: var(--esp-4) var(--esp-2);
   border: 1px solid var(--bordure);
-  border-radius: 6px;
+  border-radius: var(--arrondi-m);
   background: var(--fond);
 }
 
@@ -908,25 +943,25 @@ select {
 
 .carte-carac .case.etat {
   display: flex;
-  gap: 0.3rem;
+  gap: var(--esp-3);
   align-items: center;
 }
 
 .carte-carac .case.etat > span {
-  font-size: 0.8rem;
+  font-size: var(--texte-s);
   color: var(--texte);
 }
 
 .champ-nombre {
   width: 3.2rem;
   text-align: center;
-  padding: 0.25rem;
+  padding: var(--esp-2);
   font-variant-numeric: tabular-nums;
 }
 
 .champ-nombre.grand {
   width: 3.6rem;
-  font-size: 1.3rem;
+  font-size: var(--texte-xl);
   font-weight: 700;
 }
 
@@ -937,19 +972,19 @@ select {
 .fiche-derivees {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: 0.5rem;
+  gap: var(--esp-4);
 }
 
 .jauge {
   display: grid;
-  gap: 0.3rem;
-  padding: 0.5rem 0.6rem;
+  gap: var(--esp-3);
+  padding: var(--esp-4) var(--esp-5);
   border: 1px solid var(--bordure);
-  border-radius: 6px;
+  border-radius: var(--arrondi-m);
 }
 
 .jauge-nom {
-  font-size: 0.8rem;
+  font-size: var(--texte-s);
   color: var(--discret);
   /* « Points de volonté (PV) » reste sur une seule ligne. */
   white-space: nowrap;
@@ -958,7 +993,7 @@ select {
 .bonus-degats {
   display: flex;
   flex-wrap: wrap;
-  column-gap: 0.9rem;
+  column-gap: var(--esp-6);
 }
 
 .bonus-degats > span {
@@ -968,16 +1003,16 @@ select {
 .jauge-valeurs {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--esp-4);
 }
 
 .jauge-valeurs button {
   width: 2rem;
-  padding: 0.15rem 0;
+  padding: var(--esp-1) 0;
 }
 
 .jauge-chiffre {
-  font-size: 1.25rem;
+  font-size: var(--texte-xl);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -989,7 +1024,7 @@ select {
 .fiche-competences {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 0 1.5rem;
+  gap: 0 var(--esp-8);
 }
 
 .fiche-competences ul {
@@ -997,13 +1032,13 @@ select {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.2rem;
+  gap: var(--esp-2);
 }
 
 .ligne-competence {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--esp-3);
 }
 
 .ligne-competence .champ-nombre {
@@ -1014,8 +1049,8 @@ select {
   color: var(--texte);
   background: none;
   border: none;
-  border-radius: 4px;
-  padding: 0.15rem 0.3rem;
+  border-radius: var(--arrondi-s);
+  padding: var(--esp-1) var(--esp-3);
   text-align: left;
 }
 
@@ -1026,26 +1061,26 @@ select {
 }
 
 .nom-jet {
-  padding: 0.15rem 0.3rem;
+  padding: var(--esp-1) var(--esp-3);
 }
 
 .carac-competence {
-  font-size: 0.75rem;
+  font-size: var(--texte-xs);
   color: var(--discret);
 }
 
 .marque-fleau {
-  font-size: 0.7rem;
-  padding: 0 0.35rem;
-  border-radius: 999px;
-  color: #fff;
+  font-size: var(--texte-xs);
+  padding: 0 var(--esp-3);
+  border-radius: var(--arrondi-pilule);
+  color: var(--texte-sur-danger);
   background: var(--erreur);
 }
 
 .ajout-ecole {
   display: flex;
-  gap: 0.4rem;
-  margin-top: 0.4rem;
+  gap: var(--esp-3);
+  margin-top: var(--esp-3);
 }
 
 .ajout-ecole input:first-child {
@@ -1056,22 +1091,22 @@ select {
 /* Capacités héroïques que l'outil connaît (cases à cocher). */
 .fiche-heroiques {
   display: grid;
-  gap: 0.35rem;
-  margin-bottom: 0.75rem;
-  padding: 0.6rem 0.75rem;
+  gap: var(--esp-3);
+  margin-bottom: var(--esp-5);
+  padding: var(--esp-5) var(--esp-5);
   border: 1px solid var(--bordure);
-  border-radius: 6px;
+  border-radius: var(--arrondi-m);
 }
 
 .titre-heroiques {
-  font-size: 0.85rem;
+  font-size: var(--texte-s);
   color: var(--discret);
 }
 
 .fiche-textes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 0.75rem;
+  gap: var(--esp-5);
 }
 
 textarea {
@@ -1079,8 +1114,8 @@ textarea {
   color: var(--texte);
   background: var(--fond);
   border: 1px solid var(--bordure);
-  border-radius: 6px;
-  padding: 0.45rem 0.6rem;
+  border-radius: var(--arrondi-m);
+  padding: var(--esp-4) var(--esp-5);
   resize: vertical;
 }
 
@@ -1099,7 +1134,7 @@ textarea {
 }
 
 .liste-journal {
-  padding-right: 0.6rem;
+  padding-right: var(--esp-5);
   scrollbar-gutter: stable;
 }
 
@@ -1111,7 +1146,7 @@ textarea {
 .liste-journal::-webkit-scrollbar-thumb,
 .onglet-combat::-webkit-scrollbar-thumb {
   background: var(--bordure);
-  border-radius: 4px;
+  border-radius: var(--arrondi-s);
 }
 
 .liste-journal::-webkit-scrollbar-track,
@@ -1127,7 +1162,7 @@ textarea {
 
 .onglets-centre .onglet {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.15rem;
+  font-size: var(--texte-l);
   position: relative;
 }
 
@@ -1136,7 +1171,7 @@ textarea {
   display: inline-block;
   width: 0.5rem;
   height: 0.5rem;
-  margin-left: 0.4rem;
+  margin-left: var(--esp-3);
   border-radius: 50%;
   background: var(--accent);
   vertical-align: middle;
@@ -1144,22 +1179,22 @@ textarea {
 
 .scene {
   display: grid;
-  gap: 1.25rem;
+  gap: var(--esp-7);
 }
 
 .scene-vide {
-  padding: 3rem 1rem;
+  padding: var(--esp-9) var(--esp-6);
   text-align: center;
   border: 1px dashed var(--bordure);
-  border-radius: 6px;
+  border-radius: var(--arrondi-m);
 }
 
 .scene-affichage {
   margin: 0;
   display: grid;
-  gap: 0.5rem;
+  gap: var(--esp-4);
   background: var(--fond);
-  border-radius: 6px;
+  border-radius: var(--arrondi-m);
 }
 
 /* Cadre de l'image : taille fixe, l'image zoomée y est découpée. */
@@ -1168,7 +1203,7 @@ textarea {
   /* Hauteur de l'écran, moins la barre du haut, les onglets et les barres de la scène. */
   height: max(24rem, calc(100vh - 15rem));
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: var(--arrondi-m);
   user-select: none;
 }
 
@@ -1191,11 +1226,11 @@ textarea {
 .zoom {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: var(--esp-3);
 }
 
 .zoom button {
-  padding: 0.25rem 0.6rem;
+  padding: var(--esp-2) var(--esp-5);
 }
 
 .zoom-valeur {
@@ -1209,13 +1244,13 @@ textarea {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.6rem;
-  padding: 0.25rem 0.25rem 0;
+  gap: var(--esp-5);
+  padding: var(--esp-2) var(--esp-2) 0;
 }
 
 .scene-titre {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.1rem;
+  font-size: var(--texte-l);
   margin-right: auto;
 }
 
@@ -1226,7 +1261,7 @@ textarea {
   width: 100vw;
   height: 100vh;
   background: #000;
-  padding: 1rem;
+  padding: var(--esp-6);
   grid-template-rows: auto minmax(0, 1fr);
 }
 
@@ -1236,20 +1271,20 @@ textarea {
 
 .bibliotheque h3 {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.05rem;
-  margin: 0 0 0.25rem;
+  font-size: var(--texte-l);
+  margin: 0 0 var(--esp-2);
 }
 
 .zone-depot {
-  margin: 0.75rem 0;
-  padding: 1rem;
+  margin: var(--esp-5) 0;
+  padding: var(--esp-6);
   text-align: center;
   border: 2px dashed var(--bordure);
-  border-radius: 8px;
+  border-radius: var(--arrondi-l);
 }
 
 .zone-depot p {
-  margin: 0.25rem 0;
+  margin: var(--esp-2) 0;
 }
 
 .zone-depot.survol {
@@ -1260,8 +1295,8 @@ textarea {
 .envoi {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  margin: 0.3rem 0;
+  gap: var(--esp-5);
+  margin: var(--esp-3) 0;
 }
 
 .envoi progress {
@@ -1271,21 +1306,21 @@ textarea {
 
 .grille-images {
   list-style: none;
-  margin: 0.75rem 0 0;
+  margin: var(--esp-5) 0 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-  gap: 0.75rem;
+  gap: var(--esp-5);
 }
 
 /* min-width: 0 : une carte ne s'élargit jamais à cause d'un long nom ou d'une longue liste de scènes. */
 .carte-image {
   min-width: 0;
   display: grid;
-  gap: 0.35rem;
-  padding: 0.4rem;
+  gap: var(--esp-3);
+  padding: var(--esp-3);
   border: 1px solid var(--bordure);
-  border-radius: 6px;
+  border-radius: var(--arrondi-m);
 }
 
 .carte-image.montree {
@@ -1298,7 +1333,7 @@ textarea {
   padding: 0;
   border: none;
   background: var(--fond);
-  border-radius: 4px;
+  border-radius: var(--arrondi-s);
   overflow: hidden;
   cursor: zoom-in;
 }
@@ -1314,16 +1349,16 @@ textarea {
   position: absolute;
   top: 0.3rem;
   left: 0.3rem;
-  font-size: 0.75rem;
-  padding: 0.05rem 0.45rem;
-  border-radius: 999px;
+  font-size: var(--texte-xs);
+  padding: var(--esp-1) var(--esp-4);
+  border-radius: var(--arrondi-pilule);
   color: var(--accent-texte);
   background: var(--accent);
 }
 
 .nom-image {
-  padding: 0.25rem 0.4rem;
-  font-size: 0.9rem;
+  padding: var(--esp-2) var(--esp-3);
+  font-size: var(--texte-m);
   min-width: 0;
   width: 100%;
   box-sizing: border-box;
@@ -1334,7 +1369,7 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem 0.4rem;
+  gap: var(--esp-3) var(--esp-3);
 }
 
 .carte-image-actions > :first-child {
@@ -1346,8 +1381,8 @@ textarea {
 }
 
 .carte-image-actions button {
-  padding: 0.2rem 0.6rem;
-  font-size: 0.85rem;
+  padding: var(--esp-2) var(--esp-5);
+  font-size: var(--texte-s);
 }
 
 
@@ -1356,23 +1391,23 @@ textarea {
 
 .carte-combat {
   display: grid;
-  gap: 1.25rem;
+  gap: var(--esp-7);
 }
 
 .carte-cadre {
   margin: 0;
   display: grid;
-  gap: 0.5rem;
+  gap: var(--esp-4);
 }
 
 
 .groupe-outils {
   display: inline-flex;
-  gap: 0.25rem;
+  gap: var(--esp-2);
 }
 
 .groupe-outils button {
-  padding: 0.3rem 0.7rem;
+  padding: var(--esp-3) var(--esp-5);
 }
 
 .carte-zone {
@@ -1380,7 +1415,7 @@ textarea {
   /* Hauteur de l'écran, moins la barre du haut, les onglets et les barres de la scène. */
   height: max(24rem, calc(100vh - 15rem));
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: var(--arrondi-m);
   background: var(--fond);
   border: 1px solid var(--bordure);
 }
@@ -1391,7 +1426,7 @@ textarea {
   box-sizing: border-box;
   width: 100vw;
   height: 100vh;
-  padding: 0.75rem;
+  padding: var(--esp-5);
   background: #000;
   grid-template-rows: auto minmax(0, 1fr);
 }
@@ -1402,20 +1437,20 @@ textarea {
 
 .reglages-carte h3 {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.05rem;
-  margin: 0 0 0.6rem;
+  font-size: var(--texte-l);
+  margin: 0 0 var(--esp-5);
 }
 
 .reglages-carte h4 {
-  margin: 0 0 0.3rem;
-  font-size: 0.95rem;
+  margin: 0 0 var(--esp-3);
+  font-size: var(--texte-m);
 }
 
 
 
 .bloc-reglages {
-  margin-top: 1rem;
-  padding-top: 0.75rem;
+  margin-top: var(--esp-6);
+  padding-top: var(--esp-5);
   border-top: 1px solid var(--bordure);
 }
 
@@ -1423,28 +1458,28 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 1rem;
+  gap: var(--esp-6);
 }
 
 .reglage {
   display: grid;
-  gap: 0.2rem;
+  gap: var(--esp-2);
 }
 
 .reglage > span:first-child {
-  font-size: 0.8rem;
+  font-size: var(--texte-s);
   color: var(--discret);
 }
 
 .reglage-valeurs {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: var(--esp-3);
 }
 
 .reglage-valeurs button {
   width: 2rem;
-  padding: 0.2rem 0;
+  padding: var(--esp-2) 0;
 }
 
 .reglage-valeurs .champ-nombre {
@@ -1454,8 +1489,8 @@ textarea {
 .ajout-pion {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  margin: 0.4rem 0;
+  gap: var(--esp-3);
+  margin: var(--esp-3) 0;
 }
 
 .ajout-pion input {
@@ -1465,17 +1500,17 @@ textarea {
 
 .liste-pions {
   list-style: none;
-  margin: 0.4rem 0 0;
+  margin: var(--esp-3) 0 0;
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem 1rem;
+  gap: var(--esp-3) var(--esp-6);
 }
 
 .liste-pions li {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--esp-3);
 }
 
 .pastille-couleur {
@@ -1489,13 +1524,13 @@ textarea {
 
 .mes-scenes h3 {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.05rem;
-  margin: 0 0 0.5rem;
+  font-size: var(--texte-l);
+  margin: 0 0 var(--esp-4);
 }
 
 .mes-scenes h4 {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--texte-m);
   flex-basis: 100%;
 }
 
@@ -1504,17 +1539,17 @@ textarea {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.5rem;
+  gap: var(--esp-4);
 }
 
 .ligne-scene {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 0.75rem;
-  padding: 0.45rem;
+  gap: var(--esp-4) var(--esp-5);
+  padding: var(--esp-4);
   border: 1px solid var(--bordure);
-  border-radius: 6px;
+  border-radius: var(--arrondi-m);
 }
 
 .ligne-scene.montree {
@@ -1530,7 +1565,7 @@ textarea {
   width: 5.5rem;
   height: 3.6rem;
   object-fit: cover;
-  border-radius: 4px;
+  border-radius: var(--arrondi-s);
   background: var(--fond);
   flex-shrink: 0;
 }
@@ -1539,7 +1574,7 @@ textarea {
   flex: 1;
   min-width: 0;
   display: grid;
-  gap: 0.3rem;
+  gap: var(--esp-3);
 }
 
 .ligne-scene-nom {
@@ -1547,13 +1582,13 @@ textarea {
 }
 
 .ligne-scene-infos .badge-montree-texte {
-  margin-left: 0.4rem;
+  margin-left: var(--esp-3);
 }
 
 .badge-montree-texte {
-  font-size: 0.75rem;
-  padding: 0.05rem 0.5rem;
-  border-radius: 999px;
+  font-size: var(--texte-xs);
+  padding: var(--esp-1) var(--esp-4);
+  border-radius: var(--arrondi-pilule);
   color: var(--accent-texte);
   background: var(--accent);
 }
@@ -1563,13 +1598,13 @@ textarea {
   flex-basis: 100%;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: var(--esp-3);
   justify-content: flex-end;
 }
 
 .ligne-scene-actions button {
-  padding: 0.25rem 0.65rem;
-  font-size: 0.9rem;
+  padding: var(--esp-2) var(--esp-5);
+  font-size: var(--texte-m);
 }
 
 button.secondaire.actif {
@@ -1581,9 +1616,9 @@ button.secondaire.actif {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.45rem;
-  margin-top: 1rem;
-  padding-top: 0.75rem;
+  gap: var(--esp-4);
+  margin-top: var(--esp-6);
+  padding-top: var(--esp-5);
   border-top: 1px solid var(--bordure);
 }
 
@@ -1609,17 +1644,17 @@ button.secondaire.actif {
   display: grid;
   grid-template-columns: auto;
   justify-items: center;
-  gap: 0.1rem;
+  gap: var(--esp-1);
   flex-shrink: 0;
 }
 
 .poignee {
   cursor: grab;
   color: var(--discret);
-  font-size: 1.1rem;
+  font-size: var(--texte-l);
   line-height: 1;
   letter-spacing: -0.15em;
-  padding: 0.1rem 0.3rem;
+  padding: var(--esp-1) var(--esp-3);
   user-select: none;
 }
 
@@ -1631,9 +1666,9 @@ button.secondaire.actif {
   color: var(--discret);
   background: none;
   border: 1px solid transparent;
-  border-radius: 4px;
-  padding: 0 0.35rem;
-  font-size: 0.85rem;
+  border-radius: var(--arrondi-s);
+  padding: 0 var(--esp-3);
+  font-size: var(--texte-s);
   line-height: 1.2;
 }
 
@@ -1663,16 +1698,16 @@ button.secondaire.actif {
 /* Liste des pions dans les réglages du MJ. */
 .liste-pions-mj {
   list-style: none;
-  margin: 0.5rem 0 0;
+  margin: var(--esp-4) 0 0;
   padding: 0;
   display: grid;
-  gap: 0.35rem;
+  gap: var(--esp-3);
 }
 
 .liste-pions-mj li {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: var(--esp-4);
 }
 
 .liste-pions-mj li.cache .nom-pion {
@@ -1685,16 +1720,16 @@ button.secondaire.actif {
 }
 
 .liste-pions-mj button {
-  padding: 0.2rem 0.6rem;
-  font-size: 0.85rem;
+  padding: var(--esp-2) var(--esp-5);
+  font-size: var(--texte-s);
 }
 
 .mention-pion {
-  margin-left: 0.4rem;
-  font-size: 0.75rem;
-  padding: 0 0.4rem;
-  border-radius: 999px;
-  color: #fff;
+  margin-left: var(--esp-3);
+  font-size: var(--texte-xs);
+  padding: 0 var(--esp-3);
+  border-radius: var(--arrondi-pilule);
+  color: var(--texte-sur-danger);
   background: var(--erreur);
 }
 
@@ -1711,11 +1746,11 @@ button.secondaire.actif {
 }
 
 .combat h2 {
-  margin-bottom: 0.6rem;
+  margin-bottom: var(--esp-5);
 }
 
 .combat > button {
-  margin-top: 0.5rem;
+  margin-top: var(--esp-4);
 }
 
 .combat > button.lien,
@@ -1729,7 +1764,7 @@ button.secondaire.actif {
   width: 1.7rem;
   height: 2.1rem;
   padding: 0;
-  border-radius: 4px;
+  border-radius: var(--arrondi-s);
   border: 1px solid var(--accent);
   color: var(--accent-texte);
   background: var(--accent);
@@ -1747,18 +1782,18 @@ button.secondaire.actif {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.3rem;
+  gap: var(--esp-3);
 }
 
 .ligne-ordre {
-  padding: 0.15rem 0.3rem;
-  border-radius: 6px;
+  padding: var(--esp-1) var(--esp-3);
+  border-radius: var(--arrondi-m);
 }
 
 .ligne-ordre-resume {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--esp-4);
 }
 
 .ligne-ordre .nom-participant {
@@ -1770,8 +1805,8 @@ button.secondaire.actif {
 button.nom-depliable {
   display: flex;
   align-items: baseline;
-  gap: 0.25rem;
-  padding: 0.15rem 0;
+  gap: var(--esp-2);
+  padding: var(--esp-1) 0;
   text-align: left;
   white-space: normal;
   color: inherit;
@@ -1787,9 +1822,9 @@ button.nom-depliable {
   width: 1.6rem;
   height: 1.6rem;
   margin-left: auto;
-  font-size: 1.1rem;
+  font-size: var(--texte-l);
   line-height: 1;
-  border-radius: 4px;
+  border-radius: var(--arrondi-s);
 }
 
 .nom-depliable:hover .chevron {
@@ -1802,13 +1837,13 @@ button.nom-depliable {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem 0.9rem;
-  margin: 0.3rem 0 0.25rem 2rem;
-  padding: 0.35rem 0.55rem;
-  font-size: 0.9rem;
+  gap: var(--esp-3) var(--esp-6);
+  margin: var(--esp-3) 0 var(--esp-2) var(--esp-9);
+  padding: var(--esp-3) var(--esp-4);
+  font-size: var(--texte-m);
   background: var(--fond);
   border: 1px solid var(--bordure);
-  border-radius: 6px;
+  border-radius: var(--arrondi-m);
 }
 
 .detail-deplacement {
@@ -1817,7 +1852,7 @@ button.nom-depliable {
 }
 
 .ligne-ordre-detail button.secondaire {
-  padding: 0.2rem 0.6rem;
+  padding: var(--esp-2) var(--esp-5);
 }
 
 .ligne-ordre-detail .ps-pnj button {
@@ -1827,11 +1862,11 @@ button.nom-depliable {
 .ligne-ordre-detail .ps-combat {
   min-width: 4.2rem;
   text-align: center;
-  font-size: 0.9rem;
+  font-size: var(--texte-m);
 }
 
 .ligne-ordre.ouverte {
-  background: rgba(164, 184, 102, 0.06);
+  background: var(--accent-voile-leger);
 }
 
 /* Hors combat : une seule ligne. */
@@ -1843,15 +1878,15 @@ button.nom-depliable {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--esp-4);
 }
 
 .combat-vide-ligne button {
-  padding: 0.25rem 0.75rem;
+  padding: var(--esp-2) var(--esp-5);
 }
 
 .ligne-ordre.courante {
-  background: rgba(164, 184, 102, 0.18);
+  background: var(--accent-voile);
   outline: 1px solid var(--accent);
 }
 
@@ -1871,7 +1906,7 @@ button.nom-depliable {
 }
 
 .ps-combat {
-  font-size: 0.8rem;
+  font-size: var(--texte-s);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1884,21 +1919,21 @@ button.nom-depliable {
 .ps-pnj {
   display: inline-flex;
   align-items: center;
-  gap: 0.2rem;
+  gap: var(--esp-2);
 }
 
 .ps-pnj button {
   width: 1.5rem;
   padding: 0;
-  font-size: 0.85rem;
+  font-size: var(--texte-s);
 }
 
 .mes-actions {
-  margin-top: 0.75rem;
-  padding-top: 0.6rem;
+  margin-top: var(--esp-5);
+  padding-top: var(--esp-5);
   border-top: 1px solid var(--bordure);
   display: grid;
-  gap: 0.4rem;
+  gap: var(--esp-3);
 }
 
 .mes-actions p {
@@ -1907,36 +1942,36 @@ button.nom-depliable {
 
 .a-toi {
   color: var(--accent);
-  font-size: 1.1rem;
+  font-size: var(--texte-l);
 }
 
 .boutons-tour {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--esp-3);
 }
 
 .attendre {
   display: inline-flex;
-  gap: 0.3rem;
+  gap: var(--esp-3);
   flex-wrap: wrap;
 }
 
 .attendre select {
   max-width: 100%;
-  font-size: 0.85rem;
+  font-size: var(--texte-s);
 }
 
 .mon-deplacement {
   display: grid;
-  gap: 0.35rem;
+  gap: var(--esp-3);
 }
 
 .participants {
   display: grid;
-  gap: 0.5rem;
-  margin: 0.5rem 0;
+  gap: var(--esp-4);
+  margin: var(--esp-4) 0;
 }
 
 .liste-participants {
@@ -1944,14 +1979,14 @@ button.nom-depliable {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.3rem;
+  gap: var(--esp-3);
 }
 
 .liste-participants li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--esp-3);
 }
 
 .liste-participants .nom-participant {
@@ -1960,26 +1995,26 @@ button.nom-depliable {
 }
 
 .liste-participants select {
-  padding: 0.15rem 0.3rem;
-  font-size: 0.85rem;
+  padding: var(--esp-1) var(--esp-3);
+  font-size: var(--texte-s);
 }
 
 .boutons-participants {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: var(--esp-3);
 }
 
 .boutons-participants button,
 .ajout-participant button {
-  padding: 0.25rem 0.6rem;
-  font-size: 0.85rem;
+  padding: var(--esp-2) var(--esp-5);
+  font-size: var(--texte-s);
 }
 
 .ajout-participant {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: var(--esp-3);
 }
 
 .ajout-participant input:first-child {
@@ -1990,7 +2025,7 @@ button.nom-depliable {
 .cartes-a-choisir {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem;
+  gap: var(--esp-3);
 }
 
 .cartes-a-choisir .carte-initiative:disabled {
@@ -1998,7 +2033,7 @@ button.nom-depliable {
 }
 
 .choix-surprise p {
-  margin: 0.3rem 0;
+  margin: var(--esp-3) 0;
 }
 
 /* Combat : les lignes passent à la ligne plutôt que de déborder. */
@@ -2023,14 +2058,14 @@ button.nom-depliable {
 
 .barres-scene {
   display: grid;
-  gap: 0.4rem;
+  gap: var(--esp-3);
 }
 
 .barre {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--esp-4);
 }
 
 /* Ligne 1 : nom de la scène à gauche, actions sur la scène puis plein écran à droite. */
@@ -2040,14 +2075,14 @@ button.nom-depliable {
 
 /* Joueurs : le nom de la scène seul (sans le menu du MJ), avec le même retrait que le menu. */
 .barre-scene > .scene-titre {
-  padding: calc(0.2rem + 1px) calc(0.5rem + 1px);
+  padding: calc(var(--esp-2) + 1px) calc(var(--esp-4) + 1px);
 }
 
 .actions-scene {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--esp-4);
 }
 
 .actions-scene:empty {
@@ -2061,21 +2096,21 @@ button.nom-depliable {
 
 /* Ligne 3 : réglages de l'outil choisi, dans un encadré distinct. */
 .barre-options {
-  padding: 0.35rem 0.6rem;
+  padding: var(--esp-3) var(--esp-5);
   border: 1px dashed var(--accent);
-  border-radius: 6px;
-  background: rgba(164, 184, 102, 0.06);
+  border-radius: var(--arrondi-m);
+  background: var(--accent-voile-leger);
 }
 
 .nom-options {
-  font-weight: 600;
+  font-weight: 700;
   color: var(--accent);
 }
 
 .taille-pinceau {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--esp-3);
 }
 
 .taille-pinceau input[type="range"] {
@@ -2135,7 +2170,7 @@ button.nom-depliable {
 .ordre-invitation {
   display: inline-flex;
   align-items: center;
-  gap: 0.1rem;
+  gap: var(--esp-1);
 }
 
 .invitation.glissee {
@@ -2163,7 +2198,7 @@ button.nom-depliable {
   display: inline-block;
   width: 0.9rem;
   height: 0.9rem;
-  margin-right: 0.5rem;
+  margin-right: var(--esp-4);
   vertical-align: -0.1rem;
   border: 2px solid var(--bordure);
   border-top-color: var(--accent);
@@ -2182,18 +2217,18 @@ button.nom-depliable {
 .navigation {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: var(--esp-3);
   margin-left: auto;
 }
 
 .navigation button {
-  padding: 0.25rem 0.6rem;
+  padding: var(--esp-2) var(--esp-5);
 }
 
 /* Annuler un déplacement : petite botte barrée d'un trait rouge. */
 /* Même hauteur que les autres boutons d'outils (même marge verticale), juste plus étroit. */
 .groupe-outils .bouton-annuler {
-  padding: 0.3rem 0.55rem;
+  padding: var(--esp-3) var(--esp-4);
 }
 
 .botte-barree {
@@ -2210,7 +2245,7 @@ button.nom-depliable {
   height: 2px;
   background: var(--erreur);
   transform: rotate(-35deg);
-  border-radius: 1px;
+  border-radius: var(--arrondi-s);
 }
 
 /* Fiche : aucun champ ne dépasse de sa case, et la fiche ne déborde jamais de sa colonne. */
@@ -2238,7 +2273,7 @@ button.nom-depliable {
 /* --- Étape 9 : plusieurs parties --- */
 
 .parties {
-  margin-bottom: 1.25rem;
+  margin-bottom: var(--esp-7);
 }
 
 .liste-parties {
@@ -2246,20 +2281,20 @@ button.nom-depliable {
   padding: 0;
   margin: 0;
   display: grid;
-  gap: 0.75rem;
+  gap: var(--esp-5);
 }
 
 .partie {
   border-top: 1px solid var(--bordure);
-  padding-top: 0.75rem;
+  padding-top: var(--esp-5);
 }
 
 .partie-entete {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 0.4rem;
+  gap: var(--esp-4);
+  margin-bottom: var(--esp-3);
 }
 
 .partie-joueurs {
@@ -2273,11 +2308,11 @@ button.nom-depliable {
 .actions-partie {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--esp-4);
 }
 
 .choix-partie {
-  font-weight: bold;
+  font-weight: 700;
   font-size: inherit;
 }
 
@@ -2288,7 +2323,7 @@ button.nom-depliable {
 .actions-export .succes,
 .actions-installation .succes {
   flex-basis: 100%;
-  margin: 0.25rem 0 0;
+  margin: var(--esp-2) 0 0;
 }
 
 /* --- Refonte R1 : barre du haut, connexion, panneau Gestion --- */
@@ -2296,30 +2331,30 @@ button.nom-depliable {
 .barre-haut {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--esp-5);
   min-height: 2.5rem;
-  margin-bottom: 0.75rem;
-  padding: 0.3rem 0.6rem;
+  margin-bottom: var(--esp-5);
+  padding: var(--esp-3) var(--esp-5);
   background: var(--fond-carte);
   border: 1px solid var(--bordure);
-  border-radius: 8px;
+  border-radius: var(--arrondi-l);
 }
 
 .barre-partie {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--esp-4);
   min-width: 0;
 }
 
 .barre-partie .choix-partie {
-  padding: 0.25rem 0.5rem;
+  padding: var(--esp-2) var(--esp-4);
 }
 
 .barre-droite {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--esp-4);
   margin-left: auto;
 }
 
@@ -2331,13 +2366,13 @@ button.nom-depliable {
 .pastille-connexion {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: var(--esp-4);
   color: var(--texte);
   background: transparent;
   border: 1px solid var(--bordure);
-  border-radius: 999px;
-  padding: 0.25rem 0.75rem;
-  font-size: 0.9rem;
+  border-radius: var(--arrondi-pilule);
+  padding: var(--esp-2) var(--esp-5);
+  font-size: var(--texte-m);
 }
 
 .pastille-connexion.statut-deconnecte,
@@ -2360,14 +2395,14 @@ button.nom-depliable {
   position: absolute;
   top: 100%;
   right: 0;
-  z-index: 30;
+  z-index: var(--plan-detail);
   width: 16rem;
-  margin-top: 0.35rem;
-  padding: 0.75rem;
+  margin-top: var(--esp-3);
+  padding: var(--esp-5);
   background: var(--fond-carte);
   border: 1px solid var(--bordure);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+  border-radius: var(--arrondi-l);
+  box-shadow: var(--ombre-flottante);
 }
 
 /* Petit pont invisible : la souris peut descendre sur le panneau sans qu'il se referme. */
@@ -2383,7 +2418,7 @@ button.nom-depliable {
 .connexion:hover .connexion-detail,
 .connexion:focus-within .connexion-detail {
   display: grid;
-  gap: 0.6rem;
+  gap: var(--esp-5);
 }
 
 .liste-presents {
@@ -2391,31 +2426,31 @@ button.nom-depliable {
   padding: 0;
   margin: 0;
   display: grid;
-  gap: 0.4rem;
+  gap: var(--esp-3);
 }
 
 .present-statut {
   margin-left: auto;
-  font-size: 0.8rem;
+  font-size: var(--texte-s);
 }
 
 .connexion-serveur {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: var(--esp-4);
   margin: 0;
-  padding-top: 0.5rem;
+  padding-top: var(--esp-4);
   border-top: 1px solid var(--bordure);
-  font-size: 0.85rem;
+  font-size: var(--texte-s);
 }
 
 .version-barre {
   margin-left: auto;
-  font-size: 0.8rem;
+  font-size: var(--texte-s);
 }
 
 .bouton-gestion {
-  padding: 0.25rem 0.5rem;
+  padding: var(--esp-2) var(--esp-4);
   line-height: 1;
 }
 
@@ -2431,10 +2466,10 @@ button.bouton-gestion.actif {
   top: 0;
   right: 0;
   bottom: 0;
-  z-index: 20;
+  z-index: var(--plan-panneau);
   width: min(34rem, 100vw);
   overflow-y: auto;
-  padding: 1rem 1.25rem 2rem;
+  padding: var(--esp-6) var(--esp-7) var(--esp-9);
   background: var(--fond);
   border-left: 1px solid var(--bordure);
   box-shadow: -12px 0 32px rgb(0 0 0 / 40%);
@@ -2452,7 +2487,7 @@ button.bouton-gestion.actif {
 
 .fermer-gestion {
   margin-left: auto;
-  padding: 0.25rem 0.6rem;
+  padding: var(--esp-2) var(--esp-5);
 }
 
 .gestion-contenu > .carte,
@@ -2466,14 +2501,14 @@ button.bouton-gestion.actif {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem 0.75rem;
-  margin-top: 0.6rem;
-  padding-top: 0.5rem;
+  gap: var(--esp-3) var(--esp-5);
+  margin-top: var(--esp-5);
+  padding-top: var(--esp-4);
   border-top: 1px solid var(--bordure);
 }
 
 .actions-combat-mj button:not(.lien) {
-  padding: 0.3rem 0.75rem;
+  padding: var(--esp-3) var(--esp-5);
 }
 
 /* Lancer les dés, en une ligne ; options dépliables. */
@@ -2481,8 +2516,8 @@ button.bouton-gestion.actif {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.5rem;
+  gap: var(--esp-4);
+  margin-bottom: var(--esp-4);
 }
 
 .panneau-jet-entete h2 {
@@ -2492,12 +2527,12 @@ button.bouton-gestion.actif {
 /* Compétence / Jet libre : discret, pour que le bouton Lancer reste le plus visible. */
 .mode-jet {
   display: inline-flex;
-  gap: 0.15rem;
+  gap: var(--esp-1);
 }
 
 button.mode {
-  padding: 0.15rem 0.5rem;
-  font-size: 0.85rem;
+  padding: var(--esp-1) var(--esp-4);
+  font-size: var(--texte-s);
   color: var(--discret);
   background: transparent;
   border: 1px solid transparent;
@@ -2511,14 +2546,14 @@ button.mode.actif {
 
 .barre-jet .formulaire-jet,
 .panneau-jet .formulaire-jet {
-  gap: 0.4rem;
+  gap: var(--esp-3);
   /* Sans cela, la ligne du jet élargit la grille au-delà du panneau. */
   grid-template-columns: minmax(0, 1fr);
 }
 
 .ligne-jet {
   display: flex;
-  gap: 0.4rem;
+  gap: var(--esp-3);
 }
 
 .ligne-jet .champ-libelle {
@@ -2538,15 +2573,15 @@ button.mode.actif {
 }
 
 .valeur-jet button {
-  padding: 0 0.5rem;
+  padding: 0 var(--esp-4);
 }
 
 .valeur-jet button:first-child {
-  border-radius: 6px 0 0 6px;
+  border-radius: var(--arrondi-m) 0 0 var(--arrondi-m);
 }
 
 .valeur-jet button:last-child {
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 var(--arrondi-m) var(--arrondi-m) 0;
 }
 
 .ligne-jet .champ-valeur {
@@ -2566,13 +2601,13 @@ button.mode.actif {
 
 .ligne-jet .bouton-lancer {
   flex: 0 0 auto;
-  padding: 0.45rem 0.9rem;
-  font-size: 1rem;
+  padding: var(--esp-4) var(--esp-6);
+  font-size: var(--texte-m);
 }
 
 .bouton-options {
   justify-self: start;
-  font-size: 0.85rem;
+  font-size: var(--texte-s);
   white-space: normal;
   text-align: left;
 }
@@ -2583,28 +2618,28 @@ button.mode.actif {
 
 .options-jet {
   display: grid;
-  gap: 0.6rem;
-  padding: 0.5rem 0.6rem;
+  gap: var(--esp-5);
+  padding: var(--esp-4) var(--esp-5);
   border: 1px dashed var(--bordure);
-  border-radius: 6px;
+  border-radius: var(--arrondi-m);
 }
 
 /* Combat : lignes de l'ordre du round (refonte du 19 novembre).
    À venir : carte au contour vert ; tour en cours : carte pleine, ligne surlignée ;
    joué : carte et nom effacés. Pas de chiffres sur la ligne (PS dans le détail). */
 .ordre-combat {
-  gap: 0.2rem;
+  gap: var(--esp-2);
 }
 
 .ligne-ordre {
-  padding: 0.2rem 0.35rem;
+  padding: var(--esp-2) var(--esp-3);
   border: 1px solid transparent;
 }
 
 .ligne-ordre .carte-initiative {
   width: 1.55rem;
   height: 2rem;
-  font-size: 0.9rem;
+  font-size: var(--texte-m);
   color: var(--accent);
   background: transparent;
   border: 1.5px solid var(--accent);
@@ -2613,7 +2648,7 @@ button.mode.actif {
 .ligne-ordre.courante {
   outline: none;
   border-color: var(--accent);
-  background: rgba(164, 184, 102, 0.14);
+  background: var(--accent-voile);
 }
 
 .ligne-ordre.courante .carte-initiative {
@@ -2646,7 +2681,7 @@ button.mode.actif {
 .ligne-ordre .nom-participant {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--esp-3);
 }
 
 .nom-texte {
@@ -2660,9 +2695,9 @@ button.mode.actif {
 .etiquette-garde,
 .etiquette-danger {
   flex-shrink: 0;
-  font-size: 0.72rem;
-  padding: 0.05rem 0.4rem;
-  border-radius: 999px;
+  font-size: var(--texte-xs);
+  padding: var(--esp-1) var(--esp-3);
+  border-radius: var(--arrondi-pilule);
   border: 1px solid currentColor;
   white-space: nowrap;
 }
@@ -2688,7 +2723,7 @@ button.mode.actif {
 
 /* Colonne de droite : titres plus petits, pour laisser la place au contenu. */
 .colonne-droite h2 {
-  font-size: 1.05rem;
+  font-size: var(--texte-l);
 }
 
 /* --- S1 : menu des scènes (MJ), dans la barre de la scène --- */
@@ -2698,7 +2733,7 @@ button.mode.actif {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.25rem 0.6rem;
+  gap: var(--esp-2) var(--esp-5);
   min-width: 0;
   margin-right: auto;
 }
@@ -2706,9 +2741,9 @@ button.mode.actif {
 button.bouton-menu-scenes {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--esp-3);
   min-width: 0;
-  padding: 0.2rem 0.5rem;
+  padding: var(--esp-2) var(--esp-4);
   color: var(--texte);
   background: transparent;
   border: 1px solid var(--bordure);
@@ -2725,12 +2760,12 @@ button.bouton-menu-scenes {
 }
 
 .bouton-menu-scenes .chevron {
-  font-size: 1.1rem;
+  font-size: var(--texte-l);
   color: var(--discret);
 }
 
 .statut-scene {
-  font-size: 0.8rem;
+  font-size: var(--texte-s);
   color: var(--attente);
 }
 
@@ -2742,17 +2777,17 @@ button.bouton-menu-scenes {
   position: absolute;
   top: calc(100% + 0.35rem);
   left: 0;
-  z-index: 25;
+  z-index: var(--plan-menu);
   display: grid;
-  gap: 0.2rem;
+  gap: var(--esp-2);
   width: min(24rem, 80vw);
   max-height: 60vh;
   overflow-y: auto;
-  padding: 0.4rem;
+  padding: var(--esp-3);
   background: var(--fond-carte);
   border: 1px solid var(--bordure);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
+  border-radius: var(--arrondi-l);
+  box-shadow: var(--ombre-flottante);
   scrollbar-width: thin;
   scrollbar-color: var(--bordure) transparent;
 }
@@ -2760,12 +2795,12 @@ button.bouton-menu-scenes {
 button.choix-scene {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.3rem 0.4rem;
+  gap: var(--esp-5);
+  padding: var(--esp-3) var(--esp-3);
   color: var(--texte);
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--arrondi-m);
   text-align: left;
   white-space: normal;
 }
@@ -2782,7 +2817,7 @@ button.choix-scene.actuelle {
   width: 3.2rem;
   height: 2.1rem;
   object-fit: cover;
-  border-radius: 4px;
+  border-radius: var(--arrondi-s);
   flex-shrink: 0;
   background: var(--fond);
 }
@@ -2796,13 +2831,13 @@ button.choix-scene.actuelle {
 .pied-menu-scenes {
   display: flex;
   justify-content: space-between;
-  gap: 0.5rem;
-  margin: 0.3rem 0.4rem 0.1rem;
+  gap: var(--esp-4);
+  margin: var(--esp-3) var(--esp-3) var(--esp-1);
 }
 
 /* Aucune scène affichée : la barre seule, avec le menu. */
 .barre-scene-seule {
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--esp-4);
 }
 
 /* --- S2 : panneau « Réglages de la scène », à droite de la scène (il la rétrécit) --- */
@@ -2811,7 +2846,7 @@ button.choix-scene.actuelle {
 .scene-et-reglages.avec-reglages {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 21rem;
-  gap: 0.6rem;
+  gap: var(--esp-5);
 }
 
 .carte-combat.avec-reglages > .erreur {
@@ -2823,10 +2858,10 @@ button.choix-scene.actuelle {
   contain: size;
   min-height: 0;
   overflow-y: auto;
-  padding: 0.6rem 0.75rem;
+  padding: var(--esp-5) var(--esp-5);
   background: var(--fond);
   border: 1px solid var(--bordure);
-  border-radius: 8px;
+  border-radius: var(--arrondi-l);
   scrollbar-width: thin;
   scrollbar-color: var(--bordure) transparent;
 }
@@ -2837,56 +2872,56 @@ button.choix-scene.actuelle {
 
 .panneau-reglages::-webkit-scrollbar-thumb {
   background: var(--bordure);
-  border-radius: 4px;
+  border-radius: var(--arrondi-s);
 }
 
 .panneau-reglages-entete {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--esp-4);
 }
 
 .panneau-reglages-entete h3 {
   margin: 0;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.05rem;
+  font-size: var(--texte-l);
 }
 
 .fermer-reglages {
   margin-left: auto;
-  padding: 0.2rem 0.55rem;
+  padding: var(--esp-2) var(--esp-4);
 }
 
 .panneau-reglages > .discret {
-  margin: 0.2rem 0 0.5rem;
+  margin: var(--esp-2) 0 var(--esp-4);
 }
 
 .bloc-panneau-contenu {
   display: grid;
-  gap: 0.5rem;
-  padding: 0.35rem 0 0.2rem;
+  gap: var(--esp-4);
+  padding: var(--esp-3) 0 var(--esp-2);
 }
 
 .champ-panneau {
   display: grid;
-  gap: 0.2rem;
+  gap: var(--esp-2);
 }
 
 .champ-panneau > span {
-  font-size: 0.8rem;
+  font-size: var(--texte-s);
   color: var(--discret);
 }
 
 .supprimer-scene {
   justify-self: start;
-  margin-top: 0.25rem;
+  margin-top: var(--esp-2);
 }
 
 /* Dans le panneau étroit, les réglages et formulaires passent les uns sous les autres. */
 .panneau-reglages .ligne-reglages,
 .panneau-reglages .ajout-pion {
   display: grid;
-  gap: 0.4rem;
+  gap: var(--esp-3);
 }
 
 .panneau-reglages .liste-pions-mj li {
@@ -2896,16 +2931,16 @@ button.choix-scene.actuelle {
 /* Panneau Réglages : un bloc à la fois, titre cliquable. */
 .bloc-panneau {
   border-top: 1px solid var(--bordure);
-  padding: 0.3rem 0;
+  padding: var(--esp-3) 0;
 }
 
 button.titre-bloc {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--esp-3);
   width: 100%;
-  padding: 0.3rem 0;
-  font-weight: 600;
+  padding: var(--esp-3) 0;
+  font-weight: 700;
   text-align: left;
   color: var(--texte);
   background: none;
@@ -2916,7 +2951,7 @@ button.titre-bloc {
 .fleche-bloc {
   width: 1rem;
   color: var(--accent);
-  font-size: 1rem;
+  font-size: var(--texte-m);
 }
 
 .bloc-panneau.ouvert > .titre-bloc {
@@ -2929,14 +2964,14 @@ button.titre-bloc {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.3rem;
+  gap: var(--esp-3);
 }
 
 .liste-pions-panneau li {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.2rem 0;
+  gap: var(--esp-4);
+  padding: var(--esp-2) 0;
 }
 
 .liste-pions-panneau .pastille-couleur {
@@ -2954,7 +2989,7 @@ button.titre-bloc {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.2rem 0.35rem;
+  gap: var(--esp-2) var(--esp-3);
   overflow-wrap: anywhere;
 }
 
@@ -2969,27 +3004,27 @@ button.titre-bloc {
 
 .actions-pion {
   display: inline-flex;
-  gap: 0.25rem;
+  gap: var(--esp-2);
   flex-shrink: 0;
 }
 
 .actions-pion button {
-  padding: 0.15rem 0.45rem;
-  font-size: 0.85rem;
+  padding: var(--esp-1) var(--esp-4);
+  font-size: var(--texte-s);
   line-height: 1.2;
 }
 
 /* Ajouter un PNJ : nom sur toute la largeur, puis couleur et taille, puis caché et Ajouter. */
 .ajout-pion-panneau {
   display: grid;
-  gap: 0.4rem;
-  margin-top: 0.6rem;
-  padding-top: 0.5rem;
+  gap: var(--esp-3);
+  margin-top: var(--esp-5);
+  padding-top: var(--esp-4);
   border-top: 1px dashed var(--bordure);
 }
 
 .titre-sous-bloc {
-  font-size: 0.85rem;
+  font-size: var(--texte-s);
   color: var(--discret);
 }
 
@@ -2997,7 +3032,7 @@ button.titre-bloc {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.4rem;
+  gap: var(--esp-3);
 }
 
 .ligne-ajout-pion select {
@@ -3025,7 +3060,7 @@ button.titre-bloc {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 0.75rem 0.9rem;
+  padding: var(--esp-5) var(--esp-6);
 }
 
 .centre > .onglets-centre {
@@ -3041,7 +3076,7 @@ button.titre-bloc {
 
 .centre > .fiches {
   overflow-y: auto;
-  padding-right: 0.5rem;
+  padding-right: var(--esp-4);
   scrollbar-width: thin;
   scrollbar-color: var(--bordure) transparent;
 }
@@ -3052,7 +3087,7 @@ button.titre-bloc {
 
 .centre > .fiches::-webkit-scrollbar-thumb {
   background: var(--bordure);
-  border-radius: 4px;
+  border-radius: var(--arrondi-s);
 }
 
 .centre > .scene {
@@ -3126,7 +3161,7 @@ button.titre-bloc {
 }
 
 label.case.garder-carte {
-  font-size: 0.85rem;
+  font-size: var(--texte-s);
   align-items: flex-start;
 }
 
@@ -3137,12 +3172,12 @@ label.case.garder-carte {
 /* Combat sans carte : avertissement avant de commencer, et mention dans le titre. */
 .avertissement-combat {
   display: grid;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-  padding: 0.5rem 0.65rem;
-  font-size: 0.9rem;
+  gap: var(--esp-4);
+  margin-top: var(--esp-4);
+  padding: var(--esp-4) var(--esp-5);
+  font-size: var(--texte-m);
   border: 1px solid var(--attente);
-  border-radius: 6px;
+  border-radius: var(--arrondi-m);
 }
 
 .avertissement-combat p {
@@ -3150,17 +3185,17 @@ label.case.garder-carte {
 }
 
 .avertissement-combat button:not(.lien) {
-  padding: 0.25rem 0.7rem;
+  padding: var(--esp-2) var(--esp-5);
 }
 
 .mention-sans-carte {
-  margin-left: 0.5rem;
+  margin-left: var(--esp-4);
   vertical-align: middle;
   font-family: system-ui, "Segoe UI", sans-serif;
-  font-size: 0.72rem;
+  font-size: var(--texte-xs);
   font-weight: normal;
-  padding: 0.05rem 0.45rem;
-  border-radius: 999px;
+  padding: var(--esp-1) var(--esp-4);
+  border-radius: var(--arrondi-pilule);
   color: var(--attente);
   border: 1px solid var(--attente);
 }
@@ -3168,23 +3203,23 @@ label.case.garder-carte {
 /* Jets contre la mort (personnage à 0 PS), sur la fiche et dans le combat. */
 .jets-mort {
   display: grid;
-  gap: 0.45rem;
-  margin: 0.5rem 0;
-  padding: 0.55rem 0.75rem;
+  gap: var(--esp-4);
+  margin: var(--esp-4) 0;
+  padding: var(--esp-4) var(--esp-5);
   border: 1px solid var(--erreur);
-  border-radius: 6px;
+  border-radius: var(--arrondi-m);
 }
 
 .jets-mort.compact {
   margin: 0;
-  padding: 0.4rem 0.55rem;
+  padding: var(--esp-3) var(--esp-4);
 }
 
 .jets-mort.decede {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.5rem;
+  gap: var(--esp-4);
   color: var(--erreur);
 }
 
@@ -3192,17 +3227,17 @@ label.case.garder-carte {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--esp-5);
 }
 
 .titre-jets-mort {
-  font-weight: 600;
+  font-weight: 700;
   margin-right: auto;
 }
 
 .cases-mort {
   display: inline-flex;
-  gap: 0.2rem;
+  gap: var(--esp-2);
 }
 
 .case-mort {
@@ -3210,9 +3245,9 @@ label.case.garder-carte {
   place-items: center;
   width: 1.15rem;
   height: 1.15rem;
-  font-size: 0.75rem;
+  font-size: var(--texte-xs);
   border: 1px solid var(--bordure);
-  border-radius: 3px;
+  border-radius: var(--arrondi-s);
 }
 
 .cases-mort.reussites .case-mort.pleine {
@@ -3222,13 +3257,13 @@ label.case.garder-carte {
 }
 
 .cases-mort.echecs .case-mort.pleine {
-  color: #fff;
+  color: var(--texte-sur-danger);
   background: var(--erreur);
   border-color: var(--erreur);
 }
 
 .jets-mort button:not(.lien) {
-  padding: 0.25rem 0.7rem;
+  padding: var(--esp-2) var(--esp-5);
 }
 
 .jets-mort button.lien {

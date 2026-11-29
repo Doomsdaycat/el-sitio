@@ -15,7 +15,9 @@ L'existant utilise **61 valeurs de marge intérieure** (`padding`) et 26 valeurs
 | `--esp-4` | 0,5 rem | 8 px | Écart courant, marge des cartes du journal (remplace 0,45 · 0,5) |
 | `--esp-5` | 0,75 rem | 12 px | Marge des panneaux, écart entre blocs (remplace 0,6 · 0,65 · 0,75) |
 | `--esp-6` | 1 rem | 16 px | Marge de la page, écart entre colonnes |
-| `--esp-7` | 1,5 rem | 24 px | Grands écarts (rares) |
+| `--esp-7` | 1,25 rem | 20 px | Marge des grands panneaux (remplace 1,25) |
+| `--esp-8` | 1,5 rem | 24 px | Grands écarts (rares) |
+| `--esp-9` | 2 rem | 32 px | Retrait sous un numéro de carte, grandes marges (remplace 2 et 3 rem) |
 
 Les marges intérieures se composent de deux valeurs de l'échelle, par exemple
 `var(--esp-2) var(--esp-4)` pour un petit bouton.
@@ -32,17 +34,15 @@ Les marges intérieures se composent de deux valeurs de l'échelle, par exemple
 
 ## Ombres
 
-Une seule ombre, pour tout ce qui flotte au-dessus de l'écran (menus, panneau Gestion, bandeau de
-connexion, fenêtres) : `--ombre-flottante: 0 8px 24px rgb(0 0 0 / 40 %)`. Aujourd'hui, trois
-variantes à 35, 40 et 45 % coexistent.
+Une seule ombre pour ce qui flotte au-dessus de l'écran (menus, bandeau de connexion, pastille) :
+`--ombre-flottante: 0 8px 24px rgb(0 0 0 / 40 %)`. Le panneau Gestion garde son ombre portée sur
+le côté gauche (`-12px 0 32px`), et le soulignement des onglets ses ombres de 3 px.
 
 ## Superpositions (z-index)
 
-| Niveau | Élément |
-|---|---|
-| 20 | Panneau Gestion |
-| 25 | Menu des scènes |
-| 30 | Détail de la pastille de connexion |
-| 40 | Bandeau « Connexion perdue » |
-
-À mettre en variables (`--plan-panneau`, `--plan-menu`, `--plan-bandeau`) pour garder l'ordre.
+| Variable | Niveau | Élément |
+|---|---|---|
+| `--plan-panneau` | 20 | Panneau Gestion |
+| `--plan-menu` | 25 | Menu des scènes |
+| `--plan-detail` | 30 | Détail de la pastille de connexion |
+| `--plan-bandeau` | 40 | Bandeau « Connexion perdue » |

@@ -42,7 +42,7 @@
 
 Chaque étape est vérifiée à l'œil sur le serveur d'essai, sans changement de comportement.
 
-1. **Variables** : ajouter en tête de `style.css` les échelles (texte, espacements, arrondis,
+1. **Variables** *(faite le 29 novembre 2026)* : ajouter en tête de `style.css` les échelles (texte, espacements, arrondis,
    ombre, plans) et les couleurs manquantes, puis remplacer toutes les valeurs écrites à la main
    par la variable la plus proche. Seul changement visible attendu : de petits écarts de taille
    qui s'alignent.
