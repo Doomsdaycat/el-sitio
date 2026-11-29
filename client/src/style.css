@@ -2554,7 +2554,8 @@ button.mode.actif {
 }
 
 .ligne-jet .champ-formule {
-  width: 6rem;
+  /* Assez large pour « 1D6+2D8+5 » sans défiler. */
+  width: 9.5rem;
   flex: 0 0 auto;
 }
 
