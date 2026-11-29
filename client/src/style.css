@@ -2990,3 +2990,28 @@ button.bascule.danger.allume {
   align-items: center;
   gap: var(--esp-3) var(--esp-4);
 }
+
+/* Scène étroite (petit écran, fenêtre réduite) : le panneau « Réglages de la scène » ne
+   rétrécit plus la scène, il passe par-dessus, à droite, au premier plan. */
+.centre > .scene {
+  container: scene / inline-size;
+}
+
+@container scene (max-width: 50rem) {
+  .carte-combat.avec-reglages,
+  .scene-et-reglages.avec-reglages {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .avec-reglages > .panneau-reglages {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(21rem, 100%);
+    z-index: var(--plan-panneau);
+    box-shadow: var(--ombre-flottante);
+  }
+}
