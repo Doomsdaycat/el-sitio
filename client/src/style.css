@@ -313,33 +313,141 @@ button.lien {
   max-width: 100%;
 }
 
-.colonne-droite > .carte {
-  padding: 0.75rem 0.9rem;
-}
-
-/* Combat : jamais plus de la moitié de la hauteur, il défile au besoin. */
-.colonne-droite > .combat {
-  flex: 0 0 auto;
-  max-height: 50vh;
-  overflow-y: auto;
-}
-
-.colonne-droite > .panneau-jet {
-  flex: 0 0 auto;
-}
-
-.colonne-droite > .journal {
+/* Colonne de droite : un seul bloc à deux onglets (Jets, Combat), barre de lancer en bas. */
+.colonne-droite > .bloc-droite {
   flex: 1 1 auto;
-  min-height: 12rem;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* Les onglets ont la hauteur de la barre du haut : les deux colonnes s'alignent en haut. */
+.onglets-droite {
+  display: flex;
+  flex: 0 0 auto;
+  height: 2.9rem;
+  border-bottom: 1px solid var(--bordure);
+}
+
+button.onglet-droite {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0 0.5rem;
+  color: var(--discret);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+
+button.onglet-droite.actif {
+  color: var(--texte);
+  border-bottom-color: var(--accent);
+}
+
+.pastille-onglet {
+  font-size: 0.72rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+
+/* C'est mon tour : l'onglet Combat ressort, même si l'on regarde les jets. */
+button.onglet-droite.mon-tour .pastille-onglet {
+  color: var(--accent-texte);
+  background: var(--accent);
+}
+
+.corps-droite {
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
-.colonne-droite .liste-journal {
+.corps-droite > .journal {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem 0.4rem 0 0.75rem;
+}
+
+.corps-droite .liste-journal {
   flex: 1 1 auto;
   min-height: 0;
   max-height: none;
+  margin: 0;
+  padding-bottom: 0.5rem;
+}
+
+.journal-vide {
+  margin: 0.5rem 0;
+}
+
+.liste-journal > li.journal-entete {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.onglet-combat {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  padding: 0.6rem 0.6rem 0.6rem 0.75rem;
+}
+
+/* Le panneau Combat, dans son onglet : sans cadre propre. */
+.onglet-combat > .combat {
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.dernier-jet {
+  display: grid;
+  gap: 0.3rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--bordure);
+}
+
+.dernier-jet .liste-journal {
+  overflow: visible;
+  padding-right: 0;
+  scrollbar-gutter: auto;
+}
+
+/* Barre de lancer, en bas du bloc : les options se déplient au-dessus. */
+.barre-jet {
+  flex: 0 0 auto;
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.5rem 0.75rem 0.6rem;
+  background: var(--fond);
+  border-top: 1px solid var(--bordure);
+}
+
+.barre-jet .panneau-jet-entete {
+  margin: 0;
+}
+
+.barre-jet .formulaire-jet {
+  gap: 0.4rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.barre-jet .bandeau-opposition {
+  margin: 0;
 }
 
 .export {
@@ -735,8 +843,8 @@ select {
     overflow: visible;
     padding-right: 0;
   }
-  .colonne-droite > .journal {
-    max-height: 70vh;
+  .colonne-droite > .bloc-droite {
+    height: 80vh;
   }
 }
 
@@ -996,7 +1104,7 @@ textarea {
 /* Journal : la barre de défilement a sa propre place et ne recouvre plus les jets. */
 /* Ascenseurs fins et discrets : journal et combat. */
 .liste-journal,
-.colonne-droite > .combat {
+.onglet-combat {
   scrollbar-width: thin;
   scrollbar-color: var(--bordure) transparent;
 }
@@ -1007,18 +1115,18 @@ textarea {
 }
 
 .liste-journal::-webkit-scrollbar,
-.colonne-droite > .combat::-webkit-scrollbar {
+.onglet-combat::-webkit-scrollbar {
   width: 8px;
 }
 
 .liste-journal::-webkit-scrollbar-thumb,
-.colonne-droite > .combat::-webkit-scrollbar-thumb {
+.onglet-combat::-webkit-scrollbar-thumb {
   background: var(--bordure);
   border-radius: 4px;
 }
 
 .liste-journal::-webkit-scrollbar-track,
-.colonne-droite > .combat::-webkit-scrollbar-track {
+.onglet-combat::-webkit-scrollbar-track {
   background: transparent;
 }
 
@@ -2407,6 +2515,7 @@ button.mode.actif {
   background: var(--fond);
 }
 
+.barre-jet .formulaire-jet,
 .panneau-jet .formulaire-jet {
   gap: 0.4rem;
   /* Sans cela, la ligne du jet élargit la grille au-delà du panneau. */
@@ -2998,9 +3107,8 @@ button.titre-bloc {
   }
 }
 
-/* Barre du haut et « Pas de combat » : même hauteur, alignées en haut des deux colonnes. */
-.colonne-gauche > .barre-haut,
-.colonne-droite > .combat.combat-vide {
+/* Barre du haut : même hauteur que les onglets de la colonne de droite. */
+.colonne-gauche > .barre-haut {
   box-sizing: border-box;
   height: 2.9rem;
   min-height: 2.9rem;
@@ -3010,14 +3118,6 @@ button.titre-bloc {
 .colonne-gauche > .barre-haut {
   padding-top: 0;
   padding-bottom: 0;
-}
-
-.colonne-droite > .combat.combat-vide {
-  display: flex;
-  align-items: center;
-  padding-top: 0;
-  padding-bottom: 0;
-  overflow: visible;
 }
 
 .combat-vide .combat-vide-ligne {

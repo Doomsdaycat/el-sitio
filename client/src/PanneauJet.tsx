@@ -1,4 +1,4 @@
-// Panneau pour lancer les dés : jet de compétence ou jet libre, sur une ligne.
+// Barre pour lancer les dés, en bas de la colonne de droite : jet de compétence ou jet libre, sur une ligne.
 // Les options (pour qui, faveurs et fléaux, jet secret, raccourcis) se déplient au besoin ;
 // repliées, celles qui sont actives restent rappelées en bref.
 // Le navigateur n'invente aucun résultat : il envoie la demande, le serveur lance.
@@ -135,9 +135,8 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
   ].filter((x): x is string => x !== null);
 
   return (
-    <section className="carte panneau-jet">
+    <div className="barre-jet">
       <div className="panneau-jet-entete">
-        <h2>Lancer les dés</h2>
         {cible === null && (
           <span className="mode-jet" role="tablist">
             <button
@@ -160,6 +159,10 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
             </button>
           </span>
         )}
+        <button type="button" className="lien bouton-options" aria-expanded={options} onClick={() => setOptions((o) => !o)}>
+          {options ? "Masquer les options ▴" : "Options ▾"}
+          {!options && rappel.length > 0 && <span className="rappel-options"> · {rappel.join(" · ")}</span>}
+        </button>
       </div>
 
       {cible && (
@@ -193,6 +196,44 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
       )}
 
       <form onSubmit={surLancer} className="formulaire-jet">
+        {/* Les options se déplient au-dessus de la ligne de lancer (la barre est en bas du bloc). */}
+        {options && (
+          <div className="options-jet">
+            {estMj && (
+              <label>
+                <span>Pour qui ?</span>
+                <select value={pourValide} onChange={(e) => setPour(e.target.value)}>
+                  <option value="">PNJ ou monstre</option>
+                  {joueurs.map((j) => (
+                    <option key={j.id} value={j.id}>
+                      {j.nom} (personnage joueur)
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {mode === "competence" ? (
+              <div className="compteurs">
+                <Compteur nom="Faveurs" valeur={faveurs} surChangement={setFaveurs} classe="faveur" />
+                <Compteur nom="Fléaux" valeur={fleaux} surChangement={setFleaux} classe="fleau" />
+              </div>
+            ) : (
+              <div className="raccourcis">
+                {RACCOURCIS.map((r) => (
+                  <button key={r} type="button" className="secondaire" onClick={() => setFormule(r)}>
+                    {r}
+                  </button>
+                ))}
+              </div>
+            )}
+            {estMj && (
+              <label className="case">
+                <input type="checkbox" checked={secret} onChange={(e) => setSecret(e.target.checked)} />
+                <span>Jet secret (les joueurs ne voient pas le résultat)</span>
+              </label>
+            )}
+          </div>
+        )}
         <div className="ligne-jet">
           <input
             className="champ-libelle"
@@ -246,50 +287,9 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
           </button>
         </div>
 
-        <button type="button" className="lien bouton-options" aria-expanded={options} onClick={() => setOptions((o) => !o)}>
-          {options ? "Masquer les options ▴" : "Options ▾"}
-          {!options && rappel.length > 0 && <span className="rappel-options"> · {rappel.join(" · ")}</span>}
-        </button>
 
-        {options && (
-          <div className="options-jet">
-            {estMj && (
-              <label>
-                <span>Pour qui ?</span>
-                <select value={pourValide} onChange={(e) => setPour(e.target.value)}>
-                  <option value="">PNJ ou monstre</option>
-                  {joueurs.map((j) => (
-                    <option key={j.id} value={j.id}>
-                      {j.nom} (personnage joueur)
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {mode === "competence" ? (
-              <div className="compteurs">
-                <Compteur nom="Faveurs" valeur={faveurs} surChangement={setFaveurs} classe="faveur" />
-                <Compteur nom="Fléaux" valeur={fleaux} surChangement={setFleaux} classe="fleau" />
-              </div>
-            ) : (
-              <div className="raccourcis">
-                {RACCOURCIS.map((r) => (
-                  <button key={r} type="button" className="secondaire" onClick={() => setFormule(r)}>
-                    {r}
-                  </button>
-                ))}
-              </div>
-            )}
-            {estMj && (
-              <label className="case">
-                <input type="checkbox" checked={secret} onChange={(e) => setSecret(e.target.checked)} />
-                <span>Jet secret (les joueurs ne voient pas le résultat)</span>
-              </label>
-            )}
-          </div>
-        )}
         {erreur && <p className="erreur">{erreur}</p>}
       </form>
-    </section>
+    </div>
   );
 }

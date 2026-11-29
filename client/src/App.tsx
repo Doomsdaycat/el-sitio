@@ -4,12 +4,10 @@ import { jeton, oublierJeton, socket } from "./connexion.ts";
 import { ChoixNom } from "./ChoixNom.tsx";
 import { Centre } from "./Centre.tsx";
 import { BarreHaut } from "./BarreHaut.tsx";
-import { Combat } from "./Combat.tsx";
+import { ColonneDroite } from "./ColonneDroite.tsx";
 import { fermerGestion, ouvrirGestion, useEtat } from "./etat.ts";
 import { Gestion } from "./Gestion.tsx";
 import { Installation } from "./Import.tsx";
-import { Journal } from "./Journal.tsx";
-import { PanneauJet } from "./PanneauJet.tsx";
 
 type EtatConnexion =
   | "connexion"
@@ -126,9 +124,7 @@ export function App() {
               <Centre moiId={identite.moi.id} estMj={estMj} />
             </div>
             <div className="colonne-droite">
-              <Combat moiId={identite.moi.id} estMj={estMj} />
-              <PanneauJet estMj={estMj} />
-              <Journal moiId={identite.moi.id} estMj={estMj} />
+              <ColonneDroite moiId={identite.moi.id} estMj={estMj} />
             </div>
           </div>
 

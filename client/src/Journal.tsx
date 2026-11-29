@@ -1,6 +1,6 @@
 // Journal partagé des jets de dés, du plus récent au plus ancien.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   dernierEssai,
   ETATS,
@@ -154,7 +154,7 @@ function ResultatOpposition(props: {
   );
 }
 
-function Entree(props: {
+export function Entree(props: {
   entree: EntreeJournal;
   journal: EntreeJournal[];
   moiId: number;
@@ -318,9 +318,22 @@ function Entree(props: {
   );
 }
 
+/**
+ * Onglet « Jets » : le journal, du plus ancien au plus récent (le plus récent en bas, juste
+ * au-dessus de la barre de lancer, comme une discussion). Il suit les nouveaux jets, sauf si
+ * l'on est remonté lire plus haut.
+ */
 export function Journal({ moiId, estMj }: { moiId: number; estMj: boolean }) {
   const journal = useEtat("journal");
   const [confirmerVider, setConfirmerVider] = useState(false);
+  const liste = useRef<HTMLOListElement>(null);
+  const enBas = useRef(true);
+
+  // Nouveau jet (ou arrivée) : on descend tout en bas, si l'on y était déjà.
+  useEffect(() => {
+    const el = liste.current;
+    if (el && enBas.current) el.scrollTop = el.scrollHeight;
+  }, [journal]);
 
   function vider() {
     if (!confirmerVider) {
@@ -332,22 +345,28 @@ export function Journal({ moiId, estMj }: { moiId: number; estMj: boolean }) {
   }
 
   return (
-    <section className="carte journal">
-      <div className="journal-entete">
-        <h2>Journal des jets</h2>
-        {estMj && journal && journal.length > 0 && (
-          <button type="button" className={confirmerVider ? "danger" : "lien"} onClick={vider}>
-            {confirmerVider ? "Confirmer : tout effacer" : "Vider le journal"}
-          </button>
-        )}
-      </div>
+    <section className="journal">
       {journal === null ? (
         <p className="discret">Chargement…</p>
       ) : journal.length === 0 ? (
-        <p className="discret">Aucun jet pour l'instant.</p>
+        <p className="discret journal-vide">Aucun jet pour l'instant.</p>
       ) : (
-        <ol className="liste-journal">
-          {[...journal].reverse().map((entree) => (
+        <ol
+          className="liste-journal"
+          ref={liste}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            enBas.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+          }}
+        >
+          {estMj && (
+            <li className="journal-entete">
+              <button type="button" className={confirmerVider ? "danger" : "lien"} onClick={vider}>
+                {confirmerVider ? "Confirmer : tout effacer" : "Vider le journal"}
+              </button>
+            </li>
+          )}
+          {journal.map((entree) => (
             <Entree key={entree.id} entree={entree} journal={journal} moiId={moiId} estMj={estMj} />
           ))}
         </ol>
