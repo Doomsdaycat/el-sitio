@@ -294,4 +294,28 @@ describe("plusieurs parties sur un même serveur", () => {
     lue.close();
     assert.equal(n, 4);
   });
+  it("protections communes : actions du MJ refusées aux joueurs, refus des règles expliqués", async () => {
+    const j1 = await ouvrir(jetons.joueur1);
+    const moi = (j1.recu.find((r) => r.evenement === "bienvenue")!.donnees as { moi: { id: number } }).moi.id;
+    await demander(j1.socket, "joueur:choisirNom", { nom: "Testeur" });
+    const refus = { ok: false, erreur: "Action réservée au Meneur de jeu." };
+    // Une action réservée au MJ dans chaque module du serveur.
+    assert.deepEqual(await demander(j1.socket, "mj:creerPartie", { nom: "Pirate" }), refus);
+    assert.deepEqual(await demander(j1.socket, "mj:renommerImage", { id: "a".repeat(32), nom: "X" }), refus);
+    assert.deepEqual(await demander(j1.socket, "mj:creerScene", { nom: "X", type: "illustration", imageId: "a".repeat(32) }), refus);
+    assert.deepEqual(await demander(j1.socket, "mj:combat:commencer", {}), refus);
+    // Erreurs des règles : leur message arrive tel quel.
+    assert.deepEqual(await demander(j1.socket, "combat:reaction", { combattantId: "x" }), { ok: false, erreur: "Aucun combat en cours." });
+    const r = await demander<{ ok: boolean; erreur?: string }>(j1.socket, "fiche:modifier", {
+      joueurId: moi,
+      modification: { champ: "carac", carac: "FOR", valeur: 99 },
+    });
+    assert.equal(r.ok, false);
+    assert.notEqual(r.erreur, "Erreur inattendue sur le serveur.");
+    // Et une action permise passe.
+    assert.deepEqual(
+      await demander(j1.socket, "fiche:modifier", { joueurId: moi, modification: { champ: "carac", carac: "FOR", valeur: 12 } }),
+      { ok: true },
+    );
+  });
 });

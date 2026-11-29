@@ -49,5 +49,5 @@ Chaque étape est vérifiée à l'œil sur le serveur d'essai, sans changement d
 2. **Composants** *(faite le 29 novembre 2026)* : `.etiquette`, `.encadre`, tailles de boutons, `.defile`, `BoutonConfirmer`.
 3. **Ménage** *(faite le 29 novembre 2026 ; sections numérotées par zone plutôt que déplacées)* : fusion des sélecteurs en double, suppression des classes inutilisées, feuille de
    style rangée par zone, couleurs de la carte dans `couleurs.ts`.
-4. **Code** : types et protections partagés côté serveur, découpage de `Carte.tsx` et
+4. **Code** *(faite le 29 novembre 2026 : `server/socket.ts` ; `Carte.tsx` → `CarteDessins.tsx`, `CarteBrouillard.tsx`, `ReglagesCarte.tsx` ; `Scene.tsx` → `Illustration.tsx`, `Bibliotheque.tsx`, `GestionScenes.tsx`)* : types et protections partagés côté serveur, découpage de `Carte.tsx` et
    `Scene.tsx`.

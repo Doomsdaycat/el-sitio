@@ -8,12 +8,11 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 ## Ordre proposé (mis à jour le 26 novembre 2026)
 
 1. Séance test avec un cobaye, retrait de la protection Cloudflare Access, icône et nom de la page, puis finitions de l'interface (R3) et « Voir en joueur ». → **v1**
-2. Design system et nettoyage du code.
-3. Fiche de personnage améliorée (armes, armure, inventaire), attaques depuis la fiche, puis création de personnage.
-4. Monstres et PNJ avec leur fiche, bibliothèque, puis présentation d'un PNJ aux joueurs.
-5. Carte : dessin, puis horloge.
-6. Sorts, tables aléatoires.
-7. Habillage : avatars, parcours d'accueil, dés 3D.
+2. Fiche de personnage améliorée (armes, armure, inventaire), attaques depuis la fiche, puis création de personnage.
+3. Monstres et PNJ avec leur fiche, bibliothèque, puis présentation d'un PNJ aux joueurs.
+4. Carte : dessin, puis horloge.
+5. Sorts, tables aléatoires.
+6. Habillage : avatars, parcours d'accueil, dés 3D.
 
 ## Outillage
 
@@ -22,7 +21,6 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 | Récupérer les données du module Dragonbane de The Forge (Foundry) | à faire | Contenu sous licence Free League : usage personnel, en local, dans `regles/`. À examiner avec les monstres (voir d'abord le format des fichiers). |
 | Fiches d'aide (repos, survie…) pour Notion | à faire | Hors de l'outil. Claude les rédige en markdown, Antoine les colle dans Notion. |
 | Retirer la protection Cloudflare Access (Hoomy) sur antoine.vanyda.cloud | à faire | À demander à l'ami hébergeur, une fois le test avec un joueur fait : les joueurs doivent entrer sans compte. |
-| Design system et nettoyage du code | en cours | Conseil d'un ami : décrire l'existant dans des fichiers markdown (couleurs, tailles, boutons, textes), repérer les écarts et doublons à mutualiser, puis compléter les échelles (tailles de boutons, de texte…). À faire une fois la v1 stabilisée, avant les gros chantiers suivants. 29 novembre : état des lieux et échelles proposées dans `docs/design-system/`, en attente de validation avant le nettoyage (4 étapes, voir `audit.md`). |
 
 ## Tester et accueillir
 

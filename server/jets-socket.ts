@@ -1,7 +1,6 @@
 // Jets de dés et journal : réception des demandes et diffusion des résultats.
 
 import { randomInt } from "node:crypto";
-import type { Server, Socket } from "socket.io";
 import {
   appliquerJetMort,
   appliquerModification,
@@ -21,7 +20,7 @@ import {
   peutForcerPar,
   type EntreeJournal,
 } from "../shared/jets.ts";
-import type { MessagesClient, MessagesServeur, Reponse } from "../shared/messages.ts";
+import type { MessagesClient, Reponse } from "../shared/messages.ts";
 import { ErreurJet, jetCompetence, jetLibre } from "./des.ts";
 import {
   derniersJets,
@@ -36,14 +35,10 @@ import {
 import { diffuserFiche, peutGererFiche } from "./fiches-socket.ts";
 import { enregistrerFiche, lireFiche } from "./fiches.ts";
 import { etatSelonPs } from "./scenes.ts";
-import { listerParticipants, type Participant } from "./partie.ts";
+import { listerParticipants } from "./partie.ts";
 import { salleJoueurs, salleMj, sallePartie } from "./salles.ts";
+import { proteger as protegerAction, type Io, type SocketBrumeland } from "./socket.ts";
 
-interface DonneesSocket {
-  participant: Participant;
-}
-type Io = Server<MessagesClient, MessagesServeur, Record<string, never>, DonneesSocket>;
-type SocketBrumeland = Socket<MessagesClient, MessagesServeur, Record<string, never>, DonneesSocket>;
 
 /** Envoie un jet à chacun, dans la version qu'il a le droit de voir. */
 function diffuserEntree(io: Io, partieId: number, entree: EntreeJournal): void {
@@ -64,24 +59,10 @@ function nettoyerLibelle(brut: unknown): string | null {
   return libelle === "" ? null : libelle;
 }
 
-/** Exécute une action en transformant les erreurs en message pour l'interface. */
-function proteger<D>(action: (demande: D) => Reponse) {
-  return (demande: D, reponse: (r: Reponse) => void) => {
-    if (typeof reponse !== "function") return;
-    try {
-      reponse(action(demande));
-    } catch (erreur) {
-      if (erreur instanceof ErreurJet || erreur instanceof ErreurFiche) {
-        reponse({ ok: false, erreur: erreur.message });
-      } else {
-        console.error(erreur);
-        reponse({ ok: false, erreur: "Erreur inattendue sur le serveur." });
-      }
-    }
-  };
-}
-
 export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number): void {
+  /** Les refus des règles (jet, fiche) sont renvoyés tels quels à l'interface. */
+  const proteger = <D>(action: (demande: D) => Reponse) =>
+    protegerAction(socket, action, { attendues: [ErreurJet, ErreurFiche] });
   const moi = () => socket.data.participant;
   const estMj = () => moi().role === "mj";
 

@@ -2,7 +2,6 @@
 // et déplacement de chaque personnage joueur pendant le round. Enregistré en JSON dans la partie.
 
 import { randomBytes, randomInt } from "node:crypto";
-import type { Server, Socket } from "socket.io";
 import {
   ajouterATrace,
   attendre,
@@ -24,19 +23,14 @@ import {
 } from "../shared/combat.ts";
 import { distanceMetres, type Case } from "../shared/carte.ts";
 import { possede } from "../shared/fiche.ts";
-import type { MessagesClient, MessagesServeur, Reponse } from "../shared/messages.ts";
+import type { Reponse } from "../shared/messages.ts";
 import { base } from "./base.ts";
 import { diffuserFiche } from "./fiches-socket.ts";
 import { enregistrerFiche, lireFiche } from "./fiches.ts";
-import type { Participant } from "./partie.ts";
 import { etatSelonPs, pionsInvisiblesPourJoueurs } from "./scenes.ts";
 import { salleJoueurs, salleMj } from "./salles.ts";
+import { nettoyerTexte, proteger, type Io, type SocketBrumeland } from "./socket.ts";
 
-interface DonneesSocket {
-  participant: Participant;
-}
-type Io = Server<MessagesClient, MessagesServeur, Record<string, never>, DonneesSocket>;
-type SocketBrumeland = Socket<MessagesClient, MessagesServeur, Record<string, never>, DonneesSocket>;
 
 // ---------------------------------------------------------------------------
 // Lecture et écriture
@@ -150,9 +144,7 @@ export function annulerDansCombat(
 const hasard = (n: number) => randomInt(0, n);
 const nouvelId = () => randomBytes(8).toString("hex");
 
-function nettoyerNom(brut: unknown): string {
-  return typeof brut === "string" ? brut.normalize("NFC").replace(/\s+/g, " ").trim() : "";
-}
+const nettoyerNom = nettoyerTexte;
 
 function combattantPj(joueurId: number): Combattant {
   return { id: nouvelId(), type: "pj", joueurId, pionId: null, nom: "", nbCartes: 1, ps: null, surprise: false };
@@ -167,28 +159,18 @@ export function brancherCombat(io: Io, socket: SocketBrumeland, partieId: number
    * `action` renvoie le nouveau combat (ou lance ErreurCombat avec un message pour l'écran).
    */
   function agir<D>(action: (c: Combat, d: D) => Combat | null, options: { mj?: boolean; creer?: boolean } = {}) {
-    return (d: D, reponse: (r: Reponse) => void) => {
-      if (typeof reponse !== "function") return;
-      if (options.mj && !estMj()) {
-        reponse({ ok: false, erreur: "Action réservée au Meneur de jeu." });
-        return;
-      }
-      try {
+    return proteger(
+      socket,
+      (d: D): Reponse => {
         const c = lireCombat(partieId);
         if (!c && !options.creer) throw new ErreurCombat("Aucun combat en cours.");
         const apres = action(c ?? combatVide(), d);
         ecrireCombat(partieId, apres);
         diffuserCombat(io, partieId);
-        reponse({ ok: true });
-      } catch (erreur) {
-        if (erreur instanceof ErreurCombat) {
-          reponse({ ok: false, erreur: erreur.message });
-        } else {
-          console.error(erreur);
-          reponse({ ok: false, erreur: "Erreur inattendue sur le serveur." });
-        }
-      }
-    };
+        return { ok: true };
+      },
+      { mj: options.mj, attendues: [ErreurCombat] },
+    );
   }
 
   /** Le combattant de ce personnage joueur (ou erreur), pour les actions d'un joueur. */

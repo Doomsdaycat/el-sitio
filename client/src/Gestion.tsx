@@ -8,7 +8,8 @@ import { choisirOngletGestion, fermerGestion, ouvrirGestion, proposerScene, useE
 import { Export } from "./Export.tsx";
 import { Invitations } from "./Invitations.tsx";
 import { Parties } from "./Parties.tsx";
-import { Bibliotheque, GestionScenes } from "./Scene.tsx";
+import { Bibliotheque } from "./Bibliotheque.tsx";
+import { GestionScenes } from "./GestionScenes.tsx";
 
 const ONGLETS: { id: OngletGestion; libelle: string }[] = [
   { id: "invitations", libelle: "Invitations" },

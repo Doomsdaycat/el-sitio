@@ -7,8 +7,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
-import type { Server, Socket } from "socket.io";
-import type { MessagesClient, MessagesServeur, Reponse } from "../shared/messages.ts";
+import type { Reponse } from "../shared/messages.ts";
 import {
   FORMATS_IMAGE,
   IMAGE_NOM_MAX,
@@ -18,16 +17,12 @@ import {
 import { base } from "./base.ts";
 import { DOSSIER_MEDIAS } from "./chemins.ts";
 import { nomDepuisFichier, reconnaitreImage } from "./images-format.ts";
-import { participantParJeton, type Participant } from "./partie.ts";
+import { participantParJeton } from "./partie.ts";
 import { mettreALaCorbeille } from "./sauvegardes.ts";
 import { salleMj } from "./salles.ts";
 import { diffuserScenes, scenesUtilisant } from "./scenes.ts";
+import { nettoyerTexte, proteger, type Io, type SocketBrumeland } from "./socket.ts";
 
-interface DonneesSocket {
-  participant: Participant;
-}
-type Io = Server<MessagesClient, MessagesServeur, Record<string, never>, DonneesSocket>;
-type SocketBrumeland = Socket<MessagesClient, MessagesServeur, Record<string, never>, DonneesSocket>;
 
 // ---------------------------------------------------------------------------
 // Base de données
@@ -149,28 +144,14 @@ export function brancherRoutesImages(app: Express, io: Io): void {
 // Commandes du MJ
 
 export function brancherImages(io: Io, socket: SocketBrumeland, partieId: number): void {
-  function reserveMj<D>(action: (d: D) => Reponse) {
-    return (d: D, reponse: (r: Reponse) => void) => {
-      if (typeof reponse !== "function") return;
-      if (socket.data.participant.role !== "mj") {
-        reponse({ ok: false, erreur: "Action réservée au Meneur de jeu." });
-        return;
-      }
-      try {
-        reponse(action(d));
-      } catch (erreur) {
-        console.error(erreur);
-        reponse({ ok: false, erreur: "Erreur inattendue sur le serveur." });
-      }
-    };
-  }
+  const reserveMj = <D>(action: (d: D) => Reponse) => proteger(socket, action, { mj: true });
 
   socket.on(
     "mj:renommerImage",
     reserveMj((d: { id: string; nom: string }) => {
       const image = typeof d?.id === "string" ? lireImage(d.id) : undefined;
       if (!image) return { ok: false, erreur: "Cette image n'existe plus." };
-      const nom = typeof d.nom === "string" ? d.nom.normalize("NFC").replace(/\s+/g, " ").trim() : "";
+      const nom = nettoyerTexte(d.nom);
       if (nom === "") return { ok: false, erreur: "Donne un nom à l'image." };
       if (nom.length > IMAGE_NOM_MAX) return { ok: false, erreur: `${IMAGE_NOM_MAX} caractères au plus.` };
       base.prepare("UPDATE image SET nom = ? WHERE id = ?").run(nom, image.id);

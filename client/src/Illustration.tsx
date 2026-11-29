@@ -1,0 +1,458 @@
+// Scène de type « Illustration » : image en grand, zoom et déplacement à la souris, brouillard
+// au pinceau ; pour le MJ, les réglages de l'illustration.
+
+import { useEffect, useRef, useState } from "react";
+import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
+import type { Reponse } from "../../shared/messages.ts";
+import { PINCEAU_MAX, PINCEAU_MIN, TRAITS_PAR_ENVOI_MAX, type Brouillard, type TraitBrouillard } from "../../shared/brouillard.ts";
+import { urlImage, type Scene as SceneDonnees } from "../../shared/scenes.ts";
+import { Bascule } from "./Bascule.tsx";
+import { BlocReglages, PanneauReglages } from "./ReglagesScene.tsx";
+import { socket } from "./connexion.ts";
+import { BROUILLARD, BROUILLARD_OPAQUE, BROUILLARD_TRANSPARENT } from "./couleurs.ts";
+
+const ZOOM_MIN = 1;
+const ZOOM_MAX = 8;
+
+interface Vue {
+  /** Facteur de zoom (1 = image entière). */
+  zoom: number;
+  /** Décalage de l'image, en pixels. */
+  x: number;
+  y: number;
+}
+
+const VUE_ENTIERE: Vue = { zoom: 1, x: 0, y: 0 };
+
+/**
+ * Zoome vers un point du cadre (px, py) en gardant ce point sous la souris,
+ * puis empêche l'image de sortir du cadre.
+ */
+function zoomerVers(vue: Vue, zoom: number, px: number, py: number, l: number, h: number): Vue {
+  const z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
+  const x = px - ((px - vue.x) * z) / vue.zoom;
+  const y = py - ((py - vue.y) * z) / vue.zoom;
+  return borner({ zoom: z, x, y }, l, h);
+}
+
+function borner(vue: Vue, l: number, h: number): Vue {
+  return {
+    zoom: vue.zoom,
+    x: Math.min(0, Math.max(l - l * vue.zoom, vue.x)),
+    y: Math.min(0, Math.max(h - h * vue.zoom, vue.y)),
+  };
+}
+
+/**
+ * Grande image, avec zoom et déplacement personnels (chacun regarde où il veut)
+ * et un bouton plein écran.
+ */
+/** Dessin du brouillard d'une illustration : limite de résolution du calque (plus léger). */
+const BROUILLARD_RESOLUTION_MAX = 1600;
+const COULEUR_BROUILLARD = BROUILLARD;
+
+/** Dessine les coups de pinceau sur le calque du brouillard (en pixels de l'image × échelle). */
+function dessinerBrouillard(ctx: CanvasRenderingContext2D, traits: TraitBrouillard[], echelle: number) {
+  const { width, height } = ctx.canvas;
+  ctx.globalCompositeOperation = "source-over";
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = COULEUR_BROUILLARD;
+  ctx.fillRect(0, 0, width, height);
+  for (const t of traits) {
+    if ("tout" in t) {
+      ctx.globalCompositeOperation = "source-over";
+      if (t.reveler) ctx.clearRect(0, 0, width, height);
+      else ctx.fillRect(0, 0, width, height);
+      continue;
+    }
+    const x = t.x * echelle;
+    const y = t.y * echelle;
+    const r = t.r * echelle;
+    // Pinceau rond aux bords doux, façon jeu de stratégie.
+    const degrade = ctx.createRadialGradient(x, y, r * 0.55, x, y, r);
+    degrade.addColorStop(0, BROUILLARD_OPAQUE);
+    degrade.addColorStop(1, BROUILLARD_TRANSPARENT);
+    ctx.globalCompositeOperation = t.reveler ? "destination-out" : "source-over";
+    ctx.fillStyle = degrade;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = COULEUR_BROUILLARD;
+}
+
+/**
+ * Grande image, avec zoom et déplacement personnels (chacun regarde où il veut), plein écran,
+ * et brouillard de guerre au pinceau rond si le MJ l'a activé.
+ */
+export function Affichage(props: {
+  id: string;
+  titre: string;
+  bandeau?: React.ReactNode;
+  /** MJ : menu des scènes, à la place du nom de la scène. */
+  entete?: React.ReactNode;
+  /** Brouillard de l'illustration (avec la scène, pour que le MJ puisse peindre). */
+  brouillard?: Brouillard;
+  sceneId?: string;
+  estMj?: boolean;
+}) {
+  const { brouillard, sceneId, estMj = false } = props;
+  const cadre = useRef<HTMLElement>(null);
+  const zone = useRef<HTMLDivElement>(null);
+  const calque = useRef<HTMLCanvasElement>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
+  const [pleinEcran, setPleinEcran] = useState(false);
+  const [vue, setVue] = useState<Vue>(VUE_ENTIERE);
+  const glisse = useRef<{ x: number; y: number } | null>(null);
+  const [tailleImage, setTailleImage] = useState<{ l: number; h: number } | null>(null);
+  // L'image ne s'affiche qu'une fois chargée et, s'il y a du brouillard, une fois celui-ci dessiné.
+  const [pret, setPret] = useState(false);
+  const [tailleZone, setTailleZone] = useState<{ l: number; h: number }>({ l: 0, h: 0 });
+  // Outil brouillard (MJ) : peindre pour révéler ou recouvrir, avec un pinceau rond.
+  const brouillardActif = !!brouillard?.actif;
+  const [outil, setOutil] = useState<"deplacer" | "brouillard">("deplacer");
+  const [reveler, setReveler] = useState(true);
+  const [taillePinceau, setTaillePinceau] = useState(0.05);
+  const [enCours, setEnCours] = useState<TraitBrouillard[]>([]);
+  const peint = useRef(false);
+  const [curseur, setCurseur] = useState<{ x: number; y: number } | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const outilBrouillard = estMj && brouillardActif && outil === "brouillard";
+
+  // Suit l'entrée et la sortie du plein écran (bouton, ou touche Échap).
+  useEffect(() => {
+    const suivre = () => {
+      setPleinEcran(document.fullscreenElement === cadre.current);
+      setVue(VUE_ENTIERE); // la taille du cadre change : on repart de l'image entière
+    };
+    document.addEventListener("fullscreenchange", suivre);
+    return () => document.removeEventListener("fullscreenchange", suivre);
+  }, []);
+
+  // Nouvelle image : on revient à l'image entière.
+  // Une image déjà dans le cache du navigateur (page rechargée, changement de partie) peut être
+  // chargée avant ce moment : son « onLoad » est alors déjà passé, on lit sa taille tout de suite.
+  useEffect(() => {
+    setVue(VUE_ENTIERE);
+    setPret(false);
+    const img = imageRef.current;
+    setTailleImage(img?.complete && img.naturalWidth > 0 ? { l: img.naturalWidth, h: img.naturalHeight } : null);
+  }, [props.id]);
+
+  // Brouillard désactivé : on revient à l'outil Déplacer.
+  useEffect(() => {
+    if (!brouillardActif) setOutil("deplacer");
+  }, [brouillardActif]);
+
+  // Taille du cadre, pour placer le calque du brouillard exactement sur l'image.
+  useEffect(() => {
+    const el = zone.current;
+    if (!el) return;
+    const mesurer = () => setTailleZone({ l: el.clientWidth, h: el.clientHeight });
+    mesurer();
+    const obs = new ResizeObserver(mesurer);
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  // Molette : elle zoome vers la souris (la page ne défile plus, inutile d'appuyer sur Ctrl).
+  // Écouteur manuel pour pouvoir bloquer le défilement par défaut du navigateur.
+  useEffect(() => {
+    const el = zone.current;
+    if (!el) return;
+    const surMolette = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      const facteur = Math.exp(-e.deltaY * 0.0015);
+      setVue((v) => zoomerVers(v, v.zoom * facteur, e.clientX - r.left, e.clientY - r.top, r.width, r.height));
+    };
+    el.addEventListener("wheel", surMolette, { passive: false });
+    return () => el.removeEventListener("wheel", surMolette);
+  }, []);
+
+  /** Zoom par les boutons : vers le centre du cadre. */
+  function zoomerAuCentre(facteur: number) {
+    const r = zone.current?.getBoundingClientRect();
+    if (!r) return;
+    setVue((v) => zoomerVers(v, v.zoom * facteur, r.width / 2, r.height / 2, r.width, r.height));
+  }
+
+  // Rectangle où l'image est affichée dans le cadre (elle y tient entière, centrée).
+  const ajuste = tailleImage && tailleZone.l > 0 ? Math.min(tailleZone.l / tailleImage.l, tailleZone.h / tailleImage.h) : 0;
+  const rectImage = tailleImage
+    ? {
+        left: (tailleZone.l - tailleImage.l * ajuste) / 2,
+        top: (tailleZone.h - tailleImage.h * ajuste) / 2,
+        width: tailleImage.l * ajuste,
+        height: tailleImage.h * ajuste,
+      }
+    : null;
+  const echelleCalque = tailleImage ? Math.min(1, BROUILLARD_RESOLUTION_MAX / Math.max(tailleImage.l, tailleImage.h)) : 1;
+  const rayonPinceau = tailleImage ? taillePinceau * Math.max(tailleImage.l, tailleImage.h) : 0;
+
+  // Dessin du brouillard : coups enregistrés + coups en cours (aperçu immédiat pour le MJ).
+  useEffect(() => {
+    const c = calque.current;
+    if (!c || !tailleImage || !brouillardActif) return;
+    c.width = Math.round(tailleImage.l * echelleCalque);
+    c.height = Math.round(tailleImage.h * echelleCalque);
+    const ctx = c.getContext("2d");
+    if (ctx) dessinerBrouillard(ctx, [...(brouillard?.traits ?? []), ...enCours], echelleCalque);
+    setPret(true);
+  }, [brouillard?.traits, enCours, tailleImage, brouillardActif, echelleCalque, rectImage !== null]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Sans brouillard, l'image est prête dès qu'elle est chargée.
+  useEffect(() => {
+    if (tailleImage && !brouillardActif) setPret(true);
+  }, [tailleImage, brouillardActif]);
+
+  /** Position de la souris en pixels de l'image. */
+  function pointImage(clientX: number, clientY: number): { x: number; y: number } | null {
+    const r = zone.current?.getBoundingClientRect();
+    if (!r || !rectImage || !ajuste) return null;
+    const px = (clientX - r.left - vue.x) / vue.zoom;
+    const py = (clientY - r.top - vue.y) / vue.zoom;
+    return { x: (px - rectImage.left) / ajuste, y: (py - rectImage.top) / ajuste };
+  }
+
+  function ajouterCoup(clientX: number, clientY: number) {
+    const p = pointImage(clientX, clientY);
+    if (!p) return;
+    setEnCours((l) => {
+      const dernier = l.at(-1);
+      // On ne garde qu'un coup tous les tiers de rayon : trait continu, sans surcharge.
+      if (dernier && !("tout" in dernier) && Math.hypot(dernier.x - p.x, dernier.y - p.y) < rayonPinceau / 3) return l;
+      return [...l, { x: p.x, y: p.y, r: rayonPinceau, reveler }];
+    });
+  }
+
+  function terminerCoup() {
+    if (!peint.current) return;
+    peint.current = false;
+    const coups = enCours;
+    if (coups.length === 0 || !sceneId) return;
+    for (let i = 0; i < coups.length; i += TRAITS_PAR_ENVOI_MAX) {
+      const dernierLot = i + TRAITS_PAR_ENVOI_MAX >= coups.length;
+      socket.emit("mj:brouillard:peindre", { sceneId, traits: coups.slice(i, i + TRAITS_PAR_ENVOI_MAX) }, (r: Reponse) => {
+        setErreur(r.ok ? null : r.erreur);
+        // La scène mise à jour arrive avant la réponse : on peut retirer l'aperçu.
+        if (dernierLot) setEnCours([]);
+      });
+    }
+  }
+
+  const zoome = vue.zoom > 1.001;
+  const classesZone = ["scene-zone"];
+  if (zoome && !outilBrouillard) classesZone.push("zoomee");
+  if (outilBrouillard) classesZone.push("pinceau");
+
+  return (
+    <figure className={pleinEcran ? "scene-affichage plein" : "scene-affichage"} ref={cadre}>
+      <div className="barres-scene">
+        {/* Ligne 1 : la scène (nom, la montrer ou non) et le plein écran. */}
+        <div className="barre barre-scene">
+          {props.entete ?? <span className="scene-titre">{props.titre}</span>}
+          <span className="actions-scene">{props.bandeau}</span>
+        </div>
+        {/* Ligne 2 : les outils (MJ, si le brouillard est actif) ; la navigation (zoom, plein écran) sur sa propre ligne, à droite. */}
+        <div className="barre barre-outils">
+          {estMj && brouillardActif && (
+            <span className="groupe-outils" role="group" aria-label="Outil">
+              <button type="button" className={outil === "deplacer" ? "outil actif" : "outil secondaire"} onClick={() => setOutil("deplacer")}>
+                ✋ Déplacer
+              </button>
+              <button type="button" className={outil === "brouillard" ? "outil actif" : "outil secondaire"} onClick={() => setOutil("brouillard")}>
+                ☁️ Brouillard
+              </button>
+            </span>
+          )}
+          <span className="navigation" role="group" aria-label="Navigation">
+            <button type="button" className="secondaire" aria-label="Dézoomer" disabled={!zoome} onClick={() => zoomerAuCentre(1 / 1.5)}>
+              −
+            </button>
+            <span
+              className="zoom-valeur"
+              title="Molette : zoomer · glisser : se déplacer · double-clic : zoomer ici"
+            >
+              {Math.round(vue.zoom * 100)} %
+            </span>
+            <button type="button" className="secondaire" aria-label="Zoomer" disabled={vue.zoom >= ZOOM_MAX} onClick={() => zoomerAuCentre(1.5)}>
+              +
+            </button>
+            <button type="button" className="secondaire" disabled={!zoome} onClick={() => setVue(VUE_ENTIERE)}>
+              Ajuster
+            </button>
+            <button
+              type="button"
+              className="secondaire"
+              onClick={() => {
+                if (document.fullscreenElement) void document.exitFullscreen();
+                else void cadre.current?.requestFullscreen();
+              }}
+            >
+              {pleinEcran ? "⛶ Quitter le plein écran" : "⛶ Plein écran"}
+            </button>
+          </span>
+        </div>
+        {/* Ligne 3 : réglages de l'outil Brouillard. */}
+        {outilBrouillard && (
+          <div className="barre barre-options">
+            <span className="nom-options">Brouillard :</span>
+            <span className="groupe-outils" role="group" aria-label="Révéler ou recouvrir">
+              <button type="button" className={reveler ? "outil actif" : "outil secondaire"} onClick={() => setReveler(true)}>
+                Révéler
+              </button>
+              <button type="button" className={!reveler ? "outil actif" : "outil secondaire"} onClick={() => setReveler(false)}>
+                Recouvrir
+              </button>
+            </span>
+            <label className="taille-pinceau">
+              <span>🖌 Taille</span>
+              <input
+                type="range"
+                min={PINCEAU_MIN}
+                max={PINCEAU_MAX}
+                step={0.005}
+                value={taillePinceau}
+                onChange={(e) => setTaillePinceau(Number(e.target.value))}
+              />
+            </label>
+          </div>
+        )}
+      </div>
+      <div
+        ref={zone}
+        className={classesZone.join(" ")}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          if (outilBrouillard) {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            peint.current = true;
+            ajouterCoup(e.clientX, e.clientY);
+            return;
+          }
+          if (!zoome) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          glisse.current = { x: e.clientX, y: e.clientY };
+        }}
+        onPointerMove={(e) => {
+          if (outilBrouillard) {
+            const r = e.currentTarget.getBoundingClientRect();
+            setCurseur({ x: e.clientX - r.left, y: e.clientY - r.top });
+            if (peint.current) ajouterCoup(e.clientX, e.clientY);
+            return;
+          }
+          const depart = glisse.current;
+          if (!depart) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          const dx = e.clientX - depart.x;
+          const dy = e.clientY - depart.y;
+          glisse.current = { x: e.clientX, y: e.clientY };
+          setVue((v) => borner({ zoom: v.zoom, x: v.x + dx, y: v.y + dy }, r.width, r.height));
+        }}
+        onPointerUp={() => {
+          glisse.current = null;
+          terminerCoup();
+        }}
+        onPointerCancel={() => {
+          glisse.current = null;
+          terminerCoup();
+        }}
+        onPointerLeave={() => setCurseur(null)}
+        onDoubleClick={(e) => {
+          if (outilBrouillard) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          setVue((v) => zoomerVers(v, v.zoom * 2, e.clientX - r.left, e.clientY - r.top, r.width, r.height));
+        }}
+      >
+        <div
+          className="scene-contenu"
+          style={{
+            transform: `translate(${vue.x}px, ${vue.y}px) scale(${vue.zoom})`,
+            visibility: pret ? "visible" : "hidden",
+          }}
+        >
+          <img
+            ref={imageRef}
+            src={urlImage(props.id)}
+            alt={props.titre}
+            draggable={false}
+            onLoad={(e) => setTailleImage({ l: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+          />
+          {brouillardActif && rectImage && (
+            <canvas
+              ref={calque}
+              className={estMj ? "calque-brouillard voile" : "calque-brouillard"}
+              style={{ left: rectImage.left, top: rectImage.top, width: rectImage.width, height: rectImage.height }}
+            />
+          )}
+        </div>
+        {!pret && <p className="chargement-scene discret">Chargement…</p>}
+        {outilBrouillard && curseur && (
+          // Aperçu du pinceau sous la souris.
+          <div
+            className={reveler ? "curseur-pinceau" : "curseur-pinceau recouvrir"}
+            style={{
+              left: curseur.x,
+              top: curseur.y,
+              width: rayonPinceau * ajuste * vue.zoom * 2,
+              height: rayonPinceau * ajuste * vue.zoom * 2,
+            }}
+          />
+        )}
+      </div>
+      {erreur && <p className="erreur">{erreur}</p>}
+    </figure>
+  );
+}
+
+/** MJ : réglages d'une illustration (brouillard de guerre au pinceau), dans le panneau Réglages. */
+export function PreparerIllustration(props: { scene: SceneDonnees }) {
+  const { scene } = props;
+  const [erreur, setErreur] = useState<string | null>(null);
+  const repondre = (r: Reponse) => setErreur(r.ok ? null : r.erreur);
+  return (
+    <PanneauReglages scene={scene}>
+      <BlocReglages titre="☁️ Brouillard de guerre">
+        <Bascule
+          actif={scene.brouillard.actif}
+          aide="Les joueurs ne voient que ce que tu dévoiles au pinceau"
+          surChangement={(actif) => socket.emit("mj:brouillard:activer", { sceneId: scene.id, actif }, repondre)}
+        >
+          ☁️ Brouillard sur cette illustration
+        </Bascule>
+        {scene.brouillard.actif && (
+          <>
+            <p className="discret petit">
+              Les joueurs ne voient que ce que tu dévoiles (toi, tu vois l'image à travers un voile). Choisis
+              l'outil <strong>Brouillard</strong> au-dessus de l'image, puis peins pour <strong>Révéler</strong> ou{" "}
+              <strong>Recouvrir</strong> ; règle la taille du pinceau avec le curseur.
+            </p>
+            <div className="boutons-participants">
+              <button
+                type="button"
+                className="secondaire"
+                onClick={() => socket.emit("mj:brouillard:peindre", { sceneId: scene.id, traits: [{ tout: true, reveler: true }] }, repondre)}
+              >
+                Tout révéler
+              </button>
+              <BoutonConfirmer
+                variante="secondaire"
+                confirmation="Confirmer : tout recouvrir"
+                surConfirmer={() => {
+                  socket.emit("mj:brouillard:toutCacher", { sceneId: scene.id }, repondre);
+                }}
+              >
+                Tout recouvrir
+              </BoutonConfirmer>
+            </div>
+          </>
+        )}
+      </BlocReglages>
+      {erreur && <p className="erreur">{erreur}</p>}
+    </PanneauReglages>
+  );
+}
+
+/** Envoie un fichier au serveur, avec la progression. */

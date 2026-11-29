@@ -5,7 +5,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
 import express from "express";
-import { Server, type Socket } from "socket.io";
+import { Server } from "socket.io";
 import {
   ERREUR_LIEN_INCONNU,
   ETIQUETTE_MAX,
@@ -32,6 +32,7 @@ import { brancherImages, brancherRoutesImages, diffuserImages, envoyerImages } f
 import { apresNouveauJoueur, brancherScenes, diffuserScenes, envoyerScenes } from "./scenes.ts";
 import { brancherJets, envoyerJournal } from "./jets-socket.ts";
 import { salleJoueurs, salleMj, salleParticipant, sallePartie } from "./salles.ts";
+import { nettoyerTexte, proteger, type DonneesSocket, type SocketBrumeland } from "./socket.ts";
 import { lienInvitation, MODE_PARTIE } from "./liens.ts";
 import {
   changerNom,
@@ -57,11 +58,7 @@ import {
 const PORT = Number(process.env.PORT ?? 3000);
 const VERSION = (JSON.parse(readFileSync(resolve(import.meta.dirname, "../package.json"), "utf8")) as { version: string }).version;
 
-interface DonneesSocket {
-  participant: Participant;
-}
 
-type SocketBrumeland = Socket<MessagesClient, MessagesServeur, Record<string, never>, DonneesSocket>;
 
 /** Partie principale : créée au premier lancement, c'est elle qu'on installe sur un serveur neuf. */
 const partie = partiePrincipale();
@@ -175,7 +172,7 @@ function identite(participant: Participant): Identite {
 /** Nettoie un nom saisi : espaces superflus retirés, caractères invisibles refusés. */
 function nettoyerNom(brut: unknown): string | null {
   if (typeof brut !== "string") return null;
-  const nom = brut.normalize("NFC").replace(/\s+/g, " ").trim();
+  const nom = nettoyerTexte(brut);
   if (/[\p{Cc}\p{Cf}]/u.test(nom)) return null;
   return nom;
 }
@@ -196,24 +193,8 @@ io.use((socket, suivant) => {
 });
 
 /** Enveloppe une action réservée au MJ : refuse si l'appelant n'est pas MJ. */
-function reserveMj<D>(
-  socket: SocketBrumeland,
-  action: (demande: D) => Reponse | Promise<Reponse>,
-) {
-  return async (demande: D, reponse: (r: Reponse) => void) => {
-    if (typeof reponse !== "function") return;
-    if (socket.data.participant.role !== "mj") {
-      reponse({ ok: false, erreur: "Action réservée au Meneur de jeu." });
-      return;
-    }
-    try {
-      reponse(await action(demande));
-    } catch (erreur) {
-      console.error(erreur);
-      reponse({ ok: false, erreur: "Erreur inattendue sur le serveur." });
-    }
-  };
-}
+const reserveMj = <D>(socket: SocketBrumeland, action: (demande: D) => Reponse | Promise<Reponse>) =>
+  proteger(socket, action, { mj: true });
 
 io.on("connection", (socket) => {
   const { participant } = socket.data;

@@ -2,7 +2,6 @@
 // règle et pointeur. Les pions et la grille sont enregistrés ; la règle et le pointeur non.
 
 import { randomBytes } from "node:crypto";
-import type { Server, Socket } from "socket.io";
 import {
   CASE_MAX,
   COULEUR_PNJ,
@@ -19,7 +18,7 @@ import {
   type Grille,
   type Pion,
 } from "../shared/carte.ts";
-import type { MessagesClient, MessagesServeur, Reponse } from "../shared/messages.ts";
+import type { Reponse } from "../shared/messages.ts";
 import {
   BROUILLARD_VIDE,
   CASES_PAR_ENVOI_MAX,
@@ -36,14 +35,9 @@ import { base } from "./base.ts";
 import { estSonTour } from "../shared/combat.ts";
 import { annulerDansCombat, diffuserCombat, lireCombat, noterDeplacement } from "./combat.ts";
 import { diffuserImages } from "./images.ts";
-import type { Participant } from "./partie.ts";
 import { salleJoueurs, salleMj, salleParticipant, sallePartie } from "./salles.ts";
+import { nettoyerTexte, proteger as protegerAction, type Io, type SocketBrumeland } from "./socket.ts";
 
-interface DonneesSocket {
-  participant: Participant;
-}
-type Io = Server<MessagesClient, MessagesServeur, Record<string, never>, DonneesSocket>;
-type SocketBrumeland = Socket<MessagesClient, MessagesServeur, Record<string, never>, DonneesSocket>;
 
 // ---------------------------------------------------------------------------
 // Mémoire des déplacements, pour pouvoir les annuler (le temps de la séance)
@@ -287,9 +281,7 @@ function lireCase(d: unknown): Case | null {
 
 const fini = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
 
-function nettoyerNom(brut: unknown): string {
-  return typeof brut === "string" ? brut.normalize("NFC").replace(/\s+/g, " ").trim() : "";
-}
+const nettoyerNom = nettoyerTexte;
 
 const typeValide = (t: unknown): t is TypeScene => t === "illustration" || t === "immersive";
 
@@ -309,21 +301,7 @@ export function brancherScenes(io: Io, socket: SocketBrumeland, partieId: number
     io.to(salleParticipant(moi().id)).emit("carte:annulables", (memoireDeplacements.get(moi().id) ?? []).length);
   socket.emit("carte:annulables", (memoireDeplacements.get(moi().id) ?? []).length);
 
-  function proteger<D>(action: (d: D) => Reponse, reserveMj = false) {
-    return (d: D, reponse: (r: Reponse) => void) => {
-      if (typeof reponse !== "function") return;
-      if (reserveMj && !estMj()) {
-        reponse({ ok: false, erreur: "Action réservée au Meneur de jeu." });
-        return;
-      }
-      try {
-        reponse(action(d));
-      } catch (erreur) {
-        console.error(erreur);
-        reponse({ ok: false, erreur: "Erreur inattendue sur le serveur." });
-      }
-    };
-  }
+  const proteger = <D>(action: (d: D) => Reponse, reserveMj = false) => protegerAction(socket, action, { mj: reserveMj });
 
   socket.on(
     "mj:creerScene",
