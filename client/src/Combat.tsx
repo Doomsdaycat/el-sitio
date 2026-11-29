@@ -489,29 +489,15 @@ function MonDeplacement(props: {
   /** MJ qui joue à la place du joueur : nom du personnage dans le titre. */
   pour?: string;
 }) {
-  const { combat, combattant, emettre, fiche, pour } = props;
+  // Le déplacement restant n'est plus écrit ici (interface allégée, 29 novembre) : il reste
+  // dans le détail d'un personnage (MJ) et, sur la carte, la trace devient rouge au-delà.
+  const { combat, combattant, emettre, pour } = props;
   const m = combat.mouvements[combattant.id];
-  const dep = fiche ? deplacement(fiche) : null;
-  const total = deplacementDuRound(m, dep);
-  const reste = deplacementRestant(m, dep);
   const peutReagir = cartesDe(combat, combattant.id).some((x) => !x.jouee);
   if (!m) return null;
   return (
     <div className="mon-deplacement">
-      <p>
-        {pour ? <>Déplacement de {pour} :</> : "Déplacement :"}{" "}
-        {total === null ? (
-          <span className="discret">
-            {pour ? "famille à choisir sur sa fiche pour le calculer" : "choisis ta famille sur ta fiche pour le calculer"}
-          </span>
-        ) : (
-          <>
-            reste <strong>{reste} m</strong> sur {total} m
-            {m.reaction && <span className="discret"> (réaction faite)</span>}
-          </>
-        )}
-      </p>
-      <div className="boutons-tour">
+      <div className="boutons-tour" aria-label={pour ? `Actions de ${pour}` : undefined}>
         <label className="case" title="Action Course : déplacement doublé ce round">
           <input
             type="checkbox"

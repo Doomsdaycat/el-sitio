@@ -543,17 +543,6 @@ button.onglet-droite.mon-tour .pastille-onglet {
 .compteur.faveur .compteur-nom { color: var(--ok); }
 .compteur.fleau .compteur-nom { color: var(--erreur); }
 
-.raccourcis {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-
-.raccourcis button {
-  padding: 0.2rem 0.55rem;
-  font-size: 0.85rem;
-}
-
 label.case {
   display: flex;
   align-items: center;
