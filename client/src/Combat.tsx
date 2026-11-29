@@ -19,6 +19,7 @@ import { deplacement, possede, psMax } from "../../shared/fiche.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { socket } from "./connexion.ts";
 import { preparerScene, useEtat } from "./etat.ts";
+import { Bascule } from "./Bascule.tsx";
 import { JetsMort } from "./JetsMort.tsx";
 import { nomPersonnage } from "./noms.ts";
 
@@ -116,14 +117,14 @@ function Participants(props: { combat: DonneesCombat; emettre: Emettre }) {
             )}
             {x.type === "pnj" && <ChampPsMax x={x} emettre={emettre} />}
             {combat.phase === "preparation" && (
-              <label className="case" title="Attaque surprise : choisit sa carte au premier round">
-                <input
-                  type="checkbox"
-                  checked={x.surprise}
-                  onChange={(e) => emettre("mj:combat:modifier", { id: x.id, surprise: e.target.checked })}
-                />
-                <span>surprend</span>
-              </label>
+              <Bascule
+                petit
+                actif={x.surprise}
+                aide="Attaque surprise : choisit sa carte au premier round"
+                surChangement={(surprise) => emettre("mj:combat:modifier", { id: x.id, surprise })}
+              >
+                ⚡ Surprend
+              </Bascule>
             )}
             <button type="button" className="lien" onClick={() => emettre("mj:combat:retirer", { id: x.id })}>
               Retirer
@@ -398,20 +399,13 @@ function GarderCarte(props: { combat: DonneesCombat; combattant: Combattant; eme
   if (combat.phase !== "round" || combattant.nbCartes !== 1 || siennes.length !== 1) return null;
   const garde = (combat.gardes ?? []).includes(combattant.id);
   return (
-    <label
-      className="case garder-carte"
-      title="Capacité héroïque Vétéran : au prochain round, garder cette carte au lieu d'en tirer une nouvelle (1 PV, retiré au tirage)"
+    <Bascule
+      actif={garde}
+      aide="Capacité héroïque Vétéran : au prochain round, garder cette carte au lieu d'en tirer une nouvelle (1 PV, retiré au tirage)"
+      surChangement={(garder) => emettre("combat:garderCarte", { combattantId: combattant.id, garder })}
     >
-      <input
-        type="checkbox"
-        checked={garde}
-        onChange={(e) => emettre("combat:garderCarte", { combattantId: combattant.id, garder: e.target.checked })}
-      />
-      <span>
-        🎖 Vétéran : {pour ? `${pour} garde` : "garder"} {pour ? "sa" : "ma"} carte ({siennes[0].valeur}) au prochain round
-        <span className="discret"> · 1 PV</span>
-      </span>
-    </label>
+      🎖 {pour ? `${pour} garde sa carte` : "Garder ma carte"} ({siennes[0].valeur}) · 1 PV
+    </Bascule>
   );
 }
 
@@ -507,15 +501,14 @@ function MonDeplacement(props: {
   return (
     <div className="mon-deplacement">
       <div className="boutons-tour" aria-label={pour ? `Actions de ${pour}` : undefined}>
-        <label className="case" title="Action Course : déplacement doublé ce round">
-          <input
-            type="checkbox"
-            checked={m.course}
-            disabled={m.reaction}
-            onChange={(e) => emettre("combat:course", { combattantId: combattant.id, course: e.target.checked })}
-          />
-          <span>Course (×2)</span>
-        </label>
+        <Bascule
+          actif={m.course}
+          desactive={m.reaction}
+          aide="Action Course : déplacement doublé ce round"
+          surChangement={(course) => emettre("combat:course", { combattantId: combattant.id, course })}
+        >
+          🏃 Course
+        </Bascule>
         <button
           type="button"
           className="secondaire"

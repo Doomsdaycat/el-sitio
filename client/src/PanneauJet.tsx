@@ -12,6 +12,7 @@ import {
   VALEUR_MIN,
 } from "../../shared/jets.ts";
 import type { Reponse } from "../../shared/messages.ts";
+import { Bascule } from "./Bascule.tsx";
 import { socket } from "./connexion.ts";
 import { nomCampAffiche } from "./noms.ts";
 import { apresJet, changerReglages, choisirCibleOpposition, useEtat } from "./etat.ts";
@@ -174,14 +175,13 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
             {cible.libelle && <> ({cible.libelle})</>}
           </p>
           {estMj && (
-            <label className="case">
-              <input
-                type="checkbox"
-                checked={ouverte}
-                onChange={(e) => setOuverte(e.target.checked)}
-              />
-              <span>Opposition ouverte : personne n'agit (bras de fer, poison, maladie…)</span>
-            </label>
+            <Bascule
+              actif={ouverte}
+              aide="Opposition ouverte : personne n'agit (bras de fer, poison, maladie…) ; chacun peut forcer la chance, une égalité impose de relancer"
+              surChangement={setOuverte}
+            >
+              Opposition ouverte
+            </Bascule>
           )}
           <button
             type="button"
@@ -221,10 +221,9 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
               </div>
             )}
             {estMj && (
-              <label className="case">
-                <input type="checkbox" checked={secret} onChange={(e) => setSecret(e.target.checked)} />
-                <span>Jet secret (les joueurs ne voient pas le résultat)</span>
-              </label>
+              <Bascule actif={secret} aide="Les joueurs ne voient pas le résultat (tu pourras le révéler)" surChangement={setSecret}>
+                🥷 Jet secret
+              </Bascule>
             )}
           </div>
         )}

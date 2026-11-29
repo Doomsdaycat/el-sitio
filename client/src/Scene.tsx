@@ -15,6 +15,7 @@ import {
   type Scene as SceneDonnees,
   type TypeScene,
 } from "../../shared/scenes.ts";
+import { Bascule } from "./Bascule.tsx";
 import { Carte } from "./Carte.tsx";
 import { MenuScenes } from "./MenuScenes.tsx";
 import { BlocReglages, BoutonReglages, PanneauReglages } from "./ReglagesScene.tsx";
@@ -430,14 +431,13 @@ function PreparerIllustration(props: { scene: SceneDonnees }) {
   return (
     <PanneauReglages scene={scene}>
       <BlocReglages titre="☁️ Brouillard de guerre">
-        <label className="case">
-          <input
-            type="checkbox"
-            checked={scene.brouillard.actif}
-            onChange={(e) => socket.emit("mj:brouillard:activer", { sceneId: scene.id, actif: e.target.checked }, repondre)}
-          />
-          <span>Activer le brouillard sur cette illustration</span>
-        </label>
+        <Bascule
+          actif={scene.brouillard.actif}
+          aide="Les joueurs ne voient que ce que tu dévoiles au pinceau"
+          surChangement={(actif) => socket.emit("mj:brouillard:activer", { sceneId: scene.id, actif }, repondre)}
+        >
+          ☁️ Brouillard sur cette illustration
+        </Bascule>
         {scene.brouillard.actif && (
           <>
             <p className="discret petit">

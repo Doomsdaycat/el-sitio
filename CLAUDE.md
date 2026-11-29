@@ -105,7 +105,7 @@ Les idées d'évolution sont dans `BACKLOG.md` : le lire au démarrage de chaque
 
 ## Design system
 
-La référence de l'apparence (couleurs, textes, espacements, arrondis, composants) est dans `docs/design-system/` ; toute nouvelle valeur doit venir des échelles qui y sont décrites.
+La référence de l'apparence (couleurs, textes, espacements, arrondis, composants) est dans `docs/design-system/` ; toute nouvelle valeur doit venir des échelles qui y sont décrites. Étape 1 faite le 29 novembre (variables en tête de `style.css`). Plus aucune case à cocher : composant `client/src/Bascule.tsx` (bouton bascule, largeur de son texte, ton accent ou danger).
 
 ## État d'avancement
 

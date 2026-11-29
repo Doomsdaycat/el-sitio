@@ -11,6 +11,12 @@
 | Outil | `button.outil` (+ `.actif`) | Contour, accent quand actif | Barre d'outils de la carte |
 | Mode | `button.mode` (+ `.actif`) | Texte discret, encadré quand actif | Compétence / Jet libre |
 | Onglet | `button.onglet`, `button.onglet-droite` | Souligné d'accent quand actif | Onglets |
+| Bascule | composant `Bascule` (`button.bascule`) | Éteint : contour gris ; allumé : contour et texte accent, fond `--accent-voile`, coche « ✓ » ; ton `danger` en rouge | **Remplace toutes les cases à cocher** (29 novembre 2026) : Jet secret, Course, Garder ma carte, Surprend, états de la fiche, Vétéran, Brouillard, Grille visible, Caché aux joueurs |
+
+**Pas de case à cocher dans l'outil** : un réglage oui / non est toujours un bouton bascule, avec
+un texte court et, si besoin, l'explication dans la bulle au survol (`aide`). Une bascule prend la
+largeur de son texte (`width: fit-content`), jamais celle de son conteneur. Une bascule allumée
+n'est jamais en accent plein : le plein reste réservé à l'action principale.
 
 **Tailles relevées** : une quinzaine de marges intérieures de boutons, réglées une par une
 (0,1 à 0,45 rem en hauteur). **Proposition : deux tailles seulement**, normale

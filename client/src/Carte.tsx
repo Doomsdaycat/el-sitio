@@ -33,6 +33,7 @@ import { casesDuRectangle, cleCase, CASES_PAR_ENVOI_MAX, type Brouillard } from 
 import { urlImage, type Scene } from "../../shared/scenes.ts";
 import { socket } from "./connexion.ts";
 import { ajouterPointeur, useEtat } from "./etat.ts";
+import { Bascule } from "./Bascule.tsx";
 import { BlocReglages, PanneauReglages } from "./ReglagesScene.tsx";
 import { nomPersonnage } from "./noms.ts";
 
@@ -1158,17 +1159,16 @@ function ReglagesMj(props: {
   return (
     <PanneauReglages scene={scene}>
       <BlocReglages titre="☁️ Brouillard de guerre">
-        <label className="case">
-          <input
-            type="checkbox"
-            checked={scene.brouillard.actif}
-            onChange={(e) => {
-              socket.emit("mj:brouillard:activer", { sceneId: scene.id, actif: e.target.checked }, repondre);
-              if (e.target.checked) choisirOutilBrouillard();
-            }}
-          />
-          <span>Activer le brouillard sur cette scène</span>
-        </label>
+        <Bascule
+          actif={scene.brouillard.actif}
+          aide="Les joueurs ne voient que les cases révélées"
+          surChangement={(actif) => {
+            socket.emit("mj:brouillard:activer", { sceneId: scene.id, actif }, repondre);
+            if (actif) choisirOutilBrouillard();
+          }}
+        >
+          ☁️ Brouillard sur cette scène
+        </Bascule>
         {scene.brouillard.actif && (
           <>
             <p className="discret petit">
@@ -1212,10 +1212,9 @@ function ReglagesMj(props: {
               <Reglage nom="Taille d'une case (px)" valeur={grille.taille} pas={1} min={TAILLE_CASE_MIN} max={TAILLE_CASE_MAX} surChangement={(v) => changerGrille({ taille: v })} />
               <Reglage nom="Décalage horizontal" valeur={grille.decalageX} pas={1} surChangement={(v) => changerGrille({ decalageX: v })} />
               <Reglage nom="Décalage vertical" valeur={grille.decalageY} pas={1} surChangement={(v) => changerGrille({ decalageY: v })} />
-              <label className="case">
-                <input type="checkbox" checked={grille.visible} onChange={(e) => changerGrille({ visible: e.target.checked })} />
-                <span>Afficher la grille</span>
-              </label>
+              <Bascule actif={grille.visible} surChangement={(visible) => changerGrille({ visible })}>
+                # Grille visible
+              </Bascule>
             </div>
           </BlocReglages>
 
@@ -1293,10 +1292,9 @@ function ReglagesMj(props: {
                 </select>
               </div>
               <div className="ligne-ajout-pion">
-                <label className="case">
-                  <input type="checkbox" checked={ajouterCache} onChange={(e) => setAjouterCache(e.target.checked)} />
-                  <span>caché aux joueurs</span>
-                </label>
+                <Bascule petit actif={ajouterCache} aide="Le pion n'est pas envoyé aux joueurs tant que tu ne le révèles pas" surChangement={setAjouterCache}>
+                  🙈 Caché aux joueurs
+                </Bascule>
                 <button type="submit" className="secondaire" disabled={nom.trim() === ""}>
                   Ajouter
                 </button>

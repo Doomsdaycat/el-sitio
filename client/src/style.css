@@ -578,17 +578,6 @@ button.onglet-droite.mon-tour .pastille-onglet {
 .compteur.faveur .compteur-nom { color: var(--ok); }
 .compteur.fleau .compteur-nom { color: var(--erreur); }
 
-label.case {
-  display: flex;
-  align-items: center;
-  gap: var(--esp-4);
-}
-
-label.case > span {
-  font-size: var(--texte-m);
-  color: var(--texte);
-}
-
 .bouton-lancer {
   font-size: var(--texte-l);
   padding: var(--esp-5);
@@ -836,25 +825,6 @@ select {
   color: var(--attente);
 }
 
-/* Case « Opposition ouverte » : plus grande, pour être facile à voir et à cocher. */
-.bandeau-opposition label.case {
-  gap: var(--esp-5);
-  cursor: pointer;
-}
-
-.bandeau-opposition label.case input[type="checkbox"] {
-  width: 1.15rem;
-  height: 1.15rem;
-  flex-shrink: 0;
-  margin: 0;
-  cursor: pointer;
-  accent-color: var(--accent);
-}
-
-.bandeau-opposition label.case > span {
-  font-size: var(--texte-m);
-}
-
 /* --- Étape 3 : fiches de personnage --- */
 
 /* Écran étroit : la colonne de droite passe sous la scène. */
@@ -939,17 +909,6 @@ select {
 
 .carte-carac.genee {
   border-color: var(--erreur);
-}
-
-.carte-carac .case.etat {
-  display: flex;
-  gap: var(--esp-3);
-  align-items: center;
-}
-
-.carte-carac .case.etat > span {
-  font-size: var(--texte-s);
-  color: var(--texte);
 }
 
 .champ-nombre {
@@ -2258,7 +2217,7 @@ button.nom-depliable {
   min-width: 0;
 }
 
-.fiche input:not([type="checkbox"]):not(.champ-nombre),
+.fiche input:not(.champ-nombre),
 .fiche select,
 .fiche textarea {
   width: 100%;
@@ -3160,15 +3119,6 @@ button.titre-bloc {
   border-style: dashed;
 }
 
-label.case.garder-carte {
-  font-size: var(--texte-s);
-  align-items: flex-start;
-}
-
-.ligne-ordre-detail label.case.garder-carte {
-  flex-basis: 100%;
-}
-
 /* Combat sans carte : avertissement avant de commencer, et mention dans le titre. */
 .avertissement-combat {
   display: grid;
@@ -3268,4 +3218,54 @@ label.case.garder-carte {
 
 .jets-mort button.lien {
   justify-self: start;
+}
+
+/* Bouton bascule (remplace les cases à cocher) : éteint en contour gris, allumé en accent
+   (ou en rouge pour un malus) avec un fond teinté et une coche. */
+button.bascule {
+  /* Toujours la largeur de son texte, jamais celle de son conteneur. */
+  width: fit-content;
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  padding: var(--esp-2) var(--esp-4);
+  color: var(--texte);
+  background: transparent;
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-m);
+  white-space: nowrap;
+}
+
+button.bascule.petit {
+  padding: var(--esp-1) var(--esp-3);
+  font-size: var(--texte-s);
+}
+
+button.bascule:hover:not(:disabled) {
+  border-color: var(--discret);
+}
+
+button.bascule.allume::before {
+  content: "✓";
+}
+
+button.bascule.accent.allume {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-voile);
+}
+
+button.bascule.danger.allume {
+  color: var(--erreur);
+  border-color: var(--erreur);
+  background: rgba(217, 100, 90, 0.14);
+}
+
+/* Fiche : une capacité héroïque suivie par l'outil, son bouton et son effet. */
+.ligne-heroique {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3) var(--esp-4);
 }

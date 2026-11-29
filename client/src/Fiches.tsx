@@ -32,6 +32,7 @@ import { ETATS } from "../../shared/jets.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { socket } from "./connexion.ts";
 import { apresJet, useEtat } from "./etat.ts";
+import { Bascule } from "./Bascule.tsx";
 import { JetsMort } from "./JetsMort.tsx";
 
 // ---------------------------------------------------------------------------
@@ -355,15 +356,16 @@ function FicheVue(props: {
                   classe="grand"
                   surValider={(n) => n !== null && modifier({ champ: "carac", carac: c, valeur: n })}
                 />
-                <label className="case etat">
-                  <input
-                    type="checkbox"
-                    checked={actif}
-                    disabled={!modifiable}
-                    onChange={(e) => modifier({ champ: "etat", etat: etat.id, actif: e.target.checked })}
-                  />
-                  <span>{etat.nom}</span>
-                </label>
+                <Bascule
+                  petit
+                  ton="danger"
+                  actif={actif}
+                  desactive={!modifiable}
+                  aide={`État ${etat.nom} : un fléau sur les jets de ${etat.carac}`}
+                  surChangement={(a) => modifier({ champ: "etat", etat: etat.id, actif: a })}
+                >
+                  {etat.nom}
+                </Bascule>
               </div>
             );
           })}
@@ -513,17 +515,16 @@ function FicheVue(props: {
       <section className="fiche-heroiques">
         <span className="titre-heroiques">Capacités héroïques suivies par l'outil</span>
         {HEROIQUES.map((h) => (
-          <label key={h.id} className="case">
-            <input
-              type="checkbox"
-              checked={fiche.heroiques.includes(h.id)}
-              disabled={!modifiable}
-              onChange={(e) => modifier({ champ: "heroique", id: h.id, actif: e.target.checked })}
-            />
-            <span>
-              <strong>{h.nom}</strong> <span className="discret">: {h.effet}</span>
-            </span>
-          </label>
+          <span key={h.id} className="ligne-heroique">
+            <Bascule
+              actif={fiche.heroiques.includes(h.id)}
+              desactive={!modifiable}
+              surChangement={(a) => modifier({ champ: "heroique", id: h.id, actif: a })}
+            >
+              🎖 {h.nom}
+            </Bascule>
+            <span className="discret petit">{h.effet}</span>
+          </span>
         ))}
         <span className="discret petit">Les autres capacités s'écrivent dans « Capacités et sorts ».</span>
       </section>
