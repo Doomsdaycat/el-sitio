@@ -12,7 +12,7 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 3. Design system et nettoyage du code.
 4. Fiche de personnage améliorée (armes, armure, inventaire), attaques depuis la fiche, puis création de personnage.
 5. Monstres et PNJ avec leur fiche, bibliothèque, puis présentation d'un PNJ aux joueurs.
-6. Carte : gabarits de zone, puis dessin, puis horloge.
+6. Carte : dessin, puis horloge.
 7. Sorts, tables aléatoires.
 8. Habillage : avatars, parcours d'accueil, dés 3D.
 
@@ -53,9 +53,8 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 
 | Idée | Statut | Notes |
 |---|---|---|
-| Gabarits de zone | à faire | Cercle ou cône posé sur la grille, selon les sorts et effets connus (Boule de feu, Rafale de vent…), pions touchés mis en évidence. |
 | Dessin sur la carte | à faire | Formes libres, épaisseur et couleur du pinceau, annuler un trait, déplacer un trait. |
-| Armes improvisées posables sur la carte | à faire | Petits objets sur la grille, avec les gabarits. Données dans `regles/`. |
+| Armes improvisées posables sur la carte | à faire | Petits objets sur la grille. Données dans `regles/`. |
 | Barre de vie sur les pions | à faire | Petite barre sous le pion, remplie selon les PS (actuels / maximum). Personnages joueurs : visible de tous (comme la fiche). PNJ : visible du MJ seul, comme leurs PS dans le combat. Barre vide et rouge à 0 PS. |
 | Horloge du jour | à faire | Le MJ la fait avancer ; bien visible, jolie ; période de la journée et illustration du niveau de lumière. Va avec la torche (10 m). |
 
