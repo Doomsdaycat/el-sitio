@@ -3,7 +3,7 @@
 // mes parties, export et import. Son ouverture et son onglet sont dans etat.ts (on peut l'ouvrir
 // depuis ailleurs, par exemple le menu des scènes).
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { choisirOngletGestion, fermerGestion, ouvrirGestion, proposerScene, useEtat, type OngletGestion } from "./etat.ts";
 import { Export } from "./Export.tsx";
 import { Invitations } from "./Invitations.tsx";
@@ -22,17 +22,29 @@ const ONGLETS: { id: OngletGestion; libelle: string }[] = [
 export function Gestion() {
   const onglet = useEtat("ongletGestion");
 
-  // Échap ferme le panneau.
+  const panneau = useRef<HTMLElement>(null);
+
+  // Échap, ou un clic en dehors du panneau, le ferme. Le bouton ⚙️ de la barre du haut est
+  // laissé de côté : il ouvre et ferme le panneau lui-même.
   useEffect(() => {
     const surTouche = (e: KeyboardEvent) => {
       if (e.key === "Escape") fermerGestion();
     };
+    const surClic = (e: PointerEvent) => {
+      const cible = e.target as Element | null;
+      if (!cible || panneau.current?.contains(cible) || cible.closest(".bouton-gestion")) return;
+      fermerGestion();
+    };
     window.addEventListener("keydown", surTouche);
-    return () => window.removeEventListener("keydown", surTouche);
+    document.addEventListener("pointerdown", surClic, true);
+    return () => {
+      window.removeEventListener("keydown", surTouche);
+      document.removeEventListener("pointerdown", surClic, true);
+    };
   }, []);
 
   return (
-    <aside className="gestion" aria-label="Gestion">
+    <aside className="gestion" aria-label="Gestion" ref={panneau}>
       <div className="gestion-entete">
         <h2>Gestion</h2>
         <button type="button" className="secondaire fermer-gestion" aria-label="Fermer la gestion" onClick={fermerGestion}>
