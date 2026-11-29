@@ -807,13 +807,22 @@ button.onglet-droite.mon-tour .etiquette {
   font-style: italic;
 }
 
+/* Flèche dessinée par l'outil (celle du navigateur collait à la bordure) : chevron discret,
+   à --esp-5 du bord droit, avec la place qu'il faut dans la marge intérieure. */
 select {
   font: inherit;
   color: var(--texte);
-  background: var(--fond);
+  background: var(--fond) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2397a399' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right var(--esp-5) center;
   border: 1px solid var(--bordure);
   border-radius: var(--arrondi-m);
-  padding: var(--esp-4) var(--esp-5);
+  padding: var(--esp-4) var(--esp-9) var(--esp-4) var(--esp-5);
+  appearance: none;
+  cursor: pointer;
+}
+
+select option {
+  background: var(--fond-carte);
+  color: var(--texte);
 }
 
 /* --- Jets en opposition --- */
@@ -1910,7 +1919,8 @@ button.nom-depliable {
 }
 
 .liste-participants select {
-  padding: var(--esp-1) var(--esp-3);
+  padding: var(--esp-1) var(--esp-8) var(--esp-1) var(--esp-3);
+  background-position: right var(--esp-3) center;
   font-size: var(--texte-s);
 }
 
@@ -2259,7 +2269,8 @@ button.nom-depliable {
 }
 
 .barre-partie .choix-partie {
-  padding: var(--esp-2) var(--esp-4);
+  padding: var(--esp-2) var(--esp-8) var(--esp-2) var(--esp-4);
+  background-position: right var(--esp-4) center;
 }
 
 .barre-droite {
