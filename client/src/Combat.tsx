@@ -18,7 +18,7 @@ import {
 import { deplacement, possede, psMax } from "../../shared/fiche.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { socket } from "./connexion.ts";
-import { useEtat } from "./etat.ts";
+import { preparerScene, useEtat } from "./etat.ts";
 import { nomPersonnage } from "./noms.ts";
 
 type Emettre = (evenement: string, donnees?: object) => void;
@@ -526,6 +526,14 @@ export function Combat({ moiId, estMj }: { moiId: number; estMj: boolean }) {
   const [erreur, setErreur] = useState<string | null>(null);
   const [confirmerFin, setConfirmerFin] = useState(false);
   const [voirParticipants, setVoirParticipants] = useState(false);
+  // Le combat se joue sur la scène montrée aux joueurs : sans scène immersive montrée, pas de carte.
+  const sceneMontree = useEtat("scene");
+  const scenes = useEtat("scenes");
+  const prepareeId = useEtat("scenePreparee");
+  const [avertir, setAvertir] = useState(false);
+  const avecCarte = sceneMontree?.type === "immersive";
+  const prepareeImmersive =
+    prepareeId && prepareeId !== sceneMontree?.id ? scenes?.find((x) => x.id === prepareeId && x.type === "immersive") : undefined;
 
   const emettre: Emettre = (evenement, donnees = {}) =>
     (socket.emit as (e: string, d: object, r: (r: Reponse) => void) => void)(evenement, donnees, (r: Reponse) =>
@@ -535,14 +543,61 @@ export function Combat({ moiId, estMj }: { moiId: number; estMj: boolean }) {
   // Hors combat : une seule ligne pour le MJ, rien pour les joueurs.
   if (!combat) {
     if (!estMj) return null;
+    const commencer = () => {
+      setAvertir(false);
+      emettre("mj:combat:commencer");
+    };
     return (
       <section className="carte combat combat-vide">
         <div className="combat-vide-ligne">
           <span className="discret">⚔️ Pas de combat</span>
-          <button type="button" className="secondaire" onClick={() => emettre("mj:combat:commencer")}>
-            Commencer
-          </button>
+          {!avertir && (
+            <button type="button" className="secondaire" onClick={() => (avecCarte ? commencer() : setAvertir(true))}>
+              Commencer
+            </button>
+          )}
         </div>
+        {/* Pas de scène immersive montrée : on prévient avant de commencer sans carte. */}
+        {avertir && (
+          <div className="avertissement-combat">
+            {prepareeImmersive ? (
+              <p>
+                Le combat se joue sur la scène <strong>montrée aux joueurs</strong>, et « {prepareeImmersive.nom} » est seulement en
+                préparation.
+              </p>
+            ) : (
+              <p>
+                Aucune carte n'est montrée aux joueurs : le combat se jouera <strong>sans carte</strong> (pas de pions, ni de
+                déplacements suivis).
+              </p>
+            )}
+            <div className="boutons-tour">
+              {prepareeImmersive && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    socket.emit("mj:montrerScene", { id: prepareeImmersive.id }, (r: Reponse) => {
+                      if (!r.ok) {
+                        setErreur(r.erreur);
+                        return;
+                      }
+                      preparerScene(null);
+                      commencer();
+                    })
+                  }
+                >
+                  Montrer cette scène et commencer
+                </button>
+              )}
+              <button type="button" className="secondaire" onClick={commencer}>
+                Commencer sans carte
+              </button>
+              <button type="button" className="lien" onClick={() => setAvertir(false)}>
+                Annuler
+              </button>
+            </div>
+          </div>
+        )}
         {erreur && <p className="erreur">{erreur}</p>}
       </section>
     );
@@ -557,7 +612,14 @@ export function Combat({ moiId, estMj }: { moiId: number; estMj: boolean }) {
 
   return (
     <section className="carte combat">
-      <h2>{titre}</h2>
+      <h2>
+        {titre}
+        {estMj && !avecCarte && (
+          <span className="mention-sans-carte" title="Aucune scène immersive montrée aux joueurs : pas de pions ni de déplacements suivis">
+            sans carte
+          </span>
+        )}
+      </h2>
 
       {combat.phase === "preparation" &&
         (estMj ? (

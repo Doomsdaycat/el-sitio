@@ -3128,3 +3128,34 @@ label.case.garder-carte {
 .ligne-ordre-detail label.case.garder-carte {
   flex-basis: 100%;
 }
+
+/* Combat sans carte : avertissement avant de commencer, et mention dans le titre. */
+.avertissement-combat {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.9rem;
+  border: 1px solid var(--attente);
+  border-radius: 6px;
+}
+
+.avertissement-combat p {
+  margin: 0;
+}
+
+.avertissement-combat button:not(.lien) {
+  padding: 0.25rem 0.7rem;
+}
+
+.mention-sans-carte {
+  margin-left: 0.5rem;
+  vertical-align: middle;
+  font-family: system-ui, "Segoe UI", sans-serif;
+  font-size: 0.72rem;
+  font-weight: normal;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  color: var(--attente);
+  border: 1px solid var(--attente);
+}
