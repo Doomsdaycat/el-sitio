@@ -157,7 +157,7 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
             </button>
           </span>
         )}
-                {/* Options réservées au MJ (pour qui, jet secret) : les joueurs n'ont pas de bouton. */}
+        {/* Options réservées au MJ (pour qui, jet secret) : les joueurs n'ont pas de bouton. */}
         {estMj && (
           <button type="button" className="lien bouton-options" aria-expanded={options} onClick={() => setOptions((o) => !o)}>
             {options ? "Masquer les options ▴" : "Options ▾"}
