@@ -22,7 +22,7 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 | Récupérer les données du module Dragonbane de The Forge (Foundry) | à faire | Contenu sous licence Free League : usage personnel, en local, dans `regles/`. À examiner avec les monstres (voir d'abord le format des fichiers). |
 | Fiches d'aide (repos, survie…) pour Notion | à faire | Hors de l'outil. Claude les rédige en markdown, Antoine les colle dans Notion. |
 | Retirer la protection Cloudflare Access (Hoomy) sur antoine.vanyda.cloud | à faire | À demander à l'ami hébergeur, une fois le test avec un joueur fait : les joueurs doivent entrer sans compte. |
-| Design system et nettoyage du code | à faire | Conseil d'un ami : décrire l'existant dans des fichiers markdown (couleurs, tailles, boutons, textes), repérer les écarts et doublons à mutualiser, puis compléter les échelles (tailles de boutons, de texte…). À faire une fois la v1 stabilisée, avant les gros chantiers suivants. |
+| Design system et nettoyage du code | en cours | Conseil d'un ami : décrire l'existant dans des fichiers markdown (couleurs, tailles, boutons, textes), repérer les écarts et doublons à mutualiser, puis compléter les échelles (tailles de boutons, de texte…). À faire une fois la v1 stabilisée, avant les gros chantiers suivants. 29 novembre : état des lieux et échelles proposées dans `docs/design-system/`, en attente de validation avant le nettoyage (4 étapes, voir `audit.md`). |
 
 ## Tester et accueillir
 

@@ -103,6 +103,10 @@ L'étape est terminée quand :
 
 Les idées d'évolution sont dans `BACKLOG.md` : le lire au démarrage de chaque session et le tenir à jour (statut, décisions) ; une idée terminée en est retirée (demande d'Antoine), le détail restant dans « État d'avancement » ci-dessous. Les données de règles déposées par Antoine (armes improvisées, tables, monstres…) sont dans `regles/`, exclu du dépôt (le dépôt el-sitio est public).
 
+## Design system
+
+La référence de l'apparence (couleurs, textes, espacements, arrondis, composants) est dans `docs/design-system/` ; toute nouvelle valeur doit venir des échelles qui y sont décrites.
+
 ## État d'avancement
 
 - **Étape 1 terminée** le 17 novembre 2026 (sous-étapes 1.0 à 1.8), validée : un ami s'est connecté depuis chez lui par le tunnel.
