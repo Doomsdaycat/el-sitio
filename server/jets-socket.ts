@@ -1,7 +1,7 @@
 // Jets de dés et journal : réception des demandes et diffusion des résultats.
 
 import type { Server, Socket } from "socket.io";
-import { appliquerModification, cleMarqueur, ErreurFiche, preparerJetFiche, type CibleJetFiche } from "../shared/fiche.ts";
+import { appliquerModification, ErreurFiche, preparerJetFiche, type CibleJetFiche } from "../shared/fiche.ts";
 import {
   BONUS_MAX,
   ETATS,
@@ -11,7 +11,6 @@ import {
   peutForcer,
   peutForcerPar,
   type EntreeJournal,
-  type ResultatCompetence,
 } from "../shared/jets.ts";
 import type { MessagesClient, MessagesServeur, Reponse } from "../shared/messages.ts";
 import { ErreurJet, jetCompetence, jetLibre } from "./des.ts";
@@ -37,7 +36,7 @@ type Io = Server<MessagesClient, MessagesServeur, Record<string, never>, Donnees
 type SocketBrumeland = Socket<MessagesClient, MessagesServeur, Record<string, never>, DonneesSocket>;
 
 /** Envoie un jet à chacun, dans la version qu'il a le droit de voir. */
-export function diffuserEntree(io: Io, partieId: number, entree: EntreeJournal): void {
+function diffuserEntree(io: Io, partieId: number, entree: EntreeJournal): void {
   io.to(salleMj(partieId)).emit("journal:entree", entree);
   io.to(salleJoueurs(partieId)).emit("journal:entree", vuePourJoueur(entree));
 }
@@ -123,27 +122,6 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
     return { id: cible.id, ouverte: ouverte === true };
   }
 
-  /**
-   * Marqueur de progression : un jet de compétence lancé depuis la fiche qui tombe sur un Dragon
-   * ou un Démon coche la case de la compétence sur la fiche (s'il ne l'est pas déjà).
-   */
-  function cocherMarqueur(resultat: ResultatCompetence): void {
-    const m = resultat.marqueur;
-    if (!m || !(resultat.dragon || resultat.demon)) return;
-    const fiche = lireFiche(partieId, m.joueurId);
-    if (!fiche) return;
-    resultat.marqueurCoche = true;
-    if (fiche.marqueurs.includes(m.cle)) return;
-    try {
-      const apres = appliquerModification(fiche, { champ: "marqueur", cle: m.cle, actif: true });
-      enregistrerFiche(partieId, apres);
-      diffuserFiche(io, partieId, apres);
-    } catch {
-      // Compétence disparue de la fiche (école retirée) : pas de marqueur.
-      resultat.marqueurCoche = false;
-    }
-  }
-
   function enregistrerEtDiffuser(
     libelle: unknown,
     secret: boolean,
@@ -217,10 +195,6 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
         fleaux: etat ? Math.min(BONUS_MAX, fleauxDemandes + 1) : fleauxDemandes,
       });
       resultat.fleauEtat = etat;
-      // Compétence ou école de magie (pas une caractéristique) : marqueur de progression.
-      const cle = cleMarqueur(d?.cible as CibleJetFiche);
-      resultat.marqueur = cle ? { joueurId, cle } : null;
-      cocherMarqueur(resultat);
 
       // Le MJ qui lance depuis la fiche d'un joueur lance « pour » ce joueur.
       const pour = estMj() ? lirePour(joueurId) : null;
@@ -294,8 +268,6 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       // Nouvelle tentative : on relance tous les dés, avec les mêmes faveurs et fléaux.
       const { valeur, faveurs, fleaux } = origine.resultat;
       const resultat = jetCompetence({ valeur, faveurs, fleaux });
-      resultat.marqueur = origine.resultat.marqueur ?? null;
-      cocherMarqueur(resultat);
       diffuserEntree(io, partieId, { ...origine, dejaForce: true });
       // La nouvelle tentative appartient au même personnage que le jet d'origine,
       // quelle que soit la personne qui a cliqué (le joueur ou le MJ).
@@ -314,9 +286,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       });
       diffuserEntree(io, partieId, tentative);
       if (fiche) {
-        // Fiche relue : la relance a pu cocher un marqueur de progression entre-temps.
-        const aJour = (concerne !== null ? lireFiche(partieId, concerne) : undefined) ?? fiche;
-        const avecEtat = appliquerModification(aJour, { champ: "etat", etat: etat.id, actif: true });
+        const avecEtat = appliquerModification(fiche, { champ: "etat", etat: etat.id, actif: true });
         enregistrerFiche(partieId, avecEtat);
         diffuserFiche(io, partieId, avecEtat);
       }

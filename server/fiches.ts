@@ -16,7 +16,6 @@ function completer(joueurId: number, brute: Partial<Fiche>): Fiche {
     caracs: { ...vide.caracs, ...brute.caracs },
     textes: { ...vide.textes, ...brute.textes },
     heroiques: Array.isArray(brute.heroiques) ? brute.heroiques : [],
-    marqueurs: Array.isArray(brute.marqueurs) ? brute.marqueurs : [],
   };
 }
 

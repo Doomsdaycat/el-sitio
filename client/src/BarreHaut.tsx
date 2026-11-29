@@ -2,7 +2,6 @@
 // Gestion (MJ), et la pastille de connexion qui se déplie au survol (présents, serveur, version).
 
 import type { Identite } from "../../shared/messages.ts";
-import { socket } from "./connexion.ts";
 import { useEtat } from "./etat.ts";
 import { ChoixPartie } from "./Parties.tsx";
 import { ListePresents } from "./Presents.tsx";
@@ -53,17 +52,6 @@ export function BarreHaut({ identite, connecte, libelle, classeStatut, gestionOu
             </p>
           </div>
         </div>
-        {estMj && (
-          <button
-            type="button"
-            className="bouton-gestion secondaire"
-            aria-label="Fin de séance"
-            title="Fin de séance : questions et jets de progression"
-            onClick={() => socket.emit("mj:finSeance", { ouvrir: true }, () => undefined)}
-          >
-            🏁
-          </button>
-        )}
         {estMj && (
           <button
             type="button"

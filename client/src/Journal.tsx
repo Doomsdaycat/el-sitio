@@ -13,7 +13,6 @@ import {
   type IdEtat,
   type ResultatCompetence,
   type ResultatLibre,
-  type ResultatProgression,
 } from "../../shared/jets.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { socket } from "./connexion.ts";
@@ -94,32 +93,6 @@ function DesLibre({ r }: { r: ResultatLibre }) {
         ))}
       </span>
     </div>
-  );
-}
-
-/** Jets de progression : une ligne par marqueur (« Discrétion 12 → 13 », avec le dé). */
-function DetailProgression({ r }: { r: ResultatProgression }) {
-  if (r.lignes.length === 0) return <p className="discret jet-cache">Aucun marqueur de progression.</p>;
-  return (
-    <ul className="lignes-progression">
-      {r.lignes.map((l, i) => (
-        <li key={i} className={l.apres > l.avant ? "progresse" : undefined}>
-          <span className="de" title="1D20 : progresse s'il dépasse le niveau">
-            {l.de}
-          </span>
-          <span>
-            {l.nom} {l.apres > l.avant ? (
-              <>
-                {l.avant} → <strong>{l.apres}</strong>
-                {l.apres === 18 && <span className="discret"> · nouvelle capacité héroïque !</span>}
-              </>
-            ) : (
-              <span className="discret">reste à {l.avant}</span>
-            )}
-          </span>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -293,13 +266,8 @@ function Entree(props: {
           <p className="discret jet-cache">Le MJ lance les dés en secret…</p>
         ) : r.type === "competence" ? (
           <DesCompetence r={r} />
-        ) : r.type === "progression" ? (
-          <DetailProgression r={r} />
         ) : (
           <DesLibre r={r} />
-        )}
-        {r?.type === "competence" && r.marqueurCoche && (
-          <p className="discret note-jet">✓ Marqueur de progression coché sur la fiche.</p>
         )}
         {entree.auteurId === moiId && entree.auteurRole === "joueur" && r?.type === "competence" && r.demon && (
           <p className="discret note-jet">Démon : impossible de forcer la chance sur ce jet.</p>
@@ -311,10 +279,6 @@ function Entree(props: {
           <span className={`verdict ${verdict.classe}`}>{verdict.texte}</span>
         ) : r?.type === "libre" ? (
           <span className="verdict total">= {r.total}</span>
-        ) : r?.type === "progression" ? (
-          <span className="verdict total">
-            +{r.lignes.filter((l) => l.apres > l.avant).length}
-          </span>
         ) : null}
         <div className="entree-actions">{actions}</div>
       </div>

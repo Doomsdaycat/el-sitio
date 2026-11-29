@@ -6,7 +6,6 @@ import { Centre } from "./Centre.tsx";
 import { BarreHaut } from "./BarreHaut.tsx";
 import { Combat } from "./Combat.tsx";
 import { fermerGestion, ouvrirGestion, useEtat } from "./etat.ts";
-import { FinSeance } from "./FinSeance.tsx";
 import { Gestion } from "./Gestion.tsx";
 import { Installation } from "./Import.tsx";
 import { Journal } from "./Journal.tsx";
@@ -134,7 +133,6 @@ export function App() {
           </div>
 
           {estMj && gestion && <Gestion />}
-          <FinSeance moiId={identite.moi.id} estMj={estMj} />
         </>
       )}
     </main>

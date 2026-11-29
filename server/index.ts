@@ -28,7 +28,6 @@ import { demarrerSauvegardesAuto, sauvegarder } from "./sauvegardes.ts";
 import { brancherFiches, diffuserFiche, envoyerFiches } from "./fiches-socket.ts";
 import { ficheDuJoueur } from "./fiches.ts";
 import { brancherCombat, diffuserCombat, envoyerCombat } from "./combat.ts";
-import { brancherFinSeance, envoyerFinSeance } from "./fin-seance.ts";
 import { brancherImages, brancherRoutesImages, diffuserImages, envoyerImages } from "./images.ts";
 import { apresNouveauJoueur, brancherScenes, diffuserScenes, envoyerScenes } from "./scenes.ts";
 import { brancherJets, envoyerJournal } from "./jets-socket.ts";
@@ -243,13 +242,11 @@ io.on("connection", (socket) => {
   envoyerImages(socket, partieId);
   envoyerScenes(socket, partieId);
   envoyerCombat(socket, partieId);
-  envoyerFinSeance(socket, partieId);
   brancherJets(io, socket, partieId);
   brancherFiches(io, socket, partieId);
   brancherImages(io, socket, partieId);
   brancherScenes(io, socket, partieId);
   brancherCombat(io, socket, partieId);
-  brancherFinSeance(io, socket, partieId);
 
   socket.on("ping", (reponse) => {
     if (typeof reponse === "function") reponse(new Date().toISOString());
