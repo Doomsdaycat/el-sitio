@@ -512,7 +512,7 @@ function FicheVue(props: {
         </div>
       </section>
 
-      <section className="fiche-heroiques">
+      <section className="encadre fiche-heroiques">
         <span className="titre-heroiques">Capacités héroïques suivies par l'outil</span>
         {HEROIQUES.map((h) => (
           <span key={h.id} className="ligne-heroique">
@@ -564,7 +564,7 @@ export function Fiches({ moiId, estMj }: { moiId: number; estMj: boolean }) {
     ordonnees.find((f) => f.joueurId === choisie) ?? ordonnees[0] ?? null;
 
   return (
-    <div className="fiches">
+    <div className="fiches defile">
       {ordonnees.length === 0 ? (
         <p className="discret">
           Aucun personnage pour l'instant : une fiche apparaît dès qu'un joueur a choisi son nom.

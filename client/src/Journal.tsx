@@ -1,6 +1,7 @@
 // Journal partagé des jets de dés, du plus récent au plus ancien.
 
 import { useEffect, useRef, useState } from "react";
+import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import {
   dernierEssai,
   ETATS,
@@ -334,7 +335,6 @@ export function Entree(props: {
  */
 export function Journal({ moiId, estMj }: { moiId: number; estMj: boolean }) {
   const journal = useEtat("journal");
-  const [confirmerVider, setConfirmerVider] = useState(false);
   const liste = useRef<HTMLOListElement>(null);
   const enBas = useRef(true);
 
@@ -345,12 +345,7 @@ export function Journal({ moiId, estMj }: { moiId: number; estMj: boolean }) {
   }, [journal]);
 
   function vider() {
-    if (!confirmerVider) {
-      setConfirmerVider(true);
-      window.setTimeout(() => setConfirmerVider(false), 4000);
-      return;
-    }
-    socket.emit("mj:viderJournal", {}, () => setConfirmerVider(false));
+    socket.emit("mj:viderJournal", {}, () => undefined);
   }
 
   return (
@@ -361,7 +356,7 @@ export function Journal({ moiId, estMj }: { moiId: number; estMj: boolean }) {
         <p className="discret journal-vide">Aucun jet pour l'instant.</p>
       ) : (
         <ol
-          className="liste-journal"
+          className="liste-journal defile"
           ref={liste}
           onScroll={(e) => {
             const el = e.currentTarget;
@@ -370,9 +365,9 @@ export function Journal({ moiId, estMj }: { moiId: number; estMj: boolean }) {
         >
           {estMj && (
             <li className="journal-entete">
-              <button type="button" className={confirmerVider ? "danger" : "lien"} onClick={vider}>
-                {confirmerVider ? "Confirmer : tout effacer" : "Vider le journal"}
-              </button>
+              <BoutonConfirmer variante="lien" confirmation="Confirmer : tout effacer" surConfirmer={vider}>
+                Vider le journal
+              </BoutonConfirmer>
             </li>
           )}
           {journal.map((entree) => (

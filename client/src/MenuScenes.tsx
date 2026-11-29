@@ -69,7 +69,7 @@ export function MenuScenes({ afficheeId }: { afficheeId: string | null }) {
         </span>
       )}
       {ouvert && (
-        <div className="liste-menu-scenes" role="listbox" aria-label="Scènes">
+        <div className="liste-menu-scenes defile" role="listbox" aria-label="Scènes">
           {scenes.length === 0 && <p className="discret petit">Aucune scène pour l'instant.</p>}
           {scenes.map((s) => (
             <button
@@ -85,7 +85,7 @@ export function MenuScenes({ afficheeId }: { afficheeId: string | null }) {
                 {s.nom}
                 <span className="discret petit">{s.type === "immersive" ? "Immersive" : "Illustration"}</span>
               </span>
-              {s.id === active?.id && <span className="badge-montree-texte">montrée</span>}
+              {s.id === active?.id && <span className="etiquette plein">montrée</span>}
             </button>
           ))}
           <div className="pied-menu-scenes">

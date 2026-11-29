@@ -177,25 +177,60 @@ button.danger {
   padding-top: var(--esp-5);
 }
 
+/* Étiquette : petite mention en pilule (état, rôle, tour…). Voir docs/design-system/composants.md.
+   Variantes de ton : accent, danger, attente, ok ; « plein » remplit la pilule ;
+   « sans-cadre » (italique, sans bordure) ; « pointilles » (bordure en tirets). */
+.etiquette {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  font-family: system-ui, "Segoe UI", sans-serif;
+  font-size: var(--texte-xs);
+  font-style: normal;
+  font-weight: normal;
+  line-height: 1.3;
+  padding: var(--esp-1) var(--esp-3);
+  border-radius: var(--arrondi-pilule);
+  border: 1px solid var(--bordure);
+  color: var(--discret);
+  white-space: nowrap;
+}
+.etiquette.accent { color: var(--accent); border-color: var(--accent); }
+.etiquette.danger { color: var(--erreur); border-color: var(--erreur); }
+.etiquette.attente { color: var(--attente); border-color: var(--attente); }
+.etiquette.ok { color: var(--ok); border-color: var(--ok); }
+.etiquette.plein { color: var(--accent-texte); background: var(--accent); border-color: var(--accent); }
+.etiquette.danger.plein { color: var(--texte-sur-danger); background: var(--erreur); border-color: var(--erreur); }
+.etiquette.sans-cadre { border-color: transparent; padding-left: 0; font-style: italic; }
+.etiquette.pointilles { border-style: dashed; }
+.etiquette.a-droite { margin-left: auto; }
+
+/* Encadré dans un panneau. Voir docs/design-system/composants.md.
+   Variantes : accent, attente, danger (couleur de la bordure), pointilles (bordure en tirets). */
+.encadre {
+  padding: var(--esp-4) var(--esp-5);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-m);
+}
+.encadre.accent { border-color: var(--accent); }
+.encadre.attente { border-color: var(--attente); }
+.encadre.danger { border-color: var(--erreur); }
+.encadre.pointilles { border-style: dashed; }
+
+/* Zone qui défile : ascenseur fin et discret. Voir docs/design-system/composants.md. */
+.defile {
+  scrollbar-width: thin;
+  scrollbar-color: var(--bordure) transparent;
+}
+.defile::-webkit-scrollbar { width: 8px; }
+.defile::-webkit-scrollbar-thumb { background: var(--bordure); border-radius: var(--arrondi-s); }
+.defile::-webkit-scrollbar-track { background: transparent; }
+
 .invitation-entete {
   display: flex;
   align-items: baseline;
   gap: var(--esp-4);
   margin-bottom: var(--esp-3);
-}
-
-.etiquette-etat {
-  margin-left: auto;
-  font-size: var(--texte-s);
-  padding: var(--esp-1) var(--esp-4);
-  border-radius: var(--arrondi-pilule);
-  border: 1px solid var(--bordure);
-  color: var(--discret);
-}
-
-.etiquette-etat.venu {
-  color: var(--ok);
-  border-color: var(--ok);
 }
 
 .invitation-lien {
@@ -207,6 +242,27 @@ button.danger {
   flex: 1;
   font-family: ui-monospace, Consolas, monospace;
   font-size: var(--texte-s);
+}
+
+/* Tailles de bouton : normale (règle « button » ci-dessus), compacte dans les barres et
+   les listes, mini sous les jets du journal et sur les pions. Voir composants.md. */
+.etats button,
+.zoom button,
+.carte-image-actions button,
+.ligne-scene-actions button,
+.liste-pions-mj button,
+.ligne-ordre-detail button.secondaire,
+.combat-vide-ligne button,
+.ajout-participant button,
+.navigation button,
+.avertissement-combat button:not(.lien),
+.jets-mort button:not(.lien) {
+  padding: var(--esp-2) var(--esp-5);
+}
+
+.entree-actions button,
+.actions-pion button {
+  padding: var(--esp-1) var(--esp-4);
 }
 
 button.lien {
@@ -245,15 +301,6 @@ button.lien {
 .present.connecte .pastille { background: var(--ok); }
 .present.absent .pastille { background: var(--bordure); }
 .present.absent .present-nom { color: var(--discret); }
-
-.badge-mj {
-  margin-left: auto;
-  font-size: var(--texte-xs);
-  padding: var(--esp-1) var(--esp-4);
-  border-radius: var(--arrondi-pilule);
-  color: var(--accent);
-  border: 1px solid var(--accent);
-}
 
 .visually-hidden {
   position: absolute;
@@ -310,21 +357,6 @@ button.lien {
   overflow-y: auto;
   padding-right: var(--esp-5);
   scrollbar-gutter: stable;
-  scrollbar-width: thin;
-  scrollbar-color: var(--bordure) transparent;
-}
-
-.colonne-gauche::-webkit-scrollbar {
-  width: 8px;
-}
-
-.colonne-gauche::-webkit-scrollbar-thumb {
-  background: var(--bordure);
-  border-radius: var(--arrondi-s);
-}
-
-.colonne-gauche::-webkit-scrollbar-track {
-  background: transparent;
 }
 
 .colonne-gauche > .barre-haut {
@@ -385,16 +417,8 @@ button.onglet-droite.actif {
   border-bottom-color: var(--accent);
 }
 
-.pastille-onglet {
-  font-size: var(--texte-xs);
-  padding: var(--esp-1) var(--esp-4);
-  border-radius: var(--arrondi-pilule);
-  color: var(--accent);
-  border: 1px solid var(--accent);
-}
-
 /* C'est mon tour : l'onglet Combat ressort, même si l'on regarde les jets. */
-button.onglet-droite.mon-tour .pastille-onglet {
+button.onglet-droite.mon-tour .etiquette {
   color: var(--accent-texte);
   background: var(--accent);
 }
@@ -758,12 +782,10 @@ button.onglet-droite.mon-tour .pastille-onglet {
 }
 
 .entree-actions button {
-  padding: var(--esp-1) var(--esp-4);
   font-size: var(--texte-xs);
 }
 
 .etats button {
-  padding: var(--esp-2) var(--esp-5);
   font-size: var(--texte-s);
 }
 
@@ -800,9 +822,6 @@ select {
   display: grid;
   gap: var(--esp-3);
   margin: var(--esp-5) 0;
-  padding: var(--esp-5) var(--esp-5);
-  border: 1px solid var(--accent);
-  border-radius: var(--arrondi-m);
 }
 
 .bandeau-opposition p {
@@ -1052,9 +1071,6 @@ select {
   display: grid;
   gap: var(--esp-3);
   margin-bottom: var(--esp-5);
-  padding: var(--esp-5) var(--esp-5);
-  border: 1px solid var(--bordure);
-  border-radius: var(--arrondi-m);
 }
 
 .titre-heroiques {
@@ -1085,32 +1101,9 @@ textarea {
 }
 
 /* Journal : la barre de défilement a sa propre place et ne recouvre plus les jets. */
-/* Ascenseurs fins et discrets : journal et combat. */
-.liste-journal,
-.onglet-combat {
-  scrollbar-width: thin;
-  scrollbar-color: var(--bordure) transparent;
-}
-
 .liste-journal {
   padding-right: var(--esp-5);
   scrollbar-gutter: stable;
-}
-
-.liste-journal::-webkit-scrollbar,
-.onglet-combat::-webkit-scrollbar {
-  width: 8px;
-}
-
-.liste-journal::-webkit-scrollbar-thumb,
-.onglet-combat::-webkit-scrollbar-thumb {
-  background: var(--bordure);
-  border-radius: var(--arrondi-s);
-}
-
-.liste-journal::-webkit-scrollbar-track,
-.onglet-combat::-webkit-scrollbar-track {
-  background: transparent;
 }
 
 /* --- Étape 4 : scènes et images --- */
@@ -1188,9 +1181,6 @@ textarea {
   gap: var(--esp-3);
 }
 
-.zoom button {
-  padding: var(--esp-2) var(--esp-5);
-}
 
 .zoom-valeur {
   min-width: 3.2rem;
@@ -1340,7 +1330,6 @@ textarea {
 }
 
 .carte-image-actions button {
-  padding: var(--esp-2) var(--esp-5);
   font-size: var(--texte-s);
 }
 
@@ -1536,20 +1525,12 @@ textarea {
   gap: var(--esp-3);
 }
 
-.ligne-scene-nom {
-  overflow-wrap: anywhere;
-}
-
-.ligne-scene-infos .badge-montree-texte {
+.ligne-scene-infos .etiquette {
   margin-left: var(--esp-3);
 }
 
-.badge-montree-texte {
-  font-size: var(--texte-xs);
-  padding: var(--esp-1) var(--esp-4);
-  border-radius: var(--arrondi-pilule);
-  color: var(--accent-texte);
-  background: var(--accent);
+.ligne-scene-nom {
+  overflow-wrap: anywhere;
 }
 
 /* Les boutons d'une scène ont leur propre ligne, sous le nom et le type : rien ne se chevauche. */
@@ -1562,7 +1543,6 @@ textarea {
 }
 
 .ligne-scene-actions button {
-  padding: var(--esp-2) var(--esp-5);
   font-size: var(--texte-m);
 }
 
@@ -1679,23 +1659,7 @@ button.secondaire.actif {
 }
 
 .liste-pions-mj button {
-  padding: var(--esp-2) var(--esp-5);
   font-size: var(--texte-s);
-}
-
-.mention-pion {
-  margin-left: var(--esp-3);
-  font-size: var(--texte-xs);
-  padding: 0 var(--esp-3);
-  border-radius: var(--arrondi-pilule);
-  color: var(--texte-sur-danger);
-  background: var(--erreur);
-}
-
-.mention-pion.discrete {
-  color: var(--discret);
-  background: none;
-  border: 1px dashed var(--discret);
 }
 
 /* --- Étape 6 : combat --- */
@@ -1801,8 +1765,6 @@ button.nom-depliable {
   padding: var(--esp-3) var(--esp-4);
   font-size: var(--texte-m);
   background: var(--fond);
-  border: 1px solid var(--bordure);
-  border-radius: var(--arrondi-m);
 }
 
 .detail-deplacement {
@@ -1810,9 +1772,6 @@ button.nom-depliable {
   font-variant-numeric: tabular-nums;
 }
 
-.ligne-ordre-detail button.secondaire {
-  padding: var(--esp-2) var(--esp-5);
-}
 
 .ligne-ordre-detail .ps-pnj button {
   padding: 0;
@@ -1840,9 +1799,6 @@ button.nom-depliable {
   gap: var(--esp-4);
 }
 
-.combat-vide-ligne button {
-  padding: var(--esp-2) var(--esp-5);
-}
 
 .ligne-ordre.courante {
   background: var(--accent-voile);
@@ -1966,7 +1922,6 @@ button.nom-depliable {
 
 .boutons-participants button,
 .ajout-participant button {
-  padding: var(--esp-2) var(--esp-5);
   font-size: var(--texte-s);
 }
 
@@ -2180,9 +2135,6 @@ button.nom-depliable {
   margin-left: auto;
 }
 
-.navigation button {
-  padding: var(--esp-2) var(--esp-5);
-}
 
 /* Annuler un déplacement : petite botte barrée d'un trait rouge. */
 /* Même hauteur que les autres boutons d'outils (même marge verticale), juste plus étroit. */
@@ -2260,7 +2212,7 @@ button.nom-depliable {
   margin-left: auto;
 }
 
-.partie-entete .etiquette-etat + .partie-joueurs {
+.partie-entete .etiquette + .partie-joueurs {
   margin-left: 0;
 }
 
@@ -2578,9 +2530,6 @@ button.mode.actif {
 .options-jet {
   display: grid;
   gap: var(--esp-5);
-  padding: var(--esp-4) var(--esp-5);
-  border: 1px dashed var(--bordure);
-  border-radius: var(--arrondi-m);
 }
 
 /* Combat : lignes de l'ordre du round (refonte du 19 novembre).
@@ -2647,33 +2596,6 @@ button.mode.actif {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.etiquette-tour,
-.etiquette-jouee,
-.etiquette-garde,
-.etiquette-danger {
-  flex-shrink: 0;
-  font-size: var(--texte-xs);
-  padding: var(--esp-1) var(--esp-3);
-  border-radius: var(--arrondi-pilule);
-  border: 1px solid currentColor;
-  white-space: nowrap;
-}
-
-.etiquette-tour {
-  color: var(--accent);
-}
-
-.etiquette-jouee {
-  color: var(--discret);
-  border-color: transparent;
-  padding-left: 0;
-  font-style: italic;
-}
-
-.etiquette-danger {
-  color: var(--erreur);
 }
 
 .ligne-ordre.jouee .nom-texte {
@@ -2747,8 +2669,6 @@ button.bouton-menu-scenes {
   border: 1px solid var(--bordure);
   border-radius: var(--arrondi-l);
   box-shadow: var(--ombre-flottante);
-  scrollbar-width: thin;
-  scrollbar-color: var(--bordure) transparent;
 }
 
 button.choix-scene {
@@ -2821,17 +2741,6 @@ button.choix-scene.actuelle {
   background: var(--fond);
   border: 1px solid var(--bordure);
   border-radius: var(--arrondi-l);
-  scrollbar-width: thin;
-  scrollbar-color: var(--bordure) transparent;
-}
-
-.panneau-reglages::-webkit-scrollbar {
-  width: 8px;
-}
-
-.panneau-reglages::-webkit-scrollbar-thumb {
-  background: var(--bordure);
-  border-radius: var(--arrondi-s);
 }
 
 .panneau-reglages-entete {
@@ -2952,10 +2861,6 @@ button.titre-bloc {
   overflow-wrap: anywhere;
 }
 
-.liste-pions-panneau .mention-pion {
-  margin-left: 0;
-}
-
 .liste-pions-panneau li.cache .nom-pion,
 .liste-pions-panneau li.absent .nom-pion {
   color: var(--discret);
@@ -2968,7 +2873,6 @@ button.titre-bloc {
 }
 
 .actions-pion button {
-  padding: var(--esp-1) var(--esp-4);
   font-size: var(--texte-s);
   line-height: 1.2;
 }
@@ -3036,17 +2940,6 @@ button.titre-bloc {
 .centre > .fiches {
   overflow-y: auto;
   padding-right: var(--esp-4);
-  scrollbar-width: thin;
-  scrollbar-color: var(--bordure) transparent;
-}
-
-.centre > .fiches::-webkit-scrollbar {
-  width: 8px;
-}
-
-.centre > .fiches::-webkit-scrollbar-thumb {
-  background: var(--bordure);
-  border-radius: var(--arrondi-s);
 }
 
 .centre > .scene {
@@ -3113,41 +3006,23 @@ button.titre-bloc {
   flex: 1;
 }
 
-/* Vétéran : garder sa carte au prochain round. */
-.etiquette-garde {
-  color: var(--accent);
-  border-style: dashed;
-}
-
 /* Combat sans carte : avertissement avant de commencer, et mention dans le titre. */
 .avertissement-combat {
   display: grid;
   gap: var(--esp-4);
   margin-top: var(--esp-4);
-  padding: var(--esp-4) var(--esp-5);
   font-size: var(--texte-m);
-  border: 1px solid var(--attente);
-  border-radius: var(--arrondi-m);
 }
 
 .avertissement-combat p {
   margin: 0;
 }
 
-.avertissement-combat button:not(.lien) {
-  padding: var(--esp-2) var(--esp-5);
-}
 
-.mention-sans-carte {
+/* Mention « sans carte » dans le titre du combat. */
+h2 > .etiquette {
   margin-left: var(--esp-4);
   vertical-align: middle;
-  font-family: system-ui, "Segoe UI", sans-serif;
-  font-size: var(--texte-xs);
-  font-weight: normal;
-  padding: var(--esp-1) var(--esp-4);
-  border-radius: var(--arrondi-pilule);
-  color: var(--attente);
-  border: 1px solid var(--attente);
 }
 
 /* Jets contre la mort (personnage à 0 PS), sur la fiche et dans le combat. */
@@ -3155,9 +3030,6 @@ button.titre-bloc {
   display: grid;
   gap: var(--esp-4);
   margin: var(--esp-4) 0;
-  padding: var(--esp-4) var(--esp-5);
-  border: 1px solid var(--erreur);
-  border-radius: var(--arrondi-m);
 }
 
 .jets-mort.compact {
@@ -3212,9 +3084,6 @@ button.titre-bloc {
   border-color: var(--erreur);
 }
 
-.jets-mort button:not(.lien) {
-  padding: var(--esp-2) var(--esp-5);
-}
 
 .jets-mort button.lien {
   justify-self: start;

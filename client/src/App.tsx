@@ -116,7 +116,7 @@ export function App() {
         <>
           {/* Deux colonnes : la scène prend la place ; à droite, empilés, ce qui sert souvent ensemble. */}
           <div className="table-de-jeu">
-            <div className="colonne-gauche">
+            <div className="colonne-gauche defile">
               {barre}
               {changementNom && identite.moi.role === "joueur" && (
                 <ChoixNom nomActuel={identite.moi.nom} surTermine={() => setChangementNom(false)} />

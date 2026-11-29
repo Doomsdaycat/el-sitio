@@ -2,6 +2,7 @@
 // réglages de la scène. Aussi : la liste des scènes et la bibliothèque d'images (panneau Gestion).
 
 import { useEffect, useRef, useState, type DragEvent } from "react";
+import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import type { Reponse } from "../../shared/messages.ts";
 import { PINCEAU_MAX, PINCEAU_MIN, TRAITS_PAR_ENVOI_MAX, type Brouillard, type TraitBrouillard } from "../../shared/brouillard.ts";
 import {
@@ -426,7 +427,6 @@ function Affichage(props: {
 function PreparerIllustration(props: { scene: SceneDonnees }) {
   const { scene } = props;
   const [erreur, setErreur] = useState<string | null>(null);
-  const [confirmer, setConfirmer] = useState(false);
   const repondre = (r: Reponse) => setErreur(r.ok ? null : r.erreur);
   return (
     <PanneauReglages scene={scene}>
@@ -453,21 +453,15 @@ function PreparerIllustration(props: { scene: SceneDonnees }) {
               >
                 Tout révéler
               </button>
-              <button
-                type="button"
-                className={confirmer ? "danger" : "secondaire"}
-                onClick={() => {
-                  if (!confirmer) {
-                    setConfirmer(true);
-                    window.setTimeout(() => setConfirmer(false), 4000);
-                    return;
-                  }
-                  setConfirmer(false);
+              <BoutonConfirmer
+                variante="secondaire"
+                confirmation="Confirmer : tout recouvrir"
+                surConfirmer={() => {
                   socket.emit("mj:brouillard:toutCacher", { sceneId: scene.id }, repondre);
                 }}
               >
-                {confirmer ? "Confirmer : tout recouvrir" : "Tout recouvrir"}
-              </button>
+                Tout recouvrir
+              </BoutonConfirmer>
             </div>
           </>
         )}
@@ -506,7 +500,6 @@ function CarteImage(props: {
 }) {
   const { image, surNouvelleScene, surErreur } = props;
   const [nom, setNom] = useState<string | null>(null);
-  const [confirmer, setConfirmer] = useState(false);
   const repondre = (r: Reponse) => surErreur(r.ok ? null : r.erreur);
 
   function renommer() {
@@ -517,12 +510,6 @@ function CarteImage(props: {
   }
 
   function supprimer() {
-    if (!confirmer) {
-      setConfirmer(true);
-      window.setTimeout(() => setConfirmer(false), 4000);
-      return;
-    }
-    setConfirmer(false);
     socket.emit("mj:supprimerImage", { id: image.id }, repondre);
   }
 
@@ -557,9 +544,9 @@ function CarteImage(props: {
         <button type="button" className="secondaire" onClick={surNouvelleScene}>
           Nouvelle scène
         </button>
-        <button type="button" className={confirmer ? "danger" : "lien"} onClick={supprimer}>
-          {confirmer ? "Confirmer" : "Supprimer"}
-        </button>
+        <BoutonConfirmer variante="lien" confirmation="Confirmer" surConfirmer={supprimer}>
+          Supprimer
+        </BoutonConfirmer>
       </div>
     </li>
   );
@@ -683,16 +670,9 @@ function LigneScene(props: {
   ordre: Ordre;
 }) {
   const { scene, montree, preparee, surErreur, ordre } = props;
-  const [confirmer, setConfirmer] = useState(false);
   const repondre = (r: Reponse) => surErreur(r.ok ? null : r.erreur);
 
   function supprimer() {
-    if (!confirmer) {
-      setConfirmer(true);
-      window.setTimeout(() => setConfirmer(false), 4000);
-      return;
-    }
-    setConfirmer(false);
     socket.emit("mj:supprimerScene", { id: scene.id }, repondre);
   }
 
@@ -748,7 +728,7 @@ function LigneScene(props: {
         <strong className="ligne-scene-nom">{scene.nom}</strong>
         <span className="discret petit">
           {scene.type === "immersive" ? "Immersive" : "Illustration"} · {scene.image.nom}
-          {montree && <span className="badge-montree-texte">montrée</span>}
+          {montree && <span className="etiquette plein">montrée</span>}
         </span>
       </div>
       <div className="ligne-scene-actions">
@@ -780,9 +760,9 @@ function LigneScene(props: {
             Montrer
           </button>
         )}
-        <button type="button" className={confirmer ? "danger" : "lien"} onClick={supprimer}>
-          {confirmer ? "Confirmer" : "Supprimer"}
-        </button>
+        <BoutonConfirmer variante="lien" confirmation="Confirmer" surConfirmer={supprimer}>
+          Supprimer
+        </BoutonConfirmer>
       </div>
     </li>
   );

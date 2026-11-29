@@ -44,7 +44,7 @@ export function ColonneDroite({ moiId, estMj }: { moiId: number; estMj: boolean 
           onClick={() => setOnglet("jets")}
         >
           🎲 Jets
-          {nouveaux > 0 && <span className="pastille-onglet">{nouveaux}</span>}
+          {nouveaux > 0 && <span className="etiquette accent">{nouveaux}</span>}
         </button>
         <button
           type="button"
@@ -55,7 +55,7 @@ export function ColonneDroite({ moiId, estMj }: { moiId: number; estMj: boolean 
         >
           ⚔️ Combat
           {combat && (
-            <span className="pastille-onglet">
+            <span className="etiquette accent">
               {monTour ? "à toi" : combat.phase === "round" ? `round ${combat.round}` : "préparation"}
             </span>
           )}
@@ -66,7 +66,7 @@ export function ColonneDroite({ moiId, estMj }: { moiId: number; estMj: boolean 
         {onglet === "jets" ? (
           <Journal moiId={moiId} estMj={estMj} />
         ) : (
-          <div className="onglet-combat">
+          <div className="onglet-combat defile">
             <Combat moiId={moiId} estMj={estMj} />
             {!combat && !estMj && <p className="discret">Pas de combat en cours.</p>}
             {dernier && (

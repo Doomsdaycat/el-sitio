@@ -105,7 +105,7 @@ Les idées d'évolution sont dans `BACKLOG.md` : le lire au démarrage de chaque
 
 ## Design system
 
-La référence de l'apparence (couleurs, textes, espacements, arrondis, composants) est dans `docs/design-system/` ; toute nouvelle valeur doit venir des échelles qui y sont décrites. Étape 1 faite le 29 novembre (variables en tête de `style.css`). Plus aucune case à cocher : composant `client/src/Bascule.tsx` (bouton bascule, largeur de son texte, ton accent ou danger).
+La référence de l'apparence (couleurs, textes, espacements, arrondis, composants) est dans `docs/design-system/` ; toute nouvelle valeur doit venir des échelles qui y sont décrites. Étape 1 faite le 29 novembre (variables en tête de `style.css`). Plus aucune case à cocher : composant `client/src/Bascule.tsx` (bouton bascule, largeur de son texte, ton accent ou danger). Étape 2 faite le 29 novembre (à valider par Antoine) : classes communes `.etiquette` (+ accent, plein, ok, attente, danger, sans-cadre, pointilles, a-droite), `.encadre` (+ accent, attente, danger, pointilles), `.defile` (ascenseurs), trois tailles de bouton (normale, compacte, mini, regroupées en tête de `style.css`) et composant `client/src/BoutonConfirmer.tsx` (suppression en deux clics). Restent l'étape 3 (ménage CSS) et 4 (code).
 
 ## État d'avancement
 

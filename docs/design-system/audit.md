@@ -46,7 +46,7 @@ Chaque étape est vérifiée à l'œil sur le serveur d'essai, sans changement d
    ombre, plans) et les couleurs manquantes, puis remplacer toutes les valeurs écrites à la main
    par la variable la plus proche. Seul changement visible attendu : de petits écarts de taille
    qui s'alignent.
-2. **Composants** : `.etiquette`, `.encadre`, tailles de boutons, `.defile`, `BoutonConfirmer`.
+2. **Composants** *(faite le 29 novembre 2026)* : `.etiquette`, `.encadre`, tailles de boutons, `.defile`, `BoutonConfirmer`.
 3. **Ménage** : fusion des sélecteurs en double, suppression des classes inutilisées, feuille de
    style rangée par zone, couleurs de la carte dans `couleurs.ts`.
 4. **Code** : types et protections partagés côté serveur, découpage de `Carte.tsx` et

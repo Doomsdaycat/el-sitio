@@ -4,6 +4,7 @@
 // Chaque partie a son propre lien MJ : changer de partie, c'est ouvrir ce lien.
 
 import { useState, type FormEvent } from "react";
+import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import { PARTIE_NOM_MAX, type PartieMj, type Reponse } from "../../shared/messages.ts";
 import { socket } from "./connexion.ts";
 import { useEtat } from "./etat.ts";
@@ -41,7 +42,6 @@ export function ChoixPartie({ nom }: { nom: string }) {
 
 function LignePartie({ partie }: { partie: PartieMj }) {
   const [renommage, setRenommage] = useState<string | null>(null);
-  const [confirmer, setConfirmer] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
   function surRenommer(e: FormEvent) {
@@ -62,11 +62,6 @@ function LignePartie({ partie }: { partie: PartieMj }) {
   }
 
   function surSupprimer() {
-    if (!confirmer) {
-      setConfirmer(true);
-      window.setTimeout(() => setConfirmer(false), 5000);
-      return;
-    }
     socket.emit("mj:supprimerPartie", { id: partie.id }, (r: Reponse) => {
       if (!r.ok) setErreur(r.erreur);
     });
@@ -78,7 +73,7 @@ function LignePartie({ partie }: { partie: PartieMj }) {
         <div className="partie-entete">
           <strong>{nomAffiche(partie)}</strong>
           {partie.principale && <span className="discret"> (partie principale)</span>}
-          {partie.actuelle && <span className="etiquette-etat venu">ouverte ici</span>}
+          {partie.actuelle && <span className="etiquette ok a-droite">ouverte ici</span>}
           <span className="discret partie-joueurs">
             {partie.joueurs === 0 ? "aucun joueur" : partie.joueurs === 1 ? "1 joueur" : `${partie.joueurs} joueurs`}
           </span>
@@ -117,9 +112,9 @@ function LignePartie({ partie }: { partie: PartieMj }) {
             📑 Dupliquer
           </button>
           {!partie.actuelle && (
-            <button type="button" className={confirmer ? "danger" : "secondaire"} onClick={surSupprimer}>
-              {confirmer ? "Confirmer : tout sera effacé" : "🗑️ Supprimer"}
-            </button>
+            <BoutonConfirmer variante="secondaire" confirmation="Confirmer : tout sera effacé" surConfirmer={surSupprimer}>
+              🗑️ Supprimer
+            </BoutonConfirmer>
           )}
         </div>
       )}

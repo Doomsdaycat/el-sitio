@@ -169,7 +169,7 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
       </div>
 
       {cible && (
-        <div className="bandeau-opposition">
+        <div className="encadre accent bandeau-opposition">
           <p>
             <strong>Jet en opposition</strong> à {nomCampAffiche(cible, fiches)}
             {cible.libelle && <> ({cible.libelle})</>}
@@ -200,7 +200,7 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
       <form onSubmit={surLancer} className="formulaire-jet">
         {/* Les options se déplient au-dessus de la ligne de lancer (la barre est en bas du bloc). */}
         {options && (estMj || mode === "competence") && (
-          <div className="options-jet">
+          <div className="encadre pointilles options-jet">
             {estMj && (
               <label>
                 <span>Pour qui ?</span>

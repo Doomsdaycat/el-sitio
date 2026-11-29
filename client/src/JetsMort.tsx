@@ -30,7 +30,7 @@ export function JetsMort({ fiche, peutLancer, estMj, compact = false }: { fiche:
 
   if (fiche.decede) {
     return (
-      <div className="jets-mort decede">
+      <div className="encadre danger jets-mort decede">
         <strong>† Mort</strong>
         <span className="discret petit">Trois jets contre la mort ratés.</span>
         {estMj && !compact && (
@@ -44,7 +44,7 @@ export function JetsMort({ fiche, peutLancer, estMj, compact = false }: { fiche:
   }
 
   return (
-    <div className={compact ? "jets-mort compact" : "jets-mort"}>
+    <div className={compact ? "encadre danger jets-mort compact" : "encadre danger jets-mort"}>
       <div className="ligne-jets-mort">
         <span className="titre-jets-mort">💀 Jets contre la mort</span>
         <span title="Réussites (3 : 1D6 PS rendus)">

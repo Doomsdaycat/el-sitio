@@ -18,44 +18,47 @@ un texte court et, si besoin, l'explication dans la bulle au survol (`aide`). Un
 largeur de son texte (`width: fit-content`), jamais celle de son conteneur. Une bascule allumée
 n'est jamais en accent plein : le plein reste réservé à l'action principale.
 
-**Tailles relevées** : une quinzaine de marges intérieures de boutons, réglées une par une
-(0,1 à 0,45 rem en hauteur). **Proposition : deux tailles seulement**, normale
-(`var(--esp-3) var(--esp-5)`) et petite (`var(--esp-1) var(--esp-3)`, classe `.petit`), plus le
-bouton d'icône carré (`.icone`).
+**Tailles** : trois seulement. Normale (règle `button`, `var(--esp-4) var(--esp-6)`) ;
+compacte (`var(--esp-2) var(--esp-5)`) dans les barres, les listes et les encadrés ; mini
+(`var(--esp-1) var(--esp-4)`) sous les jets du journal et sur les pions. Les zones qui ont droit
+aux tailles compacte et mini sont regroupées dans une seule règle en tête de `style.css` : pour
+une nouvelle zone, l'y ajouter plutôt que d'écrire une marge à la main. Exceptions gardées : les
+outils de la carte, les onglets et les petits boutons − / +.
 
-**Suppression en deux clics** : le même comportement (« Supprimer » → « Confirmer… » pendant
-4 secondes) est réécrit dans 7 fichiers. À regrouper dans un composant `BoutonConfirmer`.
+**Suppression en deux clics** : composant `BoutonConfirmer` (`client/src/BoutonConfirmer.tsx`).
+Premier clic : le texte devient la confirmation (« Confirmer : … ») en bouton rouge pendant
+4 secondes ; deuxième clic : l'action. Variante `secondaire` (par défaut) ou `lien`.
 
 ## Étiquettes et pastilles
 
-Petits textes encadrés qui signalent un état. Il en existe aujourd'hui **12 variantes**
-(`badge-mj`, `badge-montree-texte`, `etiquette-etat`, `etiquette-tour`, `etiquette-jouee`,
-`etiquette-garde`, `etiquette-danger`, `mention-pion`, `mention-sans-carte`, `pastille-onglet`,
-`statut-scene`…), chacune avec sa taille et sa marge.
-
-**Proposition : une classe `.etiquette` et 5 couleurs**
+Petits textes en pilule qui signalent un état : une seule classe, `.etiquette`
+(texte `--texte-xs`, marge `var(--esp-1) var(--esp-3)`, arrondi pilule), et des variantes.
 
 | Classe | Apparence | Exemples |
 |---|---|---|
-| `.etiquette` | Contour discret | « a joué », « caché », « pas dans la scène » |
-| `.etiquette.accent` | Contour accent | « son tour », « 🎖 garde », « round 2 » |
-| `.etiquette.accent.plein` | Plein accent | « MJ », « montrée », « à toi » |
-| `.etiquette.attente` | Contour jaune | « sans carte », « en préparation » |
-| `.etiquette.danger` | Contour rouge | « à terre », « † mort », « mort » |
-
-Taille unique : texte `--texte-xs`, marge `0 var(--esp-3)`, arrondi pilule.
+| `.etiquette` | Contour discret | « jamais venu » |
+| `.etiquette.accent` | Contour accent | « son tour », « MJ », nombre de nouveaux jets, « round 2 » |
+| `.etiquette.plein` | Plein accent | « montrée », « à toi » (onglet Combat) |
+| `.etiquette.ok` | Contour vert | « déjà venu », « ouverte ici » |
+| `.etiquette.attente` | Contour jaune | « sans carte » |
+| `.etiquette.danger` | Contour rouge | « à terre », « † mort », « mort » (combat) |
+| `.etiquette.danger.plein` | Plein rouge | « mort », « à terre » (pions) |
+| `.etiquette.sans-cadre` | Italique, sans contour | « a joué » |
+| `.etiquette.pointilles` | Contour en tirets | « caché », « pas dans la scène », « 🎖 garde » (avec `accent`) |
+| `.etiquette.a-droite` | Poussée à droite d'une ligne | En-têtes d'invitation, de partie, liste des présents |
 
 ## Panneaux et encadrés
 
 | Élément | Classe | Règle |
 |---|---|---|
 | Panneau | `.carte` | Fond `--fond-carte`, bordure, arrondi `l`, marge `--esp-5` |
-| Encadré dans un panneau | `.encadre` (à créer) | Fond `--fond`, bordure, arrondi `m`, marge `--esp-3 --esp-4` |
-| Encadré d'avertissement | `.encadre.attente` / `.encadre.danger` | Bordure jaune ou rouge |
+| Encadré dans un panneau | `.encadre` | Bordure, arrondi `m`, marge `var(--esp-4) var(--esp-5)` |
+| Variantes | `.encadre.accent` / `.attente` / `.danger` / `.pointilles` | Bordure accent, jaune, rouge ou en tirets |
 | Menu flottant | `.flottant` (à créer) | Fond `--fond-carte`, arrondi `l`, ombre flottante |
 
-Les encadrés existent aujourd'hui sous 8 noms (détail d'un combattant, options du jet, jets
-contre la mort, avertissement de combat, réglages de la scène…), chacun avec ses propres marges.
+Utilisé pour : opposition en cours (accent), options du jet (tirets), capacités héroïques de
+la fiche, détail d'un combattant, avertissement de combat sans carte (attente), jets contre la
+mort (danger). La classe propre à chaque encadré ne garde que sa disposition (grille, écarts).
 
 ## Champs
 
@@ -71,5 +74,6 @@ une classe `.liste` + `.ligne` pour l'écart et la séparation.
 
 ## Ascenseurs
 
-Fins et discrets partout : `scrollbar-width: thin`, couleur `--bordure`, 8 px. La règle est
-aujourd'hui recopiée pour 5 zones ; à remplacer par une classe `.defile`.
+Fins et discrets partout : classe `.defile` (`scrollbar-width: thin`, couleur `--bordure`,
+8 px) sur chaque zone qui défile : colonne de la scène, journal, onglet Combat, menu des scènes,
+réglages de la scène, fiches.

@@ -2,6 +2,7 @@
 // course, réaction), et pour le MJ la préparation des participants et le tirage.
 
 import { useState, type FormEvent } from "react";
+import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import {
   carteCourante,
   cartesDe,
@@ -270,23 +271,23 @@ function Ordre(props: { combat: DonneesCombat; moiId: number; estMj: boolean; em
               {estMoi && <span className="discret"> (toi)</span>}
             </span>
             {estCourante ? (
-              <span className="etiquette-tour">{estMoi ? "à toi" : "son tour"}</span>
+              <span className="etiquette accent">{estMoi ? "à toi" : "son tour"}</span>
             ) : carte.jouee ? (
-              <span className="etiquette-jouee">a joué</span>
+              <span className="etiquette sans-cadre">a joué</span>
             ) : carte.attendue ? (
-              <span className="etiquette-jouee">a attendu</span>
+              <span className="etiquette sans-cadre">a attendu</span>
             ) : null}
             {(combat.gardes ?? []).includes(x.id) && (
-              <span className="etiquette-garde" title="Vétéran : garde sa carte au prochain round">
+              <span className="etiquette accent pointilles" title="Vétéran : garde sa carte au prochain round">
                 🎖 garde
               </span>
             )}
             {f?.decede ? (
-              <span className="etiquette-danger">† mort</span>
+              <span className="etiquette danger">† mort</span>
             ) : (
-              aTerre && <span className="etiquette-danger">à terre</span>
+              aTerre && <span className="etiquette danger">à terre</span>
             )}
-            {horsCombat && <span className="etiquette-danger">mort</span>}
+            {horsCombat && <span className="etiquette danger">mort</span>}
           </>
         );
         return (
@@ -317,7 +318,7 @@ function Ordre(props: { combat: DonneesCombat; moiId: number; estMj: boolean; em
               )}
             </div>
             {ouverte && (
-              <div className="ligne-ordre-detail">
+              <div className="encadre ligne-ordre-detail">
                 {f && reglerFiche && (
                   <ReglagePs
                     actuels={f.psActuels}
@@ -526,7 +527,6 @@ function MonDeplacement(props: {
 export function Combat({ moiId, estMj }: { moiId: number; estMj: boolean }) {
   const combat = useEtat("combat");
   const [erreur, setErreur] = useState<string | null>(null);
-  const [confirmerFin, setConfirmerFin] = useState(false);
   const [voirParticipants, setVoirParticipants] = useState(false);
   // Le combat se joue sur la scène montrée aux joueurs : sans scène immersive montrée, pas de carte.
   const sceneMontree = useEtat("scene");
@@ -561,7 +561,7 @@ export function Combat({ moiId, estMj }: { moiId: number; estMj: boolean }) {
         </div>
         {/* Pas de scène immersive montrée : on prévient avant de commencer sans carte. */}
         {avertir && (
-          <div className="avertissement-combat">
+          <div className="encadre attente avertissement-combat">
             {prepareeImmersive ? (
               <p>
                 Le combat se joue sur la scène <strong>montrée aux joueurs</strong>, et « {prepareeImmersive.nom} » est seulement en
@@ -617,7 +617,7 @@ export function Combat({ moiId, estMj }: { moiId: number; estMj: boolean }) {
       <h2>
         {titre}
         {estMj && !avecCarte && (
-          <span className="mention-sans-carte" title="Aucune scène immersive montrée aux joueurs : pas de pions ni de déplacements suivis">
+          <span className="etiquette attente" title="Aucune scène immersive montrée aux joueurs : pas de pions ni de déplacements suivis">
             sans carte
           </span>
         )}
@@ -668,21 +668,15 @@ export function Combat({ moiId, estMj }: { moiId: number; estMj: boolean }) {
               </button>
             </>
           )}
-          <button
-            type="button"
-            className={confirmerFin ? "danger" : "lien"}
-            onClick={() => {
-              if (!confirmerFin) {
-                setConfirmerFin(true);
-                window.setTimeout(() => setConfirmerFin(false), 4000);
-                return;
-              }
-              setConfirmerFin(false);
+          <BoutonConfirmer
+            variante="lien"
+            confirmation="Confirmer : fin du combat"
+            surConfirmer={() => {
               emettre("mj:combat:finir");
             }}
           >
-            {confirmerFin ? "Confirmer : fin du combat" : "Fin du combat"}
-          </button>
+            Fin du combat
+          </BoutonConfirmer>
         </div>
       )}
       {erreur && <p className="erreur">{erreur}</p>}

@@ -1,6 +1,7 @@
 // Écran MJ : créer, copier et supprimer les liens d'invitation des joueurs.
 
 import { useState, type FormEvent } from "react";
+import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import { ETIQUETTE_MAX, type Invitation, type Reponse } from "../../shared/messages.ts";
 import { socket } from "./connexion.ts";
 import { useEtat } from "./etat.ts";
@@ -30,7 +31,6 @@ interface OrdreInvitation {
 
 function LigneInvitation({ invitation, ordre }: { invitation: Invitation; ordre: OrdreInvitation }) {
   const [copie, setCopie] = useState<"non" | "ok" | "echec">("non");
-  const [confirmer, setConfirmer] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const titre = invitation.nom ?? invitation.etiquette ?? `Invitation n° ${invitation.id}`;
 
@@ -40,11 +40,6 @@ function LigneInvitation({ invitation, ordre }: { invitation: Invitation; ordre:
   }
 
   function surSupprimer() {
-    if (!confirmer) {
-      setConfirmer(true);
-      window.setTimeout(() => setConfirmer(false), 4000);
-      return;
-    }
     socket.emit("mj:supprimerInvitation", { id: invitation.id }, (r: Reponse) => {
       if (!r.ok) setErreur(r.erreur);
     });
@@ -99,7 +94,7 @@ function LigneInvitation({ invitation, ordre }: { invitation: Invitation; ordre:
         {invitation.nom && invitation.etiquette && (
           <span className="discret"> ({invitation.etiquette})</span>
         )}
-        <span className={`etiquette-etat ${invitation.dejaVenu ? "venu" : "jamais-venu"}`}>
+        <span className={invitation.dejaVenu ? "etiquette ok a-droite" : "etiquette a-droite"}>
           {invitation.dejaVenu ? "déjà venu" : "pas encore venu"}
         </span>
       </div>
@@ -113,9 +108,9 @@ function LigneInvitation({ invitation, ordre }: { invitation: Invitation; ordre:
         <button type="button" onClick={surCopier}>
           {copie === "ok" ? "Copié ✓" : copie === "echec" ? "Sélectionne et copie" : "Copier"}
         </button>
-        <button type="button" className={confirmer ? "danger" : "secondaire"} onClick={surSupprimer}>
-          {confirmer ? "Confirmer la suppression" : "Supprimer"}
-        </button>
+        <BoutonConfirmer variante="secondaire" confirmation="Confirmer la suppression" surConfirmer={surSupprimer}>
+          Supprimer
+        </BoutonConfirmer>
       </div>
       {erreur && <p className="erreur">{erreur}</p>}
     </li>

@@ -14,7 +14,7 @@ export function ListePresents({ liste, moiId }: { liste: Present[]; moiId: numbe
             {p.id === moiId && <span className="discret"> (toi)</span>}
           </span>
           {p.role === "mj" ? (
-            <span className="badge-mj">MJ</span>
+            <span className="etiquette accent a-droite">MJ</span>
           ) : (
             !p.connecte && <span className="discret present-statut">absent</span>
           )}

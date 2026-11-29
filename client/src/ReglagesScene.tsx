@@ -3,6 +3,7 @@
 // les blocs propres au type de scène (brouillard, grille, pions…). Un seul bloc ouvert à la fois.
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import type { Reponse } from "../../shared/messages.ts";
 import { SCENE_NOM_MAX, TYPES_SCENE, type Scene, type TypeScene } from "../../shared/scenes.ts";
 import { socket } from "./connexion.ts";
@@ -35,7 +36,6 @@ export function BlocReglages({ titre, children }: { titre: string; children: Rea
 function BlocScene({ scene }: { scene: Scene }) {
   const images = useEtat("images") ?? [];
   const [nom, setNom] = useState<string | null>(null);
-  const [confirmer, setConfirmer] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const repondre = (r: Reponse) => setErreur(r.ok ? null : r.erreur);
   const modifier = (changement: { nom?: string; type?: TypeScene; imageId?: string }) =>
@@ -80,21 +80,15 @@ function BlocScene({ scene }: { scene: Scene }) {
           ))}
         </select>
       </label>
-      <button
-        type="button"
-        className={confirmer ? "danger supprimer-scene" : "lien supprimer-scene"}
-        onClick={() => {
-          if (!confirmer) {
-            setConfirmer(true);
-            window.setTimeout(() => setConfirmer(false), 4000);
-            return;
-          }
-          setConfirmer(false);
+      <BoutonConfirmer
+        variante="lien" classe="supprimer-scene"
+        confirmation="Confirmer : supprimer la scène"
+        surConfirmer={() => {
           socket.emit("mj:supprimerScene", { id: scene.id }, repondre);
         }}
       >
-        {confirmer ? "Confirmer : supprimer la scène" : "Supprimer la scène"}
-      </button>
+        Supprimer la scène
+      </BoutonConfirmer>
       {erreur && <p className="erreur">{erreur}</p>}
     </BlocReglages>
   );
@@ -106,7 +100,7 @@ export function PanneauReglages({ scene, children }: { scene: Scene; children?: 
   useEffect(() => setOuvert("Scène"), [scene.id]);
   return (
     <BlocOuvert.Provider value={{ ouvert, basculer: (titre) => setOuvert((o) => (o === titre ? null : titre)) }}>
-      <aside className="panneau-reglages" aria-label="Réglages de la scène">
+      <aside className="panneau-reglages defile" aria-label="Réglages de la scène">
         <div className="panneau-reglages-entete">
           <h3>Réglages de la scène</h3>
           <button type="button" className="secondaire fermer-reglages" aria-label="Fermer les réglages" onClick={() => ouvrirReglages(false)}>

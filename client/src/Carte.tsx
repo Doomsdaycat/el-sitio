@@ -4,6 +4,7 @@
 
 import Konva from "konva";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import { Circle, Group, Image as ImageKonva, Layer, Line, Rect, Shape, Stage, Text } from "react-konva";
 import {
   caseSous,
@@ -1141,7 +1142,6 @@ function ReglagesMj(props: {
   choisirOutilBrouillard: () => void;
 }) {
   const { scene, centreVue, nomDuPion, nomDuJoueur, toutesLesCases, envoyerBrouillard, choisirOutilBrouillard } = props;
-  const [confirmerToutCacher, setConfirmerToutCacher] = useState(false);
   const [ajouterCache, setAjouterCache] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [nom, setNom] = useState("");
@@ -1181,21 +1181,15 @@ function ReglagesMj(props: {
               <button type="button" className="secondaire" onClick={() => envoyerBrouillard(toutesLesCases(), true)}>
                 Tout révéler
               </button>
-              <button
-                type="button"
-                className={confirmerToutCacher ? "danger" : "secondaire"}
-                onClick={() => {
-                  if (!confirmerToutCacher) {
-                    setConfirmerToutCacher(true);
-                    window.setTimeout(() => setConfirmerToutCacher(false), 4000);
-                    return;
-                  }
-                  setConfirmerToutCacher(false);
+              <BoutonConfirmer
+                variante="secondaire"
+                confirmation="Confirmer : tout recouvrir"
+                surConfirmer={() => {
                   socket.emit("mj:brouillard:toutCacher", { sceneId: scene.id }, repondre);
                 }}
               >
-                {confirmerToutCacher ? "Confirmer : tout recouvrir" : "Tout recouvrir"}
-              </button>
+                Tout recouvrir
+              </BoutonConfirmer>
             </div>
           </>
         )}
@@ -1227,8 +1221,8 @@ function ReglagesMj(props: {
                     <span className="nom-pion">
                       {p.nom}
                       {p.taille > 1 && <span className="discret petit"> {p.taille}×{p.taille}</span>}
-                      {p.etat === "mort" && <span className="mention-pion">mort</span>}
-                      {p.cache && <span className="mention-pion discrete">caché</span>}
+                      {p.etat === "mort" && <span className="etiquette danger plein">mort</span>}
+                      {p.cache && <span className="etiquette pointilles">caché</span>}
                     </span>
                     <span className="actions-pion">
                       <button
@@ -1316,7 +1310,7 @@ function ReglagesMj(props: {
                     <span className="pastille-couleur" style={{ background: p.couleur }} />
                     <span className="nom-pion">
                       {nomDuPion(p)}
-                      {p.etat === "a-terre" && <span className="mention-pion">à terre</span>}
+                      {p.etat === "a-terre" && <span className="etiquette danger plein">à terre</span>}
                     </span>
                     <span className="actions-pion">
                       <button
@@ -1344,7 +1338,7 @@ function ReglagesMj(props: {
                     <span className="pastille-couleur vide" />
                     <span className="nom-pion">
                       {nomDuJoueur(joueurId)}
-                      <span className="mention-pion discrete">pas dans la scène</span>
+                      <span className="etiquette pointilles">pas dans la scène</span>
                     </span>
                     <span className="actions-pion">
                       <button
