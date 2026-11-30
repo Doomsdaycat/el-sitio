@@ -23,7 +23,10 @@ import {
   TEXTE_COURT_MAX,
   TEXTE_LONG_MAX,
   HEROIQUES,
+  encombrement,
   MAX_FIXE_MAX,
+  OBJETS_MAX,
+  POIDS_MAX,
   MAX_FIXE_MIN,
   PHRASE_MAX,
   PIECES_MAX,
@@ -321,6 +324,121 @@ function useRepli(fiche: Fiche, ids: string[]): { visibles: (id: string) => bool
 }
 
 // ---------------------------------------------------------------------------
+// Inventaire (F2) : objets et encombrement
+
+function Inventaire(p: {
+  fiche: Fiche;
+  modifiable: boolean;
+  modifier: (m: ModificationFiche) => void;
+  repondre: (r: Reponse) => void;
+}) {
+  const { fiche, modifiable, modifier } = p;
+  const [nom, setNom] = useState("");
+  const [poids, setPoids] = useState(1);
+  const e = encombrement(fiche);
+
+  function ajouter(ev: FormEvent) {
+    ev.preventDefault();
+    socket.emit(
+      "fiche:modifier",
+      { joueurId: fiche.joueurId, modification: { champ: "ajouterObjet", nom, poids } },
+      (r: Reponse) => {
+        p.repondre(r);
+        if (r.ok) {
+          setNom("");
+          setPoids(1);
+        }
+      },
+    );
+  }
+
+  return (
+    <section className="carte fiche-bloc">
+      <div className="fiche-bloc-titre">
+        <h3>Inventaire</h3>
+        <span
+          className={e.surcharge ? "encombrement surcharge" : "encombrement"}
+          title={`Capacité : moitié de la FOR (arrondie au-dessus)${fiche.sacADos ? " + 2 (sac à dos)" : ""}`}
+        >
+          {e.porte} / {e.limite} objets
+          {e.surcharge && <span className="etiquette danger">surchargé</span>}
+        </span>
+      </div>
+      {e.surcharge && (
+        <p className="petit avertissement-encombrement">
+          Surchargé : un jet de FOR à chaque déplacement en combat ou marche de voyage ; en cas d'échec, lâcher sa
+          charge ou rester sur place.
+        </p>
+      )}
+      <ul className="liste-objets">
+        {fiche.inventaire.map((o) => (
+          <li key={o.id} className="ligne-objet">
+            <ChampTexte
+              label="Objet"
+              valeur={o.nom}
+              max={TEXTE_COURT_MAX}
+              desactive={!modifiable}
+              surValider={(v) => modifier({ champ: "objet", id: o.id, nom: v, poids: o.poids })}
+            />
+            <ChampNombre
+              label={`Poids de ${o.nom} (1 = objet ordinaire)`}
+              valeur={o.poids}
+              min={1}
+              max={POIDS_MAX}
+              chiffres={1}
+              desactive={!modifiable}
+              classe={o.poids > 1 ? "poids lourd" : "poids"}
+              surValider={(n) => n !== null && modifier({ champ: "objet", id: o.id, nom: o.nom, poids: n })}
+            />
+            {modifiable && (
+              <button type="button" className="lien" aria-label={`Retirer ${o.nom}`} onClick={() => modifier({ champ: "retirerObjet", id: o.id })}>
+                ✕
+              </button>
+            )}
+          </li>
+        ))}
+        {e.pieces > 0 && (
+          <li className="ligne-objet discret" title="Les pièces comptent pour un objet par centaine">
+            <span className="nom-objet">Pièces de la bourse</span>
+            <span className="poids-fixe">{e.pieces}</span>
+          </li>
+        )}
+      </ul>
+      {fiche.inventaire.length === 0 && e.pieces === 0 && <p className="discret petit">Aucun objet.</p>}
+      {modifiable && fiche.inventaire.length < OBJETS_MAX && (
+        <form className="ajout-objet" onSubmit={ajouter}>
+          <input value={nom} onChange={(ev) => setNom(ev.target.value)} maxLength={TEXTE_COURT_MAX} placeholder="Nouvel objet (ex. : Corde, 10 m)" aria-label="Nouvel objet" />
+          <select value={poids} onChange={(ev) => setPoids(Number(ev.target.value))} aria-label="Poids" title="Poids : 1 pour un objet ordinaire, plus pour un objet lourd">
+            {Array.from({ length: POIDS_MAX }, (_, i) => i + 1).map((n) => (
+              <option key={n} value={n}>
+                {n === 1 ? "poids 1" : `lourd ${n}`}
+              </option>
+            ))}
+          </select>
+          <button type="submit" className="secondaire" disabled={nom.trim() === ""}>
+            Ajouter
+          </button>
+        </form>
+      )}
+      <div className="ligne-heroique">
+        <Bascule actif={fiche.sacADos} desactive={!modifiable} aide="Un sac à dos augmente de 2 la capacité (il ne compte pas lui-même)" surChangement={(a) => modifier({ champ: "sacADos", actif: a })}>
+          Sac à dos (+2)
+        </Bascule>
+      </div>
+      <label className="champ-fiche">
+        <span>Objets minuscules</span>
+        <ChampTexte label="Objets minuscules" valeur={fiche.minuscules} max={PHRASE_MAX} desactive={!modifiable} placeholder={modifiable ? "Ne comptent pas (ex. : clé, dé pipé)" : "—"} surValider={(v) => modifier({ champ: "minuscules", valeur: v })} />
+      </label>
+      <label className="champ-fiche">
+        <span>Souvenir</span>
+        <ChampTexte label="Souvenir" valeur={fiche.souvenir} max={PHRASE_MAX} desactive={!modifiable} placeholder={modifiable ? "Une fois par séance : récupérer d'un état de plus au repos" : "—"} surValider={(v) => modifier({ champ: "souvenir", valeur: v })} />
+      </label>
+      <p className="discret petit">Armes à portée de main, armure, heaume et objets minuscules ne comptent pas.</p>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // La fiche
 
 function FicheVue(props: {
@@ -576,7 +694,7 @@ function FicheVue(props: {
               {generales.filter((c) => repliGenerales.visibles(c.id)).map(ligneCompetence)}
               {boutonRepli(repliGenerales)}
             </ul>
-            <h4>Armes</h4>
+            <h4>Compétences d'armes</h4>
             <ul className="liste-competences">
               {armes.filter((c) => repliArmes.visibles(c.id)).map(ligneCompetence)}
               {boutonRepli(repliArmes)}
@@ -658,7 +776,6 @@ function FicheVue(props: {
           {(
             [
               ["armes", "Armes et armure", "Armes à portée de main (3 au plus), armure, heaume…"],
-              ["inventaire", "Inventaire", "Un objet par ligne ; souvenir et objets minuscules à part…"],
             ] as const
           ).map(([id, titre, aide]) => (
             <section key={id} className="carte fiche-bloc">
@@ -674,6 +791,8 @@ function FicheVue(props: {
               />
             </section>
           ))}
+
+          <Inventaire fiche={fiche} modifiable={modifiable} modifier={modifier} repondre={repondre} />
 
           <section className="carte fiche-bloc">
             <div className="fiche-bloc-titre">

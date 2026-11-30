@@ -10,6 +10,8 @@ import {
   ErreurFiche,
   appliquerJetMort,
   cleProgression,
+  encombrement,
+  objetsDuTexte,
   cocherProgression,
   valeurBourse,
   ficheVide,
@@ -254,5 +256,54 @@ describe("Fiche F1 : maximums, bourse, apparence, progression", () => {
     assert.equal(cleProgression(f, null), null);
     const cochee = cocherProgression(f, "discretion");
     assert.deepEqual(cocherProgression(cochee, "discretion").progression, ["discretion"]);
+  });
+});
+
+describe("Fiche F2 : inventaire et encombrement (livre, chapitre 2)", () => {
+  it("limite : moitié de la FOR arrondie au-dessus, +2 avec un sac à dos", () => {
+    let f = modifier(ficheVide(1), { champ: "carac", carac: "FOR", valeur: 13 });
+    assert.equal(encombrement(f).limite, 7);
+    f = modifier(f, { champ: "sacADos", actif: true });
+    assert.equal(encombrement(f).limite, 9);
+  });
+
+  it("les objets comptent selon leur poids, les pièces par centaine", () => {
+    let f = modifier(
+      ficheVide(1),
+      { champ: "ajouterObjet", nom: "Corde", poids: 1 },
+      { champ: "ajouterObjet", nom: "Tente", poids: 3 },
+      { champ: "bourse", piece: "argent", valeur: 150 },
+      { champ: "bourse", piece: "cuivre", valeur: 60 },
+    );
+    assert.deepEqual(encombrement(f), { porte: 6, limite: 5, pieces: 2, surcharge: true });
+    // Ici chaque objet reçoit l'id « e1 » : on retire la tente par son vrai id, qu'on change d'abord.
+    f = { ...f, inventaire: f.inventaire.map((o, i) => ({ ...o, id: `o${i}` })) };
+    f = modifier(f, { champ: "retirerObjet", id: "o1" });
+    assert.equal(encombrement(f).porte, 3);
+    assert.equal(encombrement(f).surcharge, false);
+  });
+
+  it("objet : nom obligatoire, poids de 1 à 9, renommage", () => {
+    let f = modifier(ficheVide(1), { champ: "ajouterObjet", nom: " Torche ", poids: 1 });
+    assert.deepEqual(f.inventaire, [{ id: "e1", nom: "Torche", poids: 1 }]);
+    f = modifier(f, { champ: "objet", id: "e1", nom: "Lanterne", poids: 2 });
+    assert.deepEqual(f.inventaire, [{ id: "e1", nom: "Lanterne", poids: 2 }]);
+    assert.throws(() => modifier(f, { champ: "ajouterObjet", nom: "  ", poids: 1 }), ErreurFiche);
+    assert.throws(() => modifier(f, { champ: "ajouterObjet", nom: "Enclume", poids: 10 }), ErreurFiche);
+    assert.throws(() => modifier(f, { champ: "objet", id: "x", nom: "A", poids: 1 }), ErreurFiche);
+  });
+
+  it("souvenir et objets minuscules : une phrase", () => {
+    const f = modifier(ficheVide(1), { champ: "souvenir", valeur: "La bague de sa mère" }, { champ: "minuscules", valeur: "Clé, dé pipé" });
+    assert.equal(f.souvenir, "La bague de sa mère");
+    assert.equal(f.minuscules, "Clé, dé pipé");
+  });
+
+  it("un ancien inventaire en texte devient une liste d'objets", () => {
+    assert.deepEqual(objetsDuTexte("- Corde\n\n  • Rations x4  \nTorche"), [
+      { id: "t1", nom: "Corde", poids: 1 },
+      { id: "t2", nom: "Rations x4", poids: 1 },
+      { id: "t3", nom: "Torche", poids: 1 },
+    ]);
   });
 });

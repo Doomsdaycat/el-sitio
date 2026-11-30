@@ -1,7 +1,7 @@
 // Fiches de personnage enregistrées dans la base (une par joueur).
 
 import { base } from "./base.ts";
-import { ficheVide, type Fiche } from "../shared/fiche.ts";
+import { ficheVide, objetsDuTexte, type Fiche } from "../shared/fiche.ts";
 
 /**
  * Complète une fiche lue en base avec les valeurs par défaut :
@@ -14,7 +14,6 @@ function completer(joueurId: number, brute: Partial<Fiche>): Fiche {
     ...brute,
     joueurId,
     caracs: { ...vide.caracs, ...brute.caracs },
-    textes: { ...vide.textes, ...brute.textes },
     heroiques: Array.isArray(brute.heroiques) ? brute.heroiques : [],
     jetsMort: { reussites: Number(brute.jetsMort?.reussites ?? 0), echecs: Number(brute.jetsMort?.echecs ?? 0) },
     decede: brute.decede === true,
@@ -24,7 +23,22 @@ function completer(joueurId: number, brute: Partial<Fiche>): Fiche {
     psMaxFixe: typeof brute.psMaxFixe === "number" ? brute.psMaxFixe : null,
     pvMaxFixe: typeof brute.pvMaxFixe === "number" ? brute.pvMaxFixe : null,
     progression: Array.isArray(brute.progression) ? brute.progression : [],
+    sacADos: brute.sacADos === true,
+    minuscules: typeof brute.minuscules === "string" ? brute.minuscules : "",
+    souvenir: typeof brute.souvenir === "string" ? brute.souvenir : "",
+    ...inventaire(brute),
   };
+}
+
+/**
+ * Inventaire : liste d'objets depuis F2. Une fiche plus ancienne avait un texte libre : chaque ligne
+ * devient un objet de poids 1, et le texte est vidé (la reprise est enregistrée à la prochaine
+ * modification de la fiche ; d'ici là elle donne toujours le même résultat).
+ */
+function inventaire(brute: Partial<Fiche>): Pick<Fiche, "inventaire" | "textes"> {
+  const textes = { ...ficheVide(0).textes, ...brute.textes };
+  if (Array.isArray(brute.inventaire)) return { inventaire: brute.inventaire, textes };
+  return { inventaire: objetsDuTexte(textes.inventaire), textes: { ...textes, inventaire: "" } };
 }
 
 export function lireFiche(partieId: number, joueurId: number): Fiche | undefined {

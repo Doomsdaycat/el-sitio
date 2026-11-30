@@ -95,6 +95,8 @@ export const PHRASE_MAX = 200;
 export const PIECES_MAX = 99999;
 export const MAX_FIXE_MIN = 1;
 export const MAX_FIXE_MAX = 60;
+export const OBJETS_MAX = 40;
+export const POIDS_MAX = 9;
 
 /** École de magie : compétence secondaire (INT), sans chance de base. */
 /**
@@ -146,6 +148,20 @@ export interface Fiche {
    * ou par le serveur quand un jet de la compétence tombe sur un dragon ou un démon.
    */
   progression: string[];
+  /** Inventaire (F2) : un objet par ligne, avec son poids (encombrement). */
+  inventaire: Objet[];
+  /** Un sac à dos augmente de 2 la capacité de transport. */
+  sacADos: boolean;
+  /** Objets minuscules (hors encombrement) et souvenir. */
+  minuscules: string;
+  souvenir: string;
+}
+
+export interface Objet {
+  id: string;
+  nom: string;
+  /** 1 pour un objet ordinaire, plus pour un objet lourd. */
+  poids: number;
 }
 
 export interface Bourse {
@@ -177,6 +193,10 @@ export function ficheVide(joueurId: number): Fiche {
     psMaxFixe: null,
     pvMaxFixe: null,
     progression: [],
+    inventaire: [],
+    sacADos: false,
+    minuscules: "",
+    souvenir: "",
   };
 }
 
@@ -191,6 +211,28 @@ export const pvMax = (f: Fiche): number => f.pvMaxFixe ?? f.caracs.VOL;
 
 /** Valeur de la bourse en pièces de cuivre (1 PO = 10 PA = 100 PC). */
 export const valeurBourse = (b: Bourse): number => b.or * 100 + b.argent * 10 + b.cuivre;
+
+/**
+ * Encombrement (livre, chapitre 2) : objets de l'inventaire selon leur poids, plus les pièces
+ * (une ligne par centaine de pièces). Limite : moitié de la FOR arrondie au-dessus, +2 avec un sac
+ * à dos. Les armes à portée de main, l'armure, le heaume et les objets minuscules ne comptent pas.
+ */
+export function encombrement(f: Fiche): { porte: number; limite: number; pieces: number; surcharge: boolean } {
+  const pieces = Math.floor((f.bourse.or + f.bourse.argent + f.bourse.cuivre) / 100);
+  const porte = f.inventaire.reduce((total, o) => total + o.poids, 0) + pieces;
+  const limite = Math.ceil(f.caracs.FOR / 2) + (f.sacADos ? 2 : 0);
+  return { porte, limite, pieces, surcharge: porte > limite };
+}
+
+/** Reprend un ancien inventaire écrit en texte libre : une ligne non vide = un objet de poids 1. */
+export function objetsDuTexte(texteLibre: string): Objet[] {
+  return texteLibre
+    .split("\n")
+    .map((l) => l.replace(/^\s*[-•*]\s*/, "").replace(/\s+/g, " ").trim().slice(0, TEXTE_COURT_MAX))
+    .filter((l) => l !== "")
+    .slice(0, OBJETS_MAX)
+    .map((nom, i) => ({ id: `t${i + 1}`, nom, poids: 1 }));
+}
 
 /** Compétence ou école de magie dont le nom est ce libellé (casse et accents ignorés), ou null. */
 export function cleProgression(f: Fiche, libelle: string | null): string | null {
@@ -274,6 +316,11 @@ export type ModificationFiche =
   /** null : le maximum revient à la CON (PS) ou à la VOL (PV). */
   | { champ: "psMax" | "pvMax"; valeur: number | null }
   | { champ: "progression"; id: string; actif: boolean }
+  | { champ: "ajouterObjet"; nom: string; poids: number }
+  | { champ: "objet"; id: string; nom: string; poids: number }
+  | { champ: "retirerObjet"; id: string }
+  | { champ: "sacADos"; actif: boolean }
+  | { champ: "minuscules" | "souvenir"; valeur: string }
   /** À 0 PS : un échec automatique (dégâts reçus), ou correction du MJ (remise à zéro, décès annulé). */
   | { champ: "mortDegats" }
   | { champ: "mortRemiseAZero" };
@@ -414,6 +461,34 @@ export function appliquerModification(
       f.pvActuels = Math.min(f.pvActuels, pvMax(f));
       break;
     }
+    case "ajouterObjet": {
+      if (f.inventaire.length >= OBJETS_MAX) throw new ErreurFiche(`${OBJETS_MAX} objets au plus.`);
+      const nom = ligne(m.nom, "Objet");
+      if (nom === "") throw new ErreurFiche("Donne un nom à l'objet.");
+      f.inventaire.push({ id: nouvelId(), nom, poids: entier(m.poids, 1, POIDS_MAX, "Poids") });
+      break;
+    }
+    case "objet": {
+      const objet = f.inventaire.find((o) => o.id === m.id);
+      if (!objet) throw new ErreurFiche("Cet objet n'est plus dans l'inventaire.");
+      const nom = ligne(m.nom, "Objet");
+      if (nom === "") throw new ErreurFiche("Donne un nom à l'objet.");
+      objet.nom = nom;
+      objet.poids = entier(m.poids, 1, POIDS_MAX, "Poids");
+      break;
+    }
+    case "retirerObjet":
+      f.inventaire = f.inventaire.filter((o) => o.id !== m.id);
+      break;
+    case "sacADos":
+      f.sacADos = m.actif === true;
+      break;
+    case "minuscules":
+    case "souvenir":
+      f[m.champ] = texte(m.valeur, PHRASE_MAX, m.champ === "souvenir" ? "Souvenir" : "Objets minuscules")
+        .replace(/\s+/g, " ")
+        .trim();
+      break;
     case "progression": {
       const connue = COMPETENCES.some((c) => c.id === m.id) || f.ecoles.some((e) => e.id === m.id);
       if (!connue) throw new ErreurFiche("Compétence inconnue.");

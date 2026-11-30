@@ -1247,6 +1247,102 @@ button.progression:disabled {
   margin-top: var(--esp-4);
 }
 
+/* Inventaire : une ligne par objet, poids à droite ; encombrement dans le titre. */
+.encombrement {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-3);
+  color: var(--discret);
+  font-variant-numeric: tabular-nums;
+}
+
+.encombrement.surcharge {
+  color: var(--erreur);
+}
+
+.avertissement-encombrement {
+  margin: 0 0 var(--esp-3);
+  color: var(--erreur);
+}
+
+.liste-objets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.ligne-objet {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  padding: var(--esp-1) 0;
+  border-bottom: 1px solid var(--bordure);
+}
+
+.ligne-objet:last-child {
+  border-bottom: none;
+}
+
+.fiche .ligne-objet input:not(.champ-nombre) {
+  flex: 1;
+  padding: var(--esp-1) var(--esp-3);
+  border-color: transparent;
+  background-color: transparent;
+}
+
+.fiche .ligne-objet input:not(.champ-nombre):not(:disabled):hover,
+.fiche .ligne-objet input:not(.champ-nombre):focus {
+  border-color: var(--bordure);
+}
+
+.nom-objet {
+  flex: 1;
+  padding: var(--esp-1) var(--esp-3);
+}
+
+.champ-nombre.poids {
+  width: 2.2rem;
+  padding: var(--esp-1);
+  color: var(--discret);
+}
+
+.champ-nombre.poids.lourd {
+  color: var(--attente);
+  font-weight: 700;
+}
+
+.poids-fixe {
+  width: 2.2rem;
+  text-align: center;
+}
+
+.ajout-objet {
+  display: flex;
+  gap: var(--esp-3);
+  margin-top: var(--esp-4);
+}
+
+.fiche .ajout-objet input {
+  flex: 1;
+  min-width: 0;
+}
+
+.fiche .ajout-objet select {
+  width: auto;
+}
+
+.champ-fiche {
+  display: grid;
+  gap: var(--esp-1);
+  margin-top: var(--esp-4);
+}
+
+.champ-fiche > span {
+  font-size: var(--texte-s);
+  color: var(--discret);
+}
+
 .bourse {
   display: flex;
   gap: var(--esp-4);
