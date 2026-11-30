@@ -23,8 +23,14 @@ import {
   TEXTE_COURT_MAX,
   TEXTE_LONG_MAX,
   HEROIQUES,
-  TEXTES,
+  MAX_FIXE_MAX,
+  MAX_FIXE_MIN,
+  PHRASE_MAX,
+  PIECES_MAX,
+  valeurBourse,
+  type Carac,
   type CibleJetFiche,
+  type IdCompetence,
   type Fiche,
   type ModificationFiche,
 } from "../../shared/fiche.ts";
@@ -49,8 +55,10 @@ function ChampNombre(props: {
   desactive?: boolean;
   label: string;
   classe?: string;
+  /** Nombre de chiffres qu'on peut taper (2 par défaut). */
+  chiffres?: number;
 }) {
-  const { valeur, min, max, surValider, videAutorise, placeholder, desactive, label, classe } = props;
+  const { valeur, min, max, surValider, videAutorise, placeholder, desactive, label, classe, chiffres = 2 } = props;
   const [brouillon, setBrouillon] = useState<string | null>(null);
 
   function valider() {
@@ -78,7 +86,7 @@ function ChampNombre(props: {
         setBrouillon(valeur === null ? "" : String(valeur));
         e.currentTarget.select();
       }}
-      onChange={(e) => setBrouillon(e.target.value.replace(/\D/g, "").slice(0, 2))}
+      onChange={(e) => setBrouillon(e.target.value.replace(/\D/g, "").slice(0, chiffres))}
       onBlur={valider}
       onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
         if (e.key === "Enter") e.currentTarget.blur();
@@ -146,10 +154,18 @@ function ChampTexte(props: {
   );
 }
 
+
 // ---------------------------------------------------------------------------
+// Petits éléments de la fiche
 
 /** Bonus aux dégâts affiché comme dans le livre : « +1D4 », ou « — » sans bonus. */
 const signe = (bonus: string | null) => (bonus ? `+${bonus}` : "—");
+
+/** Initiales du médaillon : deux lettres au plus. */
+function initiales(nom: string): string {
+  const mots = nom.split(/[\s-]+/).filter(Boolean);
+  return ((mots[0]?.[0] ?? "?") + (mots[1]?.[0] ?? "")).toUpperCase();
+}
 
 /** Nom cliquable pour lancer, ou simple texte si on ne peut pas lancer depuis cette fiche. */
 function BoutonJet(p: {
@@ -167,40 +183,145 @@ function BoutonJet(p: {
   );
 }
 
+/** Marqueur de progression : une étincelle qui s'éveille (Dragon ou Démon, ou clic). */
+function Progression(p: { actif: boolean; nom: string; modifiable: boolean; surChangement: (actif: boolean) => void }) {
+  const aide = p.actif
+    ? `${p.nom} : marqueur de progression (jet de progression en fin de séance)`
+    : `${p.nom} : pas de marqueur de progression`;
+  return (
+    <button
+      type="button"
+      className={p.actif ? "progression actif" : "progression"}
+      aria-pressed={p.actif}
+      aria-label={aide}
+      title={aide}
+      disabled={!p.modifiable}
+      onClick={() => p.surChangement(!p.actif)}
+    >
+      ✨
+    </button>
+  );
+}
+
 function LigneCompetence(p: {
-  c: (typeof COMPETENCES)[number];
+  id: string;
+  nom: string;
+  carac: Carac;
+  niveau: number;
+  base: boolean;
+  cible: CibleJetFiche;
   fiche: Fiche;
   lancer: ((cible: CibleJetFiche) => void) | null;
   modifier: (m: ModificationFiche) => void;
+  surNiveau: (n: number | null) => void;
+  /** Bouton pour retirer la ligne (écoles de magie). */
+  retirer?: () => void;
 }) {
-  const { c, fiche, lancer, modifier } = p;
-  const { niveau, base } = niveauCompetence(fiche, c.id);
-  const etat = etatGenant(fiche, c.carac);
+  const { fiche, lancer } = p;
+  const etat = etatGenant(fiche, p.carac);
   return (
-    <li className="ligne-competence">
-      <BoutonJet cible={{ type: "competence", id: c.id }} titre={`Lancer ${c.nom} (${niveau})`} lancer={lancer}>
-        {c.nom}
+    <li className={lancer ? "ligne-competence lancable" : "ligne-competence"}>
+      <Progression
+        actif={fiche.progression.includes(p.id)}
+        nom={p.nom}
+        modifiable={lancer !== null}
+        surChangement={(actif) => p.modifier({ champ: "progression", id: p.id, actif })}
+      />
+      <BoutonJet cible={p.cible} titre={`Lancer ${p.nom} (${p.niveau})`} lancer={lancer}>
+        {p.nom}
       </BoutonJet>
+      {lancer && <span className="indice-lancer">lancer</span>}
       {etat && (
-        <span className="marque-fleau" title={`Fléau : ${ETATS.find((e) => e.id === etat)?.nom}`}>
+        <span className="etiquette danger" title={`Fléau : ${ETATS.find((e) => e.id === etat)?.nom}`}>
           fléau
         </span>
       )}
-      <span className="carac-competence">{c.carac}</span>
+      <span className="carac-competence">{p.carac}</span>
       <ChampNombre
-        label={c.nom}
-        valeur={base ? null : niveau}
-        placeholder={String(niveau)}
+        label={p.nom}
+        valeur={p.base ? null : p.niveau}
+        placeholder={String(p.niveau)}
         min={NIVEAU_MIN}
         max={NIVEAU_MAX}
-        videAutorise
+        videAutorise={p.retirer === undefined}
         desactive={lancer === null}
-        classe={base ? "base" : ""}
-        surValider={(n) => modifier({ champ: "competence", id: c.id, valeur: n })}
+        classe={p.base ? "base" : ""}
+        surValider={p.surNiveau}
       />
+      {p.retirer && (
+        <button type="button" className="lien" aria-label={`Retirer ${p.nom}`} onClick={p.retirer}>
+          ✕
+        </button>
+      )}
     </li>
   );
 }
+
+/** Jauge de PS ou de PV : − barre +, valeur actuelle et maximum (modifiable). */
+function Jauge(p: {
+  sigle: "PS" | "PV";
+  nom: string;
+  actuel: number;
+  max: number;
+  maxParDefaut: number;
+  maxFixe: number | null;
+  modifiable: boolean;
+  surActuel: (n: number) => void;
+  surMax: (n: number | null) => void;
+}) {
+  const part = p.max > 0 ? Math.min(100, (p.actuel / p.max) * 100) : 0;
+  return (
+    <div className={p.sigle === "PS" ? "jauge ps" : "jauge pv"}>
+      <span className="jauge-sigle" title={p.nom}>
+        {p.sigle}
+      </span>
+      {p.modifiable && (
+        <button type="button" className="secondaire" disabled={p.actuel <= 0} aria-label={`${p.nom} : moins 1`} onClick={() => p.surActuel(p.actuel - 1)}>
+          −
+        </button>
+      )}
+      <span className="jauge-barre" aria-hidden="true">
+        <span style={{ width: `${part}%` }} />
+      </span>
+      {p.modifiable && (
+        <button type="button" className="secondaire" disabled={p.actuel >= p.max} aria-label={`${p.nom} : plus 1`} onClick={() => p.surActuel(p.actuel + 1)}>
+          +
+        </button>
+      )}
+      <span className={p.actuel === 0 ? "jauge-chiffre vide" : "jauge-chiffre"}>
+        {p.actuel} /{" "}
+        <ChampNombre
+          label={`${p.nom} maximum (vide : ${p.maxParDefaut}, la valeur de ${p.sigle === "PS" ? "CON" : "VOL"})`}
+          valeur={p.maxFixe}
+          placeholder={String(p.maxParDefaut)}
+          min={MAX_FIXE_MIN}
+          max={MAX_FIXE_MAX}
+          videAutorise
+          desactive={!p.modifiable}
+          classe={p.maxFixe === null ? "max base" : "max"}
+          surValider={p.surMax}
+        />
+      </span>
+    </div>
+  );
+}
+
+/** Bloc de compétences replié : on montre celles qu'on a travaillées (niveau ou progression). */
+function useRepli(fiche: Fiche, ids: string[]): { visibles: (id: string) => boolean; cachees: number; deplie: boolean; basculer: () => void } {
+  const [deplie, setDeplie] = useState(false);
+  const travaillees = ids.filter((id) => fiche.competences[id as IdCompetence] !== undefined || fiche.progression.includes(id));
+  // Fiche neuve : rien n'est encore travaillé, on montre tout.
+  const toutes = deplie || travaillees.length === 0;
+  return {
+    visibles: (id) => toutes || travaillees.includes(id),
+    cachees: toutes ? 0 : ids.length - travaillees.length,
+    deplie: deplie && travaillees.length > 0,
+    basculer: () => setDeplie((d) => !d),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// La fiche
 
 function FicheVue(props: {
   fiche: Fiche;
@@ -262,223 +383,221 @@ function FicheVue(props: {
 
   const lanceur = modifiable ? lancer : null;
   const dep = deplacement(fiche);
-  const competencesGenerales = COMPETENCES.filter((c) => !c.arme);
-  const competencesArmes = COMPETENCES.filter((c) => c.arme);
+  const generales = COMPETENCES.filter((c) => !c.arme);
+  const armes = COMPETENCES.filter((c) => c.arme);
+  const repliGenerales = useRepli(fiche, generales.map((c) => c.id));
+  const repliArmes = useRepli(fiche, armes.map((c) => c.id));
+  const nom = nomFiche(fiche, nomJoueur);
+  const totalPa = valeurBourse(fiche.bourse) / 10;
+
+  const ligneCompetence = (c: (typeof COMPETENCES)[number]) => {
+    const { niveau, base } = niveauCompetence(fiche, c.id);
+    return (
+      <LigneCompetence
+        key={c.id}
+        id={c.id}
+        nom={c.nom}
+        carac={c.carac}
+        niveau={niveau}
+        base={base}
+        cible={{ type: "competence", id: c.id }}
+        fiche={fiche}
+        lancer={lanceur}
+        modifier={modifier}
+        surNiveau={(n) => modifier({ champ: "competence", id: c.id, valeur: n })}
+      />
+    );
+  };
+
+  const boutonRepli = (r: ReturnType<typeof useRepli>) =>
+    (r.cachees > 0 || r.deplie) && (
+      <li>
+        <button type="button" className="lien repli-competences" onClick={r.basculer}>
+          {r.deplie ? "Replier" : `… ${r.cachees} autres`}
+        </button>
+      </li>
+    );
 
   return (
     <div className="fiche">
       {erreur && <p className="erreur">{erreur}</p>}
       {!modifiable && (
-        <p className="discret">Fiche en lecture seule : seuls son joueur et le MJ peuvent la modifier.</p>
+        <p className="discret petit">Fiche en lecture seule : seuls son joueur et le MJ peuvent la modifier.</p>
       )}
 
-      <section className="fiche-identite">
-        <label>
-          <span>Nom du personnage</span>
-          <ChampTexte
-            label="Nom du personnage"
-            valeur={fiche.nomPersonnage}
-            max={TEXTE_COURT_MAX}
-            desactive={!modifiable}
-            placeholder={`Personnage de ${nomJoueur ?? "?"}`}
-            surValider={(v) => modifier({ champ: "nomPersonnage", valeur: v })}
+      {/* En-tête : médaillon, nom, identité, apparence et faiblesse ; jauges à droite. */}
+      <section className="carte fiche-entete">
+        <div className="medaillon" aria-hidden="true">
+          {initiales(nom)}
+        </div>
+        <div className="fiche-qui">
+          <div className="fiche-nom">
+            <ChampTexte
+              label="Nom du personnage"
+              valeur={fiche.nomPersonnage}
+              max={TEXTE_COURT_MAX}
+              desactive={!modifiable}
+              placeholder={`Personnage de ${nomJoueur ?? "?"}`}
+              surValider={(v) => modifier({ champ: "nomPersonnage", valeur: v })}
+            />
+          </div>
+          <div className="fiche-identite">
+            <select aria-label="Famille" value={fiche.famille} disabled={!modifiable} onChange={(e) => modifier({ champ: "famille", valeur: e.target.value })}>
+              <option value="">Famille ?</option>
+              {FAMILLES.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.nom}
+                </option>
+              ))}
+            </select>
+            <select aria-label="Profession" value={fiche.profession} disabled={!modifiable} onChange={(e) => modifier({ champ: "profession", valeur: e.target.value })}>
+              <option value="">Profession ?</option>
+              {PROFESSIONS.map((x) => (
+                <option key={x} value={x}>
+                  {x}
+                </option>
+              ))}
+            </select>
+            <select aria-label="Âge" value={fiche.age} disabled={!modifiable} onChange={(e) => modifier({ champ: "age", valeur: e.target.value })}>
+              <option value="">Âge ?</option>
+              {AGES.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </select>
+            {nomJoueur && <span className="discret petit">joué par {nomJoueur}</span>}
+          </div>
+          <div className="fiche-apparence">
+            <ChampTexte
+              label="Apparence"
+              valeur={fiche.apparence}
+              max={PHRASE_MAX}
+              desactive={!modifiable}
+              placeholder={modifiable ? "Une phrase qui décrit ton personnage…" : ""}
+              surValider={(v) => modifier({ champ: "apparence", valeur: v })}
+            />
+          </div>
+          <label className="fiche-faiblesse">
+            <span>Faiblesse :</span>
+            <ChampTexte
+              label="Faiblesse"
+              valeur={fiche.faiblesse}
+              max={PHRASE_MAX}
+              desactive={!modifiable}
+              placeholder={modifiable ? "facultatif" : "—"}
+              surValider={(v) => modifier({ champ: "faiblesse", valeur: v })}
+            />
+          </label>
+        </div>
+        <div className="fiche-jauges">
+          <Jauge
+            sigle="PS"
+            nom="Points de santé"
+            actuel={fiche.psActuels}
+            max={psMax(fiche)}
+            maxParDefaut={fiche.caracs.CON}
+            maxFixe={fiche.psMaxFixe}
+            modifiable={modifiable}
+            surActuel={(n) => modifier({ champ: "ps", valeur: n })}
+            surMax={(n) => modifier({ champ: "psMax", valeur: n })}
           />
-        </label>
-        <label>
-          <span>Joueur</span>
-          <input value={nomJoueur ?? ""} disabled aria-label="Joueur" />
-        </label>
-        <label>
-          <span>Famille</span>
-          <select
-            value={fiche.famille}
-            disabled={!modifiable}
-            onChange={(e) => modifier({ champ: "famille", valeur: e.target.value })}
-          >
-            <option value="">—</option>
-            {FAMILLES.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.nom}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Profession</span>
-          <select
-            value={fiche.profession}
-            disabled={!modifiable}
-            onChange={(e) => modifier({ champ: "profession", valeur: e.target.value })}
-          >
-            <option value="">—</option>
-            {PROFESSIONS.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Âge</span>
-          <select
-            value={fiche.age}
-            disabled={!modifiable}
-            onChange={(e) => modifier({ champ: "age", valeur: e.target.value })}
-          >
-            <option value="">—</option>
-            {AGES.map((a) => (
-              <option key={a} value={a}>
-                {a}
-              </option>
-            ))}
-          </select>
-        </label>
-      </section>
-
-      <section>
-        <h3>Caractéristiques et états</h3>
-        <div className="fiche-caracs">
-          {CARACS.map((c) => {
-            const etat = ETATS.find((e) => e.carac === c)!;
-            const actif = fiche.etats.includes(etat.id);
-            return (
-              <div key={c} className={actif ? "carte-carac genee" : "carte-carac"}>
-                <BoutonJet cible={{ type: "carac", carac: c }} titre={`Jet de ${NOMS_CARACS[c]}`} lancer={lanceur}>
-                  <strong>{c}</strong>
-                </BoutonJet>
-                <span className="discret petit">{NOMS_CARACS[c]}</span>
-                <ChampNombre
-                  label={NOMS_CARACS[c]}
-                  valeur={fiche.caracs[c]}
-                  min={CARAC_MIN}
-                  max={CARAC_MAX}
-                  desactive={!modifiable}
-                  classe="grand"
-                  surValider={(n) => n !== null && modifier({ champ: "carac", carac: c, valeur: n })}
-                />
-                <Bascule
-                  petit
-                  ton="danger"
-                  actif={actif}
-                  desactive={!modifiable}
-                  aide={`État ${etat.nom} : un fléau sur les jets de ${etat.carac}`}
-                  surChangement={(a) => modifier({ champ: "etat", etat: etat.id, actif: a })}
-                >
-                  {etat.nom}
-                </Bascule>
-              </div>
-            );
-          })}
+          <Jauge
+            sigle="PV"
+            nom="Points de volonté"
+            actuel={fiche.pvActuels}
+            max={pvMax(fiche)}
+            maxParDefaut={fiche.caracs.VOL}
+            maxFixe={fiche.pvMaxFixe}
+            modifiable={modifiable}
+            surActuel={(n) => modifier({ champ: "pv", valeur: n })}
+            surMax={(n) => modifier({ champ: "pvMax", valeur: n })}
+          />
         </div>
       </section>
 
       <JetsMort fiche={fiche} peutLancer={modifiable} estMj={estMjFiche} />
 
-      <section className="fiche-derivees">
-        {(
-          [
-            ["ps", "Points de santé (PS)", fiche.psActuels, psMax(fiche)],
-            ["pv", "Points de volonté (PV)", fiche.pvActuels, pvMax(fiche)],
-          ] as const
-        ).map(([champ, nom, actuel, max]) => (
-          <div key={champ} className="jauge">
-            <span className="jauge-nom">{nom}</span>
-            <div className="jauge-valeurs">
-              {modifiable && (
-                <button
-                  type="button"
-                  className="secondaire"
-                  disabled={actuel <= 0}
-                  aria-label={`${nom} : moins 1`}
-                  onClick={() => modifier({ champ, valeur: actuel - 1 })}
-                >
-                  −
-                </button>
-              )}
-              <span className={actuel === 0 ? "jauge-chiffre vide" : "jauge-chiffre"}>
-                {actuel} <span className="discret">/ {max}</span>
-              </span>
-              {modifiable && (
-                <button
-                  type="button"
-                  className="secondaire"
-                  disabled={actuel >= max}
-                  aria-label={`${nom} : plus 1`}
-                  onClick={() => modifier({ champ, valeur: actuel + 1 })}
-                >
-                  +
-                </button>
-              )}
+      {/* Caractéristiques (chacune avec son état), puis les valeurs calculées. */}
+      <section className="fiche-caracs">
+        {CARACS.map((c) => {
+          const etat = ETATS.find((e) => e.carac === c)!;
+          const actif = fiche.etats.includes(etat.id);
+          return (
+            <div key={c} className={actif ? "carte-carac genee" : "carte-carac"}>
+              <BoutonJet cible={{ type: "carac", carac: c }} titre={`Jet de ${NOMS_CARACS[c]}`} lancer={lanceur}>
+                {c}
+              </BoutonJet>
+              <ChampNombre
+                label={NOMS_CARACS[c]}
+                valeur={fiche.caracs[c]}
+                min={CARAC_MIN}
+                max={CARAC_MAX}
+                desactive={!modifiable}
+                classe="grand"
+                surValider={(n) => n !== null && modifier({ champ: "carac", carac: c, valeur: n })}
+              />
+              <Bascule
+                petit
+                ton="danger"
+                actif={actif}
+                desactive={!modifiable}
+                aide={`État ${etat.nom} : un fléau sur les jets de ${etat.carac}`}
+                surChangement={(a) => modifier({ champ: "etat", etat: etat.id, actif: a })}
+              >
+                {etat.nom}
+              </Bascule>
             </div>
-          </div>
-        ))}
-        <div className="jauge">
-          <span className="jauge-nom">Déplacement</span>
-          <span className="jauge-chiffre">{dep === null ? "—" : `${dep} m`}</span>
+          );
+        })}
+        <div className="carte-carac calculee" title="Déplacement : famille, modifié par l'AGI">
+          <span className="nom-jet">Déplac.</span>
+          <span className="valeur-calculee">{dep === null ? "—" : `${dep} m`}</span>
         </div>
-        <div className="jauge">
-          <span className="jauge-nom">Bonus aux dégâts</span>
-          {/* Deux blocs insécables : s'il faut deux lignes, la coupure tombe avant AGI. */}
-          <span className="bonus-degats">
-            <span>
-              FOR : <strong>{signe(bonusDegats(fiche.caracs.FOR))}</strong>
-            </span>
-            <span>
-              AGI : <strong>{signe(bonusDegats(fiche.caracs.AGI))}</strong>
-            </span>
-          </span>
+        <div className="carte-carac calculee" title="Bonus aux dégâts des armes de FOR">
+          <span className="nom-jet">Bonus FOR</span>
+          <span className="valeur-calculee">{signe(bonusDegats(fiche.caracs.FOR))}</span>
+        </div>
+        <div className="carte-carac calculee" title="Bonus aux dégâts des armes d'AGI">
+          <span className="nom-jet">Bonus AGI</span>
+          <span className="valeur-calculee">{signe(bonusDegats(fiche.caracs.AGI))}</span>
         </div>
       </section>
 
-      <section>
-        <h3>Compétences</h3>
-        <p className="discret petit">
-          {modifiable ? "Clique sur une compétence pour lancer le dé. " : ""}
-          Un niveau vide vaut la chance de base (en gris).
-        </p>
-        <div className="fiche-competences">
-          <ul>
-            {competencesGenerales.map((c) => (
-              <LigneCompetence key={c.id} c={c} fiche={fiche} lancer={lanceur} modifier={modifier} />
-            ))}
-          </ul>
-          <div>
-            <h4>Compétences d'armes</h4>
-            <ul>
-              {competencesArmes.map((c) => (
-                <LigneCompetence key={c.id} c={c} fiche={fiche} lancer={lanceur} modifier={modifier} />
-              ))}
+      <div className="fiche-colonnes">
+        {/* Gauche : ce qu'on lance. */}
+        <div className="fiche-colonne">
+          <section className="carte fiche-bloc">
+            <div className="fiche-bloc-titre">
+              <h3>Compétences</h3>
+              <span className="discret petit">✨ = progression · vide = chance de base</span>
+            </div>
+            <ul className="liste-competences">
+              {generales.filter((c) => repliGenerales.visibles(c.id)).map(ligneCompetence)}
+              {boutonRepli(repliGenerales)}
+            </ul>
+            <h4>Armes</h4>
+            <ul className="liste-competences">
+              {armes.filter((c) => repliArmes.visibles(c.id)).map(ligneCompetence)}
+              {boutonRepli(repliArmes)}
             </ul>
             <h4>Écoles de magie</h4>
-            <ul>
+            <ul className="liste-competences">
               {fiche.ecoles.map((e) => (
-                <li key={e.id} className="ligne-competence">
-                  <BoutonJet cible={{ type: "ecole", id: e.id }} titre={`Lancer ${e.nom} (${e.niveau})`} lancer={lanceur}>
-                    {e.nom}
-                  </BoutonJet>
-                  {etatGenant(fiche, "INT") && <span className="marque-fleau">fléau</span>}
-                  <span className="carac-competence">INT</span>
-                  <ChampNombre
-                    label={e.nom}
-                    valeur={e.niveau}
-                    min={NIVEAU_MIN}
-                    max={NIVEAU_MAX}
-                    desactive={!modifiable}
-                    surValider={(n) =>
-                      n !== null && modifier({ champ: "ecole", id: e.id, nom: e.nom, niveau: n })
-                    }
-                  />
-                  {modifiable && (
-                    <button
-                      type="button"
-                      className="lien"
-                      aria-label={`Retirer ${e.nom}`}
-                      onClick={() => modifier({ champ: "retirerEcole", id: e.id })}
-                    >
-                      ✕
-                    </button>
-                  )}
-                </li>
+                <LigneCompetence
+                  key={e.id}
+                  id={e.id}
+                  nom={e.nom}
+                  carac="INT"
+                  niveau={e.niveau}
+                  base={false}
+                  cible={{ type: "ecole", id: e.id }}
+                  fiche={fiche}
+                  lancer={lanceur}
+                  modifier={modifier}
+                  surNiveau={(n) => n !== null && modifier({ champ: "ecole", id: e.id, nom: e.nom, niveau: n })}
+                  retirer={modifiable ? () => modifier({ champ: "retirerEcole", id: e.id }) : undefined}
+                />
               ))}
             </ul>
             {fiche.ecoles.length === 0 && !modifiable && <p className="discret petit">Aucune.</p>}
@@ -499,51 +618,107 @@ function FicheVue(props: {
                   aria-label="Niveau"
                   className="champ-nombre"
                 />
-                <button
-                  type="submit"
-                  className="secondaire"
-                  disabled={nouvelleEcole.trim() === "" || niveauEcole === ""}
-                >
+                <button type="submit" className="secondaire" disabled={nouvelleEcole.trim() === "" || niveauEcole === ""}>
                   Ajouter
                 </button>
               </form>
             )}
-          </div>
-        </div>
-      </section>
+          </section>
 
-      <section className="encadre fiche-heroiques">
-        <span className="titre-heroiques">Capacités héroïques suivies par l'outil</span>
-        {HEROIQUES.map((h) => (
-          <span key={h.id} className="ligne-heroique">
-            <Bascule
-              actif={fiche.heroiques.includes(h.id)}
-              desactive={!modifiable}
-              surChangement={(a) => modifier({ champ: "heroique", id: h.id, actif: a })}
-            >
-              🎖 {h.nom}
-            </Bascule>
-            <span className="discret petit">{h.effet}</span>
-          </span>
-        ))}
-        <span className="discret petit">Les autres capacités s'écrivent dans « Capacités et sorts ».</span>
-      </section>
-
-      <section className="fiche-textes">
-        {TEXTES.map((t) => (
-          <label key={t.id}>
-            <span>{t.nom}</span>
+          <section className="carte fiche-bloc">
+            <h3>Capacités et sorts</h3>
             <ChampTexte
-              label={t.nom}
-              valeur={fiche.textes[t.id]}
+              label="Capacités et sorts"
+              valeur={fiche.textes.capacites}
               max={TEXTE_LONG_MAX}
               multiligne
               desactive={!modifiable}
-              surValider={(v) => modifier({ champ: "texte", id: t.id, valeur: v })}
+              placeholder={modifiable ? "Capacité innée, capacités héroïques, sorts et tours de magie…" : ""}
+              surValider={(v) => modifier({ champ: "texte", id: "capacites", valeur: v })}
             />
-          </label>
-        ))}
-      </section>
+            <div className="ligne-heroique">
+              <span className="discret petit">Suivies par l'outil :</span>
+              {HEROIQUES.map((h) => (
+                <Bascule
+                  key={h.id}
+                  actif={fiche.heroiques.includes(h.id)}
+                  desactive={!modifiable}
+                  aide={`${h.nom} : ${h.effet}`}
+                  surChangement={(a) => modifier({ champ: "heroique", id: h.id, actif: a })}
+                >
+                  {h.nom}
+                </Bascule>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        {/* Droite : ce qu'on porte. */}
+        <div className="fiche-colonne">
+          {(
+            [
+              ["armes", "Armes et armure", "Armes à portée de main (3 au plus), armure, heaume…"],
+              ["inventaire", "Inventaire", "Un objet par ligne ; souvenir et objets minuscules à part…"],
+            ] as const
+          ).map(([id, titre, aide]) => (
+            <section key={id} className="carte fiche-bloc">
+              <h3>{titre}</h3>
+              <ChampTexte
+                label={titre}
+                valeur={fiche.textes[id]}
+                max={TEXTE_LONG_MAX}
+                multiligne
+                desactive={!modifiable}
+                placeholder={modifiable ? aide : ""}
+                surValider={(v) => modifier({ champ: "texte", id, valeur: v })}
+              />
+            </section>
+          ))}
+
+          <section className="carte fiche-bloc">
+            <div className="fiche-bloc-titre">
+              <h3>Bourse</h3>
+              <span className="discret" title="Valeur totale en pièces d'argent (1 PO = 10 PA, 1 PA = 10 PC)">
+                = {totalPa.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} PA
+              </span>
+            </div>
+            <div className="bourse">
+              {(
+                [
+                  ["or", "PO", "Pièces d'or"],
+                  ["argent", "PA", "Pièces d'argent"],
+                  ["cuivre", "PC", "Pièces de cuivre"],
+                ] as const
+              ).map(([piece, sigle, nomPiece]) => (
+                <label key={piece} className="piece">
+                  <ChampNombre
+                    label={nomPiece}
+                    valeur={fiche.bourse[piece]}
+                    min={0}
+                    max={PIECES_MAX}
+                    chiffres={5}
+                    desactive={!modifiable}
+                    surValider={(n) => modifier({ champ: "bourse", piece, valeur: n ?? 0 })}
+                  />
+                  <span>{sigle}</span>
+                </label>
+              ))}
+            </div>
+          </section>
+
+          <section className="carte fiche-bloc">
+            <h3>Notes</h3>
+            <ChampTexte
+              label="Notes"
+              valeur={fiche.textes.notes}
+              max={TEXTE_LONG_MAX}
+              multiligne
+              desactive={!modifiable}
+              surValider={(v) => modifier({ champ: "texte", id: "notes", valeur: v })}
+            />
+          </section>
+        </div>
+      </div>
     </div>
   );
 }
@@ -554,14 +729,19 @@ export function Fiches({ moiId, estMj }: { moiId: number; estMj: boolean }) {
   const [choisie, setChoisie] = useState<number | null>(null);
 
   if (fiches === null) return null;
-  const nomJoueur = (id: number) => presents?.find((p) => p.id === id)?.nom ?? null;
+  const present = (id: number) => presents?.find((p) => p.id === id);
+  const nomJoueur = (id: number) => present(id)?.nom ?? null;
+  const connecte = (id: number) => present(id)?.connecte === true;
 
-  // Le joueur voit d'abord sa propre fiche.
+  // Les personnages des joueurs connectés d'abord (à gauche), puis par nom.
   const ordonnees = [...fiches].sort(
-    (a, b) => Number(b.joueurId === moiId) - Number(a.joueurId === moiId) || a.joueurId - b.joueurId,
+    (a, b) =>
+      Number(connecte(b.joueurId)) - Number(connecte(a.joueurId)) ||
+      nomFiche(a, nomJoueur(a.joueurId)).localeCompare(nomFiche(b, nomJoueur(b.joueurId)), "fr"),
   );
+  // Un joueur ouvre d'abord sa propre fiche.
   const active =
-    ordonnees.find((f) => f.joueurId === choisie) ?? ordonnees[0] ?? null;
+    ordonnees.find((f) => f.joueurId === choisie) ?? ordonnees.find((f) => f.joueurId === moiId) ?? ordonnees[0] ?? null;
 
   return (
     <div className="fiches defile">
@@ -579,8 +759,10 @@ export function Fiches({ moiId, estMj }: { moiId: number; estMj: boolean }) {
                 role="tab"
                 aria-selected={f.joueurId === active?.joueurId}
                 className={f.joueurId === active?.joueurId ? "onglet actif" : "onglet"}
+                title={connecte(f.joueurId) ? "Joueur connecté" : "Joueur absent"}
                 onClick={() => setChoisie(f.joueurId)}
               >
+                <span className={connecte(f.joueurId) ? "pastille-presence connecte" : "pastille-presence"} aria-hidden="true" />
                 {nomFiche(f, nomJoueur(f.joueurId))}
                 {f.joueurId === moiId && <span className="discret"> (toi)</span>}
               </button>

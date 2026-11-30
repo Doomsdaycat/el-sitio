@@ -4,6 +4,8 @@ import { randomInt } from "node:crypto";
 import {
   appliquerJetMort,
   appliquerModification,
+  cleProgression,
+  cocherProgression,
   ErreurFiche,
   etatGenant,
   preparerJetFiche,
@@ -57,6 +59,23 @@ function nettoyerLibelle(brut: unknown): string | null {
   if (typeof brut !== "string") return null;
   const libelle = brut.normalize("NFC").replace(/\s+/g, " ").trim().slice(0, LIBELLE_MAX);
   return libelle === "" ? null : libelle;
+}
+
+/**
+ * Marqueur de progression (règle du livre) : un jet de compétence qui tombe sur un dragon ou un
+ * démon coche cette compétence sur la fiche du personnage. La compétence est reconnue à son nom
+ * (libellé du jet). Pas pour un jet secret, qui trahirait son résultat.
+ */
+function progressionSiBesoin(io: Io, partieId: number, entree: EntreeJournal): void {
+  const r = entree.resultat;
+  if (r?.type !== "competence" || !(r.dragon || r.demon) || r.contreLaMort || entree.secret) return;
+  const joueurId = joueurConcerne(entree);
+  const fiche = joueurId !== null ? lireFiche(partieId, joueurId) : undefined;
+  const cle = fiche ? cleProgression(fiche, entree.libelle) : null;
+  if (!fiche || !cle || fiche.progression.includes(cle)) return;
+  const apres = cocherProgression(fiche, cle);
+  enregistrerFiche(partieId, apres);
+  diffuserFiche(io, partieId, apres);
 }
 
 export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number): void {
@@ -134,6 +153,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       ouverte: opposition?.ouverte ?? false,
     });
     diffuserEntree(io, partieId, entree);
+    progressionSiBesoin(io, partieId, entree);
   }
 
   socket.on(
@@ -325,6 +345,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
         enregistrerFiche(partieId, avecEtat);
         diffuserFiche(io, partieId, avecEtat);
       }
+      progressionSiBesoin(io, partieId, tentative);
       return { ok: true };
     }),
   );

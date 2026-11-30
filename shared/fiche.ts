@@ -90,6 +90,11 @@ export const NIVEAU_MAX = 18;
 export const TEXTE_COURT_MAX = 60;
 export const TEXTE_LONG_MAX = 5000;
 export const ECOLES_MAX = 6;
+/** Apparence et faiblesse : une phrase. */
+export const PHRASE_MAX = 200;
+export const PIECES_MAX = 99999;
+export const MAX_FIXE_MIN = 1;
+export const MAX_FIXE_MAX = 60;
 
 /** École de magie : compétence secondaire (INT), sans chance de base. */
 /**
@@ -128,6 +133,25 @@ export interface Fiche {
   jetsMort: { reussites: number; echecs: number };
   /** Trois jets contre la mort ratés : le personnage est mort. */
   decede: boolean;
+  /** Une phrase qui décrit le personnage (sous son nom, en italique). */
+  apparence: string;
+  faiblesse: string;
+  /** Pièces d'or, d'argent et de cuivre (1 PO = 10 PA, 1 PA = 10 PC). */
+  bourse: Bourse;
+  /** Maximum de PS et de PV choisi à la main (Robustesse, Concentration) ; null = CON ou VOL. */
+  psMaxFixe: number | null;
+  pvMaxFixe: number | null;
+  /**
+   * Marqueurs de progression : compétences (id) et écoles de magie (id) cochées. Cochés à la main,
+   * ou par le serveur quand un jet de la compétence tombe sur un dragon ou un démon.
+   */
+  progression: string[];
+}
+
+export interface Bourse {
+  or: number;
+  argent: number;
+  cuivre: number;
 }
 
 export function ficheVide(joueurId: number): Fiche {
@@ -147,6 +171,12 @@ export function ficheVide(joueurId: number): Fiche {
     heroiques: [],
     jetsMort: { reussites: 0, echecs: 0 },
     decede: false,
+    apparence: "",
+    faiblesse: "",
+    bourse: { or: 0, argent: 0, cuivre: 0 },
+    psMaxFixe: null,
+    pvMaxFixe: null,
+    progression: [],
   };
 }
 
@@ -156,8 +186,26 @@ export const possede = (f: Fiche | undefined, id: IdHeroique): boolean => !!f?.h
 // ---------------------------------------------------------------------------
 // Valeurs calculées (règles du livre, chapitre 2)
 
-export const psMax = (f: Fiche): number => f.caracs.CON;
-export const pvMax = (f: Fiche): number => f.caracs.VOL;
+export const psMax = (f: Fiche): number => f.psMaxFixe ?? f.caracs.CON;
+export const pvMax = (f: Fiche): number => f.pvMaxFixe ?? f.caracs.VOL;
+
+/** Valeur de la bourse en pièces de cuivre (1 PO = 10 PA = 100 PC). */
+export const valeurBourse = (b: Bourse): number => b.or * 100 + b.argent * 10 + b.cuivre;
+
+/** Compétence ou école de magie dont le nom est ce libellé (casse et accents ignorés), ou null. */
+export function cleProgression(f: Fiche, libelle: string | null): string | null {
+  if (!libelle) return null;
+  const simple = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+  const cherche = simple(libelle);
+  const competence = COMPETENCES.find((c) => simple(c.nom) === cherche);
+  if (competence) return competence.id;
+  return f.ecoles.find((e) => simple(e.nom) === cherche)?.id ?? null;
+}
+
+/** La fiche avec ce marqueur de progression coché (inchangée s'il l'était déjà). */
+export function cocherProgression(f: Fiche, cle: string): Fiche {
+  return f.progression.includes(cle) ? f : { ...f, progression: [...f.progression, cle] };
+}
 
 /** Chance de base d'une compétence selon la caractéristique : 3, 4, 5, 6 ou 7. */
 export function chanceDeBase(valeurCarac: number): number {
@@ -221,6 +269,11 @@ export type ModificationFiche =
   | { champ: "retirerEcole"; id: string }
   | { champ: "texte"; id: IdTexte; valeur: string }
   | { champ: "heroique"; id: IdHeroique; actif: boolean }
+  | { champ: "apparence" | "faiblesse"; valeur: string }
+  | { champ: "bourse"; piece: keyof Bourse; valeur: number }
+  /** null : le maximum revient à la CON (PS) ou à la VOL (PV). */
+  | { champ: "psMax" | "pvMax"; valeur: number | null }
+  | { champ: "progression"; id: string; actif: boolean }
   /** À 0 PS : un échec automatique (dégâts reçus), ou correction du MJ (remise à zéro, décès annulé). */
   | { champ: "mortDegats" }
   | { champ: "mortRemiseAZero" };
@@ -339,7 +392,35 @@ export function appliquerModification(
     }
     case "retirerEcole":
       f.ecoles = f.ecoles.filter((e) => e.id !== m.id);
+      f.progression = f.progression.filter((cle) => cle !== m.id);
       break;
+    case "apparence":
+    case "faiblesse":
+      f[m.champ] = texte(m.valeur, PHRASE_MAX, m.champ === "apparence" ? "Apparence" : "Faiblesse")
+        .replace(/\s+/g, " ")
+        .trim();
+      break;
+    case "bourse": {
+      if (!["or", "argent", "cuivre"].includes(m.piece)) throw new ErreurFiche("Pièce inconnue.");
+      f.bourse[m.piece] = entier(m.valeur, 0, PIECES_MAX, "Pièces");
+      break;
+    }
+    case "psMax":
+    case "pvMax": {
+      const fixe = m.valeur === null ? null : entier(m.valeur, MAX_FIXE_MIN, MAX_FIXE_MAX, "Maximum");
+      if (m.champ === "psMax") f.psMaxFixe = fixe;
+      else f.pvMaxFixe = fixe;
+      f.psActuels = Math.min(f.psActuels, psMax(f));
+      f.pvActuels = Math.min(f.pvActuels, pvMax(f));
+      break;
+    }
+    case "progression": {
+      const connue = COMPETENCES.some((c) => c.id === m.id) || f.ecoles.some((e) => e.id === m.id);
+      if (!connue) throw new ErreurFiche("Compétence inconnue.");
+      const sans = f.progression.filter((cle) => cle !== m.id);
+      f.progression = m.actif === true ? [...sans, m.id] : sans;
+      break;
+    }
     case "texte": {
       if (!TEXTES.some((t) => t.id === m.id)) throw new ErreurFiche("Zone de texte inconnue.");
       f.textes[m.id] = texte(m.valeur, TEXTE_LONG_MAX, "Texte");

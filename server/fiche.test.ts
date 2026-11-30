@@ -9,6 +9,9 @@ import {
   deplacement,
   ErreurFiche,
   appliquerJetMort,
+  cleProgression,
+  cocherProgression,
+  valeurBourse,
   ficheVide,
   sauverLaVie,
   possede,
@@ -202,5 +205,54 @@ describe("Jets contre la mort", () => {
 
   it("pas de jet contre la mort au-dessus de 0 PS", () => {
     assert.throws(() => appliquerJetMort(ficheVide(1), jet(true), () => 1), ErreurFiche);
+  });
+});
+
+describe("Fiche F1 : maximums, bourse, apparence, progression", () => {
+  it("maximum de PS et de PV fixé à la main, puis rendu à la CON et à la VOL", () => {
+    let f = modifier(ficheVide(1), { champ: "psMax", valeur: 14 }, { champ: "ps", valeur: 14 });
+    assert.equal(psMax(f), 14);
+    assert.equal(f.psActuels, 14);
+    f = modifier(f, { champ: "psMax", valeur: null });
+    assert.equal(psMax(f), 10);
+    assert.equal(f.psActuels, 10, "les PS actuels redescendent au nouveau maximum");
+    f = modifier(f, { champ: "pvMax", valeur: 6 });
+    assert.equal(pvMax(f), 6);
+    assert.equal(f.pvActuels, 6);
+    assert.throws(() => modifier(f, { champ: "psMax", valeur: 0 }), ErreurFiche);
+  });
+
+  it("bourse : pièces entières, valeur totale en cuivre", () => {
+    const f = modifier(ficheVide(1), { champ: "bourse", piece: "or", valeur: 2 }, { champ: "bourse", piece: "argent", valeur: 13 }, { champ: "bourse", piece: "cuivre", valeur: 10 });
+    assert.equal(valeurBourse(f.bourse), 340);
+    assert.throws(() => modifier(f, { champ: "bourse", piece: "argent", valeur: -1 }), ErreurFiche);
+    assert.throws(() => modifier(f, { champ: "bourse", piece: "platine" as "or", valeur: 1 }), ErreurFiche);
+  });
+
+  it("apparence et faiblesse : une phrase, espaces nettoyés", () => {
+    const f = modifier(ficheVide(1), { champ: "apparence", valeur: "  Une   cicatrice  " }, { champ: "faiblesse", valeur: "Peur du noir" });
+    assert.equal(f.apparence, "Une cicatrice");
+    assert.equal(f.faiblesse, "Peur du noir");
+    assert.throws(() => modifier(f, { champ: "apparence", valeur: "x".repeat(201) }), ErreurFiche);
+  });
+
+  it("progression : cocher, décocher, et l'école retirée perd son marqueur", () => {
+    let f = modifier(ficheVide(1), { champ: "ajouterEcole", nom: "Animisme", niveau: 10 });
+    f = modifier(f, { champ: "progression", id: "discretion", actif: true }, { champ: "progression", id: "e1", actif: true });
+    assert.deepEqual(f.progression, ["discretion", "e1"]);
+    f = modifier(f, { champ: "progression", id: "discretion", actif: false }, { champ: "retirerEcole", id: "e1" });
+    assert.deepEqual(f.progression, []);
+    assert.throws(() => modifier(f, { champ: "progression", id: "inconnue", actif: true }), ErreurFiche);
+  });
+
+  it("le libellé d'un jet retrouve sa compétence (casse et accents ignorés)", () => {
+    const f = modifier(ficheVide(1), { champ: "ajouterEcole", nom: "Élémentalisme", niveau: 10 });
+    assert.equal(cleProgression(f, "Discrétion"), "discretion");
+    assert.equal(cleProgression(f, "  chasse et PECHE "), "chasse-peche");
+    assert.equal(cleProgression(f, "elementalisme"), "e1");
+    assert.equal(cleProgression(f, "Force (FOR)"), null, "un jet de caractéristique ne compte pas");
+    assert.equal(cleProgression(f, null), null);
+    const cochee = cocherProgression(f, "discretion");
+    assert.deepEqual(cocherProgression(cochee, "discretion").progression, ["discretion"]);
   });
 });

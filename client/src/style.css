@@ -35,6 +35,10 @@
   --ok: #6fbf73;
   --attente: #e0b04f;
   --erreur: #d9645a;
+  /* Points de volonté : bleu clair, façon mana. */
+  --mana: #7cc4e8;
+  /* Or clair de la carte (couleurs.ts), pour l'éveil des marqueurs de progression. */
+  --or-clair: #f3d58f;
   /* Couleurs complémentaires (voir docs/design-system/couleurs.md). */
   --accent-voile-leger: rgba(164, 184, 102, 0.06);
   --accent-voile: rgba(164, 184, 102, 0.16);
@@ -855,7 +859,7 @@ select option {
 
 .fiche {
   display: grid;
-  gap: var(--esp-6);
+  gap: var(--esp-5);
 }
 
 .fiche h3 {
@@ -865,23 +869,14 @@ select option {
 }
 
 .fiche h4 {
-  font-size: var(--texte-m);
+  font-size: var(--texte-s);
+  font-weight: normal;
   color: var(--discret);
-  margin: var(--esp-5) 0 var(--esp-3);
+  margin: var(--esp-5) 0 var(--esp-2);
 }
 
 .petit {
   font-size: var(--texte-s);
-}
-
-.fiche label {
-  display: grid;
-  gap: var(--esp-2);
-}
-
-.fiche label > span {
-  font-size: var(--texte-s);
-  color: var(--discret);
 }
 
 .fiche input:disabled,
@@ -891,13 +886,171 @@ select option {
   cursor: default;
 }
 
-.fiche-identite {
-  display: grid;
-  /* Autant de colonnes que la place le permet ; les champs passent à la ligne sinon. */
-  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-  gap: var(--esp-5);
+/* La fiche s'adapte à sa propre largeur (voir la fin de cette section). */
+.fiches {
+  container: fiche / inline-size;
 }
 
+/* Onglets des personnages : pastille verte si le joueur est connecté. */
+.pastille-presence {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: var(--esp-3);
+  border-radius: 50%;
+  background: var(--bordure);
+  vertical-align: middle;
+}
+
+.pastille-presence.connecte {
+  background: var(--ok);
+}
+
+/* En-tête : médaillon, nom et identité, jauges. */
+.fiche-entete {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(13rem, 16rem);
+  gap: var(--esp-5) var(--esp-6);
+  align-items: start;
+  margin: 0;
+}
+
+.medaillon {
+  display: grid;
+  place-items: center;
+  width: 3.75rem;
+  height: 3.75rem;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  color: var(--accent);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: var(--texte-xl);
+}
+
+.fiche-qui {
+  display: grid;
+  gap: var(--esp-3);
+  min-width: 0;
+}
+
+/* Champs de l'en-tête : ils ressemblent à du texte, le cadre n'apparaît qu'au survol. */
+.fiche-entete input,
+.fiche-entete select {
+  border-color: transparent;
+  background-color: transparent;
+}
+
+.fiche-entete input:not(:disabled):hover,
+.fiche-entete select:not(:disabled):hover,
+.fiche-entete input:focus {
+  border-color: var(--bordure);
+}
+
+.fiche-nom input {
+  width: 100%;
+  padding: 0 var(--esp-3);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: var(--texte-xl);
+}
+
+.fiche-identite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.fiche .fiche-identite select {
+  width: auto;
+  padding-top: var(--esp-1);
+  padding-bottom: var(--esp-1);
+  color: var(--discret);
+}
+
+.fiche-apparence input {
+  width: 100%;
+  padding: var(--esp-1) var(--esp-3);
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+}
+
+.fiche-faiblesse {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  font-size: var(--texte-s);
+}
+
+.fiche-faiblesse > span {
+  padding-left: var(--esp-3);
+  color: var(--discret);
+}
+
+.fiche-faiblesse input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--esp-1) var(--esp-3);
+}
+
+.fiche-jauges {
+  display: grid;
+  gap: var(--esp-4);
+}
+
+.jauge {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+.jauge-sigle {
+  width: 1.6rem;
+  font-weight: 700;
+}
+
+.jauge button {
+  width: 1.8rem;
+  padding: var(--esp-1) 0;
+}
+
+.jauge-barre {
+  flex: 1;
+  height: 0.6rem;
+  border-radius: var(--arrondi-pilule);
+  background: var(--fond);
+  overflow: hidden;
+}
+
+.jauge-barre > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--arrondi-pilule);
+  background: var(--erreur);
+}
+
+.jauge.pv .jauge-barre > span {
+  background: var(--mana);
+}
+
+.jauge-chiffre {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.jauge-chiffre.vide {
+  color: var(--erreur);
+}
+
+.jauge-chiffre .champ-nombre.max {
+  width: 2.4rem;
+  padding: var(--esp-1);
+  text-decoration: underline dotted;
+}
+
+/* Caractéristiques : six cartes avec leur état, puis trois valeurs calculées. */
 .fiche-caracs {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
@@ -907,15 +1060,26 @@ select option {
 .carte-carac {
   display: grid;
   justify-items: center;
+  align-content: start;
   gap: var(--esp-2);
   padding: var(--esp-4) var(--esp-2);
   border: 1px solid var(--bordure);
   border-radius: var(--arrondi-m);
-  background: var(--fond);
+  background: var(--fond-carte);
 }
 
 .carte-carac.genee {
   border-color: var(--erreur);
+}
+
+.carte-carac.calculee {
+  background: transparent;
+}
+
+.valeur-calculee {
+  font-size: var(--texte-xl);
+  font-weight: 700;
+  padding: var(--esp-2) 0;
 }
 
 .champ-nombre {
@@ -935,76 +1099,55 @@ select option {
   color: var(--discret);
 }
 
-.fiche-derivees {
+/* Deux colonnes : ce qu'on lance, ce qu'on porte. */
+.fiche-colonnes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: var(--esp-5);
+  align-items: start;
+}
+
+.fiche-colonne {
+  display: grid;
+  gap: var(--esp-5);
+  min-width: 0;
+}
+
+.fiche-bloc {
+  margin: 0;
+}
+
+.fiche-bloc textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.fiche-bloc-titre {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   gap: var(--esp-4);
 }
 
-.jauge {
-  display: grid;
-  gap: var(--esp-3);
-  padding: var(--esp-4) var(--esp-5);
-  border: 1px solid var(--bordure);
-  border-radius: var(--arrondi-m);
-}
-
-.jauge-nom {
-  font-size: var(--texte-s);
-  color: var(--discret);
-  /* « Points de volonté (PV) » reste sur une seule ligne. */
-  white-space: nowrap;
-}
-
-.bonus-degats {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--esp-6);
-}
-
-.bonus-degats > span {
-  white-space: nowrap;
-}
-
-.jauge-valeurs {
-  display: flex;
-  align-items: center;
-  gap: var(--esp-4);
-}
-
-.jauge-valeurs button {
-  width: 2rem;
-  padding: var(--esp-1) 0;
-}
-
-.jauge-chiffre {
-  font-size: var(--texte-xl);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.jauge-chiffre.vide {
-  color: var(--erreur);
-}
-
-.fiche-competences {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 0 var(--esp-8);
-}
-
-.fiche-competences ul {
+.liste-competences {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: var(--esp-2);
 }
 
 .ligne-competence {
   display: flex;
   align-items: center;
   gap: var(--esp-3);
+  margin: 0 calc(-1 * var(--esp-3));
+  padding: var(--esp-1) var(--esp-3);
+  border-radius: var(--arrondi-m);
+}
+
+/* Survol : on voit que la compétence se lance d'un clic. */
+.ligne-competence.lancable:hover {
+  background: var(--accent-voile);
 }
 
 .ligne-competence .champ-nombre {
@@ -1016,18 +1159,35 @@ select option {
   background: none;
   border: none;
   border-radius: var(--arrondi-s);
-  padding: var(--esp-1) var(--esp-3);
+  padding: var(--esp-1) var(--esp-2);
   text-align: left;
 }
 
 .bouton-jet:hover,
-.bouton-jet:focus-visible {
-  color: var(--accent-texte);
-  background: var(--accent);
+.bouton-jet:focus-visible,
+.ligne-competence.lancable:hover .bouton-jet {
+  color: var(--accent);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.carte-carac .bouton-jet,
+.carte-carac .nom-jet {
+  font-weight: 700;
+}
+
+.indice-lancer {
+  font-size: var(--texte-xs);
+  color: var(--accent);
+  opacity: 0;
+}
+
+.ligne-competence.lancable:hover .indice-lancer {
+  opacity: 1;
 }
 
 .nom-jet {
-  padding: var(--esp-1) var(--esp-3);
+  padding: var(--esp-1) var(--esp-2);
 }
 
 .carac-competence {
@@ -1035,12 +1195,37 @@ select option {
   color: var(--discret);
 }
 
-.marque-fleau {
-  font-size: var(--texte-xs);
-  padding: 0 var(--esp-3);
-  border-radius: var(--arrondi-pilule);
-  color: var(--texte-sur-danger);
-  background: var(--erreur);
+/* Marqueur de progression : une étincelle éteinte, qui s'éveille quand elle est cochée. */
+button.progression {
+  flex-shrink: 0;
+  width: 1.5rem;
+  padding: 0;
+  background: none;
+  border: none;
+  font-size: var(--texte-m);
+  line-height: 1;
+  filter: grayscale(1);
+  opacity: 0.3;
+  transition: opacity 0.2s, filter 0.2s, transform 0.2s;
+}
+
+button.progression:not(:disabled):hover {
+  opacity: 0.7;
+}
+
+button.progression.actif {
+  filter: drop-shadow(0 0 4px var(--or-clair));
+  opacity: 1;
+  transform: scale(1.15);
+}
+
+button.progression:disabled {
+  cursor: default;
+}
+
+.repli-competences {
+  margin: var(--esp-2) 0 0 var(--esp-2);
+  font-size: var(--texte-s);
 }
 
 .ajout-ecole {
@@ -1054,22 +1239,41 @@ select option {
   min-width: 0;
 }
 
-/* Capacités héroïques que l'outil connaît (cases à cocher). */
-.fiche-heroiques {
-  display: grid;
+.ligne-heroique {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--esp-3);
-  margin-bottom: var(--esp-5);
+  margin-top: var(--esp-4);
 }
 
-.titre-heroiques {
-  font-size: var(--texte-s);
-  color: var(--discret);
+.bourse {
+  display: flex;
+  gap: var(--esp-4);
 }
 
-.fiche-textes {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: var(--esp-5);
+.bourse .piece {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.bourse .champ-nombre {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+
+/* Fiche étroite : en-tête sur deux lignes, jauges en dessous. */
+@container fiche (max-width: 40rem) {
+  .fiche-entete {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .fiche-jauges {
+    grid-column: 1 / -1;
+  }
 }
 
 textarea {
@@ -2012,8 +2216,7 @@ button.nom-depliable {
 .fiche,
 .fiche > section,
 .fiche label,
-.fiche-caracs > *,
-.fiche-derivees > * {
+.fiche-caracs > * {
   min-width: 0;
 }
 

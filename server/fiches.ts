@@ -18,6 +18,12 @@ function completer(joueurId: number, brute: Partial<Fiche>): Fiche {
     heroiques: Array.isArray(brute.heroiques) ? brute.heroiques : [],
     jetsMort: { reussites: Number(brute.jetsMort?.reussites ?? 0), echecs: Number(brute.jetsMort?.echecs ?? 0) },
     decede: brute.decede === true,
+    apparence: typeof brute.apparence === "string" ? brute.apparence : "",
+    faiblesse: typeof brute.faiblesse === "string" ? brute.faiblesse : "",
+    bourse: { ...vide.bourse, ...brute.bourse },
+    psMaxFixe: typeof brute.psMaxFixe === "number" ? brute.psMaxFixe : null,
+    pvMaxFixe: typeof brute.pvMaxFixe === "number" ? brute.pvMaxFixe : null,
+    progression: Array.isArray(brute.progression) ? brute.progression : [],
   };
 }
 
