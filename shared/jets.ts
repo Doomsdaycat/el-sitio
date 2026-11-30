@@ -38,6 +38,8 @@ export interface ResultatCompetence {
   demon: boolean;
   /** Jet lancé depuis la fiche : état qui a ajouté un fléau (compté dans `fleaux`). */
   fleauEtat?: IdEtat | null;
+  /** Jet lancé depuis la fiche : armure ou heaume portés qui ont ajouté un fléau chacun. */
+  fleauxEquipement?: string[];
   /** Jet contre la mort (contre la CON, à 0 PS) : on ne peut pas forcer la chance ; compte après ce jet. */
   contreLaMort?: { reussites: number; echecs: number; issue: "sauve" | "mort" | null; psRendus: number | null } | null;
 }

@@ -23,7 +23,16 @@ import {
   TEXTE_COURT_MAX,
   TEXTE_LONG_MAX,
   HEROIQUES,
+  ARMES_EN_MAIN_MAX,
+  ARMES_MAX,
   encombrement,
+  FLEAU_DISTANCE,
+  fleauxEquipement,
+  forceArme,
+  indiceArmure,
+  protectionVide,
+  type Arme,
+  type Protection,
   MAX_FIXE_MAX,
   OBJETS_MAX,
   POIDS_MAX,
@@ -42,6 +51,7 @@ import type { Reponse } from "../../shared/messages.ts";
 import { socket } from "./connexion.ts";
 import { apresJet, useEtat } from "./etat.ts";
 import { Bascule } from "./Bascule.tsx";
+import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import { JetsMort } from "./JetsMort.tsx";
 
 // ---------------------------------------------------------------------------
@@ -222,6 +232,8 @@ function LigneCompetence(p: {
 }) {
   const { fiche, lancer } = p;
   const etat = etatGenant(fiche, p.carac);
+  const equipement = fleauxEquipement(fiche, p.id);
+  const raisons = [...(etat ? [`état ${ETATS.find((e) => e.id === etat)?.nom}`] : []), ...equipement];
   return (
     <li className={lancer ? "ligne-competence lancable" : "ligne-competence"}>
       <Progression
@@ -234,9 +246,9 @@ function LigneCompetence(p: {
         {p.nom}
       </BoutonJet>
       {lancer && <span className="indice-lancer">lancer</span>}
-      {etat && (
-        <span className="etiquette danger" title={`Fléau : ${ETATS.find((e) => e.id === etat)?.nom}`}>
-          fléau
+      {raisons.length > 0 && (
+        <span className="etiquette danger" title={`Fléau : ${raisons.join(", ")}`}>
+          {raisons.length > 1 ? `${raisons.length} fléaux` : "fléau"}
         </span>
       )}
       <span className="carac-competence">{p.carac}</span>
@@ -321,6 +333,346 @@ function useRepli(fiche: Fiche, ids: string[]): { visibles: (id: string) => bool
     deplie: deplie && travaillees.length > 0,
     basculer: () => setDeplie((d) => !d),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Armes et armure (F3) : saisies à la main (le livre ne va pas dans le dépôt public)
+
+const COMPETENCES_ARMES = COMPETENCES.filter((c) => c.arme);
+/** Compétences gênées le plus souvent par les armures et heaumes du livre, proposées en premier. */
+const FLEAUX_COURANTS = ["acrobatie", "discretion", "esquive", "intuition", FLEAU_DISTANCE];
+const nomFleau = (id: string) => (id === FLEAU_DISTANCE ? "Attaques à distance" : COMPETENCES.find((c) => c.id === id)?.nom ?? id);
+
+type BrouillonArme = Omit<Arme, "id" | "enMain"> & { id?: string };
+const armeVide = (): BrouillonArme => ({
+  nom: "",
+  competence: "epees",
+  degats: "",
+  portee: "2",
+  solidite: null,
+  forRequise: null,
+  traits: "",
+  sansBonus: false,
+});
+
+/** Nombre facultatif tapé dans un champ : vide = null. */
+const nombreOuNull = (texte: string): number | null => (texte.trim() === "" ? null : Number(texte));
+
+function FormulaireArme(p: { depart: BrouillonArme; surEnregistrer: (a: BrouillonArme) => void; surAnnuler: () => void }) {
+  const [a, setA] = useState(p.depart);
+  const [solidite, setSolidite] = useState(a.solidite === null ? "" : String(a.solidite));
+  const [forRequise, setForRequise] = useState(a.forRequise === null ? "" : String(a.forRequise));
+  const champ = (cle: keyof BrouillonArme) => (e: { target: { value: string } }) => setA({ ...a, [cle]: e.target.value });
+  return (
+    <form
+      className="formulaire-arme"
+      onSubmit={(e) => {
+        e.preventDefault();
+        p.surEnregistrer({ ...a, solidite: nombreOuNull(solidite), forRequise: nombreOuNull(forRequise) });
+      }}
+    >
+      <label className="champ-fiche large">
+        <span>Arme</span>
+        <input value={a.nom} onChange={champ("nom")} maxLength={TEXTE_COURT_MAX} placeholder="ex. : Épée longue" autoFocus />
+      </label>
+      <label className="champ-fiche">
+        <span>Compétence</span>
+        <select value={a.competence} onChange={champ("competence")}>
+          {COMPETENCES_ARMES.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.nom}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="champ-fiche">
+        <span>Dégâts</span>
+        <input value={a.degats} onChange={champ("degats")} maxLength={8} placeholder="2D8" />
+      </label>
+      <label className="champ-fiche">
+        <span>Portée</span>
+        <input value={a.portee} onChange={champ("portee")} maxLength={10} placeholder="2, FOR, 30…" />
+      </label>
+      <label className="champ-fiche">
+        <span>Solidité</span>
+        <input value={solidite} onChange={(e) => setSolidite(e.target.value.replace(/\D/g, "").slice(0, 2))} inputMode="numeric" placeholder="—" />
+      </label>
+      <label className="champ-fiche">
+        <span>FOR requise</span>
+        <input value={forRequise} onChange={(e) => setForRequise(e.target.value.replace(/\D/g, "").slice(0, 2))} inputMode="numeric" placeholder="—" />
+      </label>
+      <label className="champ-fiche large">
+        <span>Traits</span>
+        <input value={a.traits} onChange={champ("traits")} maxLength={TEXTE_COURT_MAX} placeholder="ex. : perforante, tranchante, peut se lancer" />
+      </label>
+      <div className="actions-formulaire-arme">
+        <Bascule petit actif={a.sansBonus} aide="Arbalètes : pas de bonus aux dégâts" surChangement={(v) => setA({ ...a, sansBonus: v })}>
+          Pas de bonus aux dégâts
+        </Bascule>
+        <button type="button" className="lien" onClick={p.surAnnuler}>
+          Annuler
+        </button>
+        <button type="submit" disabled={a.nom.trim() === "" || a.degats.trim() === ""}>
+          Enregistrer
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function LigneArme(p: { fiche: Fiche; arme: Arme; modifiable: boolean; modifier: (m: ModificationFiche) => void; surModifier: () => void }) {
+  const { fiche, arme: a, modifiable, modifier } = p;
+  const competence = COMPETENCES.find((c) => c.id === a.competence)!;
+  const niveau = niveauCompetence(fiche, a.competence).niveau;
+  const bonus = a.sansBonus ? null : bonusDegats(fiche.caracs[competence.carac]);
+  const force = forceArme(fiche, a);
+  const enMain = fiche.armes.filter((x) => x.enMain).length;
+  return (
+    <li className={a.enMain ? "ligne-arme" : "ligne-arme au-sac"}>
+      <Bascule
+        petit
+        actif={a.enMain}
+        desactive={!modifiable || (!a.enMain && enMain >= ARMES_EN_MAIN_MAX)}
+        aide={a.enMain ? "À portée de main (hors encombrement) : clic pour la ranger au sac" : `Au sac (compte dans l'inventaire) : clic pour l'avoir en main (${ARMES_EN_MAIN_MAX} au plus)`}
+        surChangement={(v) => modifier({ champ: "armeEnMain", id: a.id, actif: v })}
+      >
+        {a.enMain ? "en main" : "au sac"}
+      </Bascule>
+      <div className="arme-detail">
+        <span>
+          <strong>{a.nom}</strong>{" "}
+          <span className="discret">
+            · {competence.nom} {niveau} · {a.degats}
+            {bonus && ` +${bonus}`}
+            {a.portee && ` · portée ${a.portee}`}
+            {a.solidite !== null && ` · solidité ${a.solidite}`}
+          </span>
+        </span>
+        <span className="arme-traits">
+          {force === "fleau" && <span className="etiquette danger">FOR {a.forRequise} requise : fléau</span>}
+          {force === "inutilisable" && <span className="etiquette danger plein">FOR {a.forRequise} requise : inutilisable</span>}
+          {a.traits && <span className="discret petit">{a.traits}</span>}
+        </span>
+      </div>
+      {modifiable && (
+        <span className="actions-ligne">
+          <button type="button" className="lien" aria-label={`Modifier ${a.nom}`} onClick={p.surModifier}>
+            ✎
+          </button>
+          <BoutonConfirmer variante="lien" confirmation="Retirer ?" surConfirmer={() => modifier({ champ: "retirerArme", id: a.id })}>
+            ✕
+          </BoutonConfirmer>
+        </span>
+      )}
+    </li>
+  );
+}
+
+function FormulaireProtection(p: { genre: "armure" | "heaume"; depart: Protection; surEnregistrer: (x: Protection) => void; surAnnuler: () => void }) {
+  const [x, setX] = useState(p.depart);
+  const [indice, setIndice] = useState(String(p.depart.indice));
+  const autres = COMPETENCES.filter((c) => !FLEAUX_COURANTS.includes(c.id));
+  const basculer = (id: string, actif: boolean) =>
+    setX({ ...x, fleaux: actif ? [...x.fleaux.filter((f) => f !== id), id] : x.fleaux.filter((f) => f !== id) });
+  return (
+    <form
+      className="formulaire-arme"
+      onSubmit={(e) => {
+        e.preventDefault();
+        p.surEnregistrer({ ...x, indice: Number(indice || 0) });
+      }}
+    >
+      <label className="champ-fiche large">
+        <span>{p.genre === "armure" ? "Armure" : "Heaume"}</span>
+        <input value={x.nom} onChange={(e) => setX({ ...x, nom: e.target.value })} maxLength={TEXTE_COURT_MAX} placeholder={p.genre === "armure" ? "ex. : Cotte de mailles" : "ex. : Heaume ouvert"} autoFocus />
+      </label>
+      <label className="champ-fiche">
+        <span>{p.genre === "armure" ? "Indice d'armure" : "Indice (s'ajoute)"}</span>
+        <input value={indice} onChange={(e) => setIndice(e.target.value.replace(/\D/g, "").slice(0, 2))} inputMode="numeric" />
+      </label>
+      <div className="champ-fiche large">
+        <span>Fléau sur…</span>
+        <div className="choix-fleaux">
+          {FLEAUX_COURANTS.map((id) => (
+            <Bascule key={id} petit ton="danger" actif={x.fleaux.includes(id)} surChangement={(a) => basculer(id, a)}>
+              {nomFleau(id)}
+            </Bascule>
+          ))}
+          {x.fleaux
+            .filter((id) => !FLEAUX_COURANTS.includes(id))
+            .map((id) => (
+              <Bascule key={id} petit ton="danger" actif surChangement={() => basculer(id, false)}>
+                {nomFleau(id)}
+              </Bascule>
+            ))}
+          <select value="" aria-label="Autre compétence gênée" onChange={(e) => e.target.value && basculer(e.target.value, true)}>
+            <option value="">Autre…</option>
+            {autres
+              .filter((c) => !x.fleaux.includes(c.id))
+              .map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nom}
+                </option>
+              ))}
+          </select>
+        </div>
+      </div>
+      <div className="actions-formulaire-arme">
+        <button type="button" className="lien" onClick={p.surAnnuler}>
+          Annuler
+        </button>
+        <button type="submit">Enregistrer</button>
+      </div>
+    </form>
+  );
+}
+
+function LigneProtection(p: {
+  genre: "armure" | "heaume";
+  fiche: Fiche;
+  modifiable: boolean;
+  modifier: (m: ModificationFiche) => void;
+  repondre: (r: Reponse) => void;
+}) {
+  const { genre, fiche, modifiable, modifier } = p;
+  const x = fiche[genre];
+  const [edition, setEdition] = useState(false);
+  if (edition) {
+    return (
+      <FormulaireProtection
+        genre={genre}
+        depart={x}
+        surAnnuler={() => setEdition(false)}
+        surEnregistrer={(protection) =>
+          socket.emit("fiche:modifier", { joueurId: fiche.joueurId, modification: { champ: genre, protection } }, (r: Reponse) => {
+            p.repondre(r);
+            if (r.ok) setEdition(false);
+          })
+        }
+      />
+    );
+  }
+  const libelleVide = genre === "armure" ? "Pas d'armure" : "Pas de heaume";
+  return (
+    <li className={x.nom && !x.portee ? "ligne-arme au-sac" : "ligne-arme"}>
+      {x.nom ? (
+        <Bascule
+          petit
+          actif={x.portee}
+          desactive={!modifiable}
+          aide={x.portee ? "Porté : protège, et gêne les compétences indiquées" : "Pas porté : compte dans l'inventaire"}
+          surChangement={(v) => modifier({ champ: genre, protection: { ...x, portee: v } })}
+        >
+          {x.portee ? "porté" : "au sac"}
+        </Bascule>
+      ) : (
+        <span />
+      )}
+      <div className="arme-detail">
+        {x.nom ? (
+          <>
+            <span>
+              <strong>{x.nom}</strong>{" "}
+              <span className="discret">
+                · {genre === "armure" ? `armure ${x.indice}` : `+${x.indice}`}
+              </span>
+            </span>
+            {x.fleaux.length > 0 && (
+              <span className="arme-traits">
+                {x.fleaux.map((id) => (
+                  <span key={id} className="etiquette danger">
+                    fléau {nomFleau(id)}
+                  </span>
+                ))}
+              </span>
+            )}
+          </>
+        ) : (
+          <span className="discret">{libelleVide}</span>
+        )}
+      </div>
+      {modifiable && (
+        <span className="actions-ligne">
+          <button type="button" className="lien" aria-label={x.nom ? `Modifier ${x.nom}` : `Ajouter ${genre === "armure" ? "une armure" : "un heaume"}`} onClick={() => setEdition(true)}>
+            {x.nom ? "✎" : "＋"}
+          </button>
+          {x.nom && (
+            <BoutonConfirmer variante="lien" confirmation="Retirer ?" surConfirmer={() => modifier({ champ: genre, protection: protectionVide() })}>
+              ✕
+            </BoutonConfirmer>
+          )}
+        </span>
+      )}
+    </li>
+  );
+}
+
+function ArmesEtArmure(p: { fiche: Fiche; modifiable: boolean; modifier: (m: ModificationFiche) => void; repondre: (r: Reponse) => void }) {
+  const { fiche, modifiable, modifier } = p;
+  /** Arme en cours de modification : son id, « nouvelle », ou null. */
+  const [edition, setEdition] = useState<string | null>(null);
+  const enMain = fiche.armes.filter((a) => a.enMain).length;
+  const indice = indiceArmure(fiche);
+
+  function enregistrer(arme: BrouillonArme) {
+    socket.emit("fiche:modifier", { joueurId: fiche.joueurId, modification: { champ: "arme", arme } }, (r: Reponse) => {
+      p.repondre(r);
+      if (r.ok) setEdition(null);
+    });
+  }
+
+  return (
+    <section className="carte fiche-bloc">
+      <div className="fiche-bloc-titre">
+        <h3>Armes et armure</h3>
+        <span className="discret">
+          {enMain} / {ARMES_EN_MAIN_MAX} à portée de main
+        </span>
+      </div>
+      <ul className="liste-armes">
+        {fiche.armes.map((a) =>
+          edition === a.id ? (
+            <li key={a.id}>
+              <FormulaireArme depart={a} surEnregistrer={enregistrer} surAnnuler={() => setEdition(null)} />
+            </li>
+          ) : (
+            <LigneArme key={a.id} fiche={fiche} arme={a} modifiable={modifiable} modifier={modifier} surModifier={() => setEdition(a.id)} />
+          ),
+        )}
+      </ul>
+      {fiche.armes.length === 0 && edition !== "nouvelle" && <p className="discret petit">Aucune arme.</p>}
+      {edition === "nouvelle" ? (
+        <FormulaireArme depart={armeVide()} surEnregistrer={enregistrer} surAnnuler={() => setEdition(null)} />
+      ) : (
+        modifiable &&
+        fiche.armes.length < ARMES_MAX && (
+          <button type="button" className="lien ajouter-arme" onClick={() => setEdition("nouvelle")}>
+            ＋ Ajouter une arme
+          </button>
+        )
+      )}
+      <h4 className="titre-protection">
+        Protection <span className="discret">· indice total</span> <strong>{indice}</strong>
+      </h4>
+      <ul className="liste-armes">
+        <LigneProtection genre="armure" fiche={fiche} modifiable={modifiable} modifier={modifier} repondre={p.repondre} />
+        <LigneProtection genre="heaume" fiche={fiche} modifiable={modifiable} modifier={modifier} repondre={p.repondre} />
+      </ul>
+      {fiche.textes.armes.trim() !== "" && (
+        <label className="champ-fiche">
+          <span>Notes d'équipement (ancien texte : à reporter dans les lignes ci-dessus, puis à vider)</span>
+          <ChampTexte
+            label="Notes d'équipement"
+            valeur={fiche.textes.armes}
+            max={TEXTE_LONG_MAX}
+            multiligne
+            desactive={!modifiable}
+            surValider={(v) => modifier({ champ: "texte", id: "armes", valeur: v })}
+          />
+        </label>
+      )}
+    </section>
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -773,24 +1125,7 @@ function FicheVue(props: {
 
         {/* Droite : ce qu'on porte. */}
         <div className="fiche-colonne">
-          {(
-            [
-              ["armes", "Armes et armure", "Armes à portée de main (3 au plus), armure, heaume…"],
-            ] as const
-          ).map(([id, titre, aide]) => (
-            <section key={id} className="carte fiche-bloc">
-              <h3>{titre}</h3>
-              <ChampTexte
-                label={titre}
-                valeur={fiche.textes[id]}
-                max={TEXTE_LONG_MAX}
-                multiligne
-                desactive={!modifiable}
-                placeholder={modifiable ? aide : ""}
-                surValider={(v) => modifier({ champ: "texte", id, valeur: v })}
-              />
-            </section>
-          ))}
+          <ArmesEtArmure fiche={fiche} modifiable={modifiable} modifier={modifier} repondre={repondre} />
 
           <Inventaire fiche={fiche} modifiable={modifiable} modifier={modifier} repondre={repondre} />
 

@@ -97,6 +97,12 @@ export const MAX_FIXE_MIN = 1;
 export const MAX_FIXE_MAX = 60;
 export const OBJETS_MAX = 40;
 export const POIDS_MAX = 9;
+export const ARMES_MAX = 10;
+export const ARMES_EN_MAIN_MAX = 3;
+export const INDICE_MAX = 10;
+export const SOLIDITE_MAX = 30;
+/** Dégâts d'une arme : « 2D6 », « 1D8+1 »… */
+export const FORMAT_DEGATS = /^\d{1,2}D\d{1,3}([+-]\d{1,2})?$/;
 
 /** École de magie : compétence secondaire (INT), sans chance de base. */
 /**
@@ -155,7 +161,45 @@ export interface Fiche {
   /** Objets minuscules (hors encombrement) et souvenir. */
   minuscules: string;
   souvenir: string;
+  /** Armes (F3) : 3 au plus « en main » (à portée de main, hors encombrement). */
+  armes: Arme[];
+  armure: Protection;
+  heaume: Protection;
 }
+
+export interface Arme {
+  id: string;
+  nom: string;
+  /** Compétence d'arme utilisée pour attaquer. */
+  competence: IdCompetence;
+  /** Dégâts, par exemple « 2D6 ». */
+  degats: string;
+  /** Portée telle qu'écrite dans le livre : « 2 », « FOR », « 30 »… */
+  portee: string;
+  solidite: number | null;
+  /** FOR requise : en dessous, fléau sur les attaques et les parades ; sous la moitié, inutilisable. */
+  forRequise: number | null;
+  /** Traits (discrète, perforante, peut se lancer…), en texte court. */
+  traits: string;
+  /** Arbalètes : pas de bonus aux dégâts. */
+  sansBonus: boolean;
+  /** À portée de main (ceinture) ; sinon au sac, et compte dans l'encombrement. */
+  enMain: boolean;
+}
+
+/** Armure ou heaume : nom vide = rien. */
+export interface Protection {
+  nom: string;
+  /** Indice d'armure (le heaume s'ajoute à l'armure). */
+  indice: number;
+  /** Compétences gênées (fléau) quand on la porte ; « attaques-distance » pour toutes les armes à distance. */
+  fleaux: string[];
+  portee: boolean;
+}
+
+/** Fléau particulier du grand heaume : toutes les attaques à distance. */
+export const FLEAU_DISTANCE = "attaques-distance";
+const COMPETENCES_DISTANCE: readonly string[] = ["arbaletes", "arcs", "fronde"];
 
 export interface Objet {
   id: string;
@@ -169,6 +213,8 @@ export interface Bourse {
   argent: number;
   cuivre: number;
 }
+
+export const protectionVide = (): Protection => ({ nom: "", indice: 0, fleaux: [], portee: true });
 
 export function ficheVide(joueurId: number): Fiche {
   return {
@@ -197,6 +243,9 @@ export function ficheVide(joueurId: number): Fiche {
     sacADos: false,
     minuscules: "",
     souvenir: "",
+    armes: [],
+    armure: protectionVide(),
+    heaume: protectionVide(),
   };
 }
 
@@ -217,11 +266,32 @@ export const valeurBourse = (b: Bourse): number => b.or * 100 + b.argent * 10 + 
  * (une ligne par centaine de pièces). Limite : moitié de la FOR arrondie au-dessus, +2 avec un sac
  * à dos. Les armes à portée de main, l'armure, le heaume et les objets minuscules ne comptent pas.
  */
-export function encombrement(f: Fiche): { porte: number; limite: number; pieces: number; surcharge: boolean } {
+export function encombrement(f: Fiche): { porte: number; limite: number; pieces: number; auSac: number; surcharge: boolean } {
   const pieces = Math.floor((f.bourse.or + f.bourse.argent + f.bourse.cuivre) / 100);
-  const porte = f.inventaire.reduce((total, o) => total + o.poids, 0) + pieces;
+  const auSac =
+    f.armes.filter((a) => !a.enMain).length +
+    [f.armure, f.heaume].filter((p) => p.nom !== "" && !p.portee).length;
+  const porte = f.inventaire.reduce((total, o) => total + o.poids, 0) + pieces + auSac;
   const limite = Math.ceil(f.caracs.FOR / 2) + (f.sacADos ? 2 : 0);
-  return { porte, limite, pieces, surcharge: porte > limite };
+  return { porte, limite, pieces, auSac, surcharge: porte > limite };
+}
+
+/** Indice d'armure total : armure et heaume portés. */
+export const indiceArmure = (f: Fiche): number =>
+  (f.armure.portee ? f.armure.indice : 0) + (f.heaume.portee ? f.heaume.indice : 0);
+
+/** Armure et heaume portés qui gênent cette compétence (un fléau chacun). */
+export function fleauxEquipement(f: Fiche, competence: string): string[] {
+  return [f.armure, f.heaume]
+    .filter((p) => p.portee && p.nom !== "")
+    .filter((p) => p.fleaux.includes(competence) || (p.fleaux.includes(FLEAU_DISTANCE) && COMPETENCES_DISTANCE.includes(competence)))
+    .map((p) => p.nom);
+}
+
+/** FOR requise d'une arme (règle du livre) : sous la valeur, fléau ; sous la moitié, inutilisable. */
+export function forceArme(f: Fiche, a: Arme): "ok" | "fleau" | "inutilisable" {
+  if (a.forRequise === null || f.caracs.FOR >= a.forRequise) return "ok";
+  return f.caracs.FOR < a.forRequise / 2 ? "inutilisable" : "fleau";
 }
 
 /** Reprend un ancien inventaire écrit en texte libre : une ligne non vide = un objet de poids 1. */
@@ -321,6 +391,11 @@ export type ModificationFiche =
   | { champ: "retirerObjet"; id: string }
   | { champ: "sacADos"; actif: boolean }
   | { champ: "minuscules" | "souvenir"; valeur: string }
+  /** Ajoute (sans id) ou remplace une arme. */
+  | { champ: "arme"; arme: Omit<Arme, "id" | "enMain"> & { id?: string } }
+  | { champ: "retirerArme"; id: string }
+  | { champ: "armeEnMain"; id: string; actif: boolean }
+  | { champ: "armure" | "heaume"; protection: Protection }
   /** À 0 PS : un échec automatique (dégâts reçus), ou correction du MJ (remise à zéro, décès annulé). */
   | { champ: "mortDegats" }
   | { champ: "mortRemiseAZero" };
@@ -489,6 +564,60 @@ export function appliquerModification(
         .replace(/\s+/g, " ")
         .trim();
       break;
+    case "arme": {
+      const a = m.arme ?? ({} as Partial<Arme>);
+      const nom = ligne(a.nom, "Arme");
+      if (nom === "") throw new ErreurFiche("Donne un nom à l'arme.");
+      const competence = COMPETENCES.find((c) => c.arme && c.id === a.competence);
+      if (!competence) throw new ErreurFiche("Choisis la compétence d'arme.");
+      const degats = String(a.degats ?? "").toUpperCase().replace(/\s+/g, "");
+      if (!FORMAT_DEGATS.test(degats)) throw new ErreurFiche("Dégâts : une formule comme 2D6 ou 1D8+1.");
+      const propre: Omit<Arme, "id" | "enMain"> = {
+        nom,
+        competence: competence.id,
+        degats,
+        portee: ligne(a.portee ?? "", "Portée").slice(0, 10),
+        solidite: a.solidite === null || a.solidite === undefined ? null : entier(a.solidite, 0, SOLIDITE_MAX, "Solidité"),
+        forRequise: a.forRequise === null || a.forRequise === undefined ? null : entier(a.forRequise, CARAC_MIN, CARAC_MAX, "FOR requise"),
+        traits: ligne(a.traits ?? "", "Traits"),
+        sansBonus: a.sansBonus === true,
+      };
+      const existante = a.id ? f.armes.find((x) => x.id === a.id) : undefined;
+      if (a.id && !existante) throw new ErreurFiche("Cette arme n'est plus sur la fiche.");
+      if (existante) Object.assign(existante, propre);
+      else {
+        if (f.armes.length >= ARMES_MAX) throw new ErreurFiche(`${ARMES_MAX} armes au plus.`);
+        const enMain = f.armes.filter((x) => x.enMain).length < ARMES_EN_MAIN_MAX;
+        f.armes.push({ id: nouvelId(), ...propre, enMain });
+      }
+      break;
+    }
+    case "retirerArme":
+      f.armes = f.armes.filter((a) => a.id !== m.id);
+      break;
+    case "armeEnMain": {
+      const arme = f.armes.find((a) => a.id === m.id);
+      if (!arme) throw new ErreurFiche("Cette arme n'est plus sur la fiche.");
+      if (m.actif === true && !arme.enMain && f.armes.filter((a) => a.enMain).length >= ARMES_EN_MAIN_MAX) {
+        throw new ErreurFiche(`${ARMES_EN_MAIN_MAX} armes à portée de main au plus : range d'abord une arme au sac.`);
+      }
+      arme.enMain = m.actif === true;
+      break;
+    }
+    case "armure":
+    case "heaume": {
+      const p = m.protection ?? ({} as Partial<Protection>);
+      const connus = [...COMPETENCES.map((c) => c.id as string), FLEAU_DISTANCE];
+      const fleaux = Array.isArray(p.fleaux) ? p.fleaux.map(String) : [];
+      if (fleaux.some((x) => !connus.includes(x))) throw new ErreurFiche("Compétence inconnue.");
+      f[m.champ] = {
+        nom: ligne(p.nom ?? "", m.champ === "armure" ? "Armure" : "Heaume"),
+        indice: entier(p.indice ?? 0, 0, INDICE_MAX, "Indice d'armure"),
+        fleaux: [...new Set(fleaux)],
+        portee: p.portee !== false,
+      };
+      break;
+    }
     case "progression": {
       const connue = COMPETENCES.some((c) => c.id === m.id) || f.ecoles.some((e) => e.id === m.id);
       if (!connue) throw new ErreurFiche("Compétence inconnue.");
@@ -522,24 +651,30 @@ export type CibleJetFiche =
 export function preparerJetFiche(
   f: Fiche,
   cible: CibleJetFiche,
-): { libelle: string; valeur: number; etat: IdEtat | null } {
+): { libelle: string; valeur: number; etat: IdEtat | null; equipement: string[] } {
   if (cible?.type === "carac") {
     if (!CARACS.includes(cible.carac)) throw new ErreurFiche("Caractéristique inconnue.");
     return {
       libelle: `${NOMS_CARACS[cible.carac]} (${cible.carac})`,
       valeur: f.caracs[cible.carac],
       etat: etatGenant(f, cible.carac),
+      equipement: [],
     };
   }
   if (cible?.type === "competence") {
     const c = COMPETENCES.find((x) => x.id === cible.id);
     if (!c) throw new ErreurFiche("Compétence inconnue.");
-    return { libelle: c.nom, valeur: niveauCompetence(f, c.id).niveau, etat: etatGenant(f, c.carac) };
+    return {
+      libelle: c.nom,
+      valeur: niveauCompetence(f, c.id).niveau,
+      etat: etatGenant(f, c.carac),
+      equipement: fleauxEquipement(f, c.id),
+    };
   }
   if (cible?.type === "ecole") {
     const e = f.ecoles.find((x) => x.id === cible.id);
     if (!e) throw new ErreurFiche("Cette école n'existe plus.");
-    return { libelle: e.nom, valeur: e.niveau, etat: etatGenant(f, "INT") };
+    return { libelle: e.nom, valeur: e.niveau, etat: etatGenant(f, "INT"), equipement: [] };
   }
   throw new ErreurFiche("Jet inconnu.");
 }

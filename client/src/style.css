@@ -1247,6 +1247,113 @@ button.progression:disabled {
   margin-top: var(--esp-4);
 }
 
+/* Armes et armure : une ligne par arme (en main / au sac), formulaire de saisie dépliable. */
+.liste-armes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.ligne-arme {
+  display: grid;
+  grid-template-columns: 4.6rem minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--esp-4);
+  padding: var(--esp-3) 0;
+  border-bottom: 1px solid var(--bordure);
+}
+
+.ligne-arme:last-child {
+  border-bottom: none;
+}
+
+.ligne-arme > button.bascule {
+  width: 100%;
+  justify-content: center;
+}
+
+.ligne-arme.au-sac .arme-detail strong {
+  color: var(--discret);
+}
+
+.arme-detail {
+  display: grid;
+  gap: var(--esp-2);
+  min-width: 0;
+}
+
+.arme-traits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.actions-ligne {
+  display: flex;
+  gap: var(--esp-3);
+}
+
+.ajouter-arme {
+  margin-top: var(--esp-3);
+  font-size: var(--texte-s);
+}
+
+.titre-protection {
+  display: flex;
+  align-items: baseline;
+  gap: var(--esp-2);
+}
+
+.titre-protection strong {
+  color: var(--texte);
+}
+
+.formulaire-arme {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: var(--esp-3) var(--esp-4);
+  margin: var(--esp-3) 0;
+  padding: var(--esp-4) var(--esp-5);
+  border: 1px dashed var(--bordure);
+  border-radius: var(--arrondi-m);
+}
+
+.formulaire-arme .champ-fiche {
+  margin-top: 0;
+}
+
+.formulaire-arme .champ-fiche.large,
+.actions-formulaire-arme {
+  grid-column: 1 / -1;
+}
+
+.actions-formulaire-arme {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--esp-4);
+}
+
+.actions-formulaire-arme > .bascule {
+  margin-right: auto;
+}
+
+.choix-fleaux {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.fiche .choix-fleaux select {
+  width: auto;
+  padding-top: var(--esp-1);
+  padding-bottom: var(--esp-1);
+}
+
 /* Inventaire : une ligne par objet, poids à droite ; encombrement dans le titre. */
 .encombrement {
   display: inline-flex;

@@ -56,6 +56,7 @@ function DesCompetence({ r }: { r: ResultatCompetence }) {
         {r.faveurs > 0 && <> · {r.faveurs} faveur{r.faveurs > 1 ? "s" : ""}</>}
         {r.fleaux > 0 && <> · {pluriel(r.fleaux, "fléau")}</>}
         {r.fleauEtat && <> (dont 1 dû à l'état {ETATS.find((e) => e.id === r.fleauEtat)?.nom})</>}
+        {r.fleauxEquipement && r.fleauxEquipement.length > 0 && <> (dont {r.fleauxEquipement.length} dû{r.fleauxEquipement.length > 1 ? "s" : ""} à : {r.fleauxEquipement.join(", ")})</>}
         {r.faveurs > 0 && r.fleaux > 0 && net === 0 && <> (s'annulent)</>}
       </span>
     </div>

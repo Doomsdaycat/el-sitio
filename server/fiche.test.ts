@@ -11,6 +11,8 @@ import {
   appliquerJetMort,
   cleProgression,
   encombrement,
+  forceArme,
+  indiceArmure,
   objetsDuTexte,
   cocherProgression,
   valeurBourse,
@@ -135,18 +137,19 @@ describe("Jets depuis la fiche", () => {
       libelle: "Discrétion",
       valeur: 13,
       etat: "etourdi",
+      equipement: [],
     });
     assert.equal(preparerJetFiche(f, { type: "competence", id: "perception" }).etat, null);
   });
 
   it("caractéristique : valeur de la carac", () => {
     const f = modifier(ficheVide(1), { champ: "carac", carac: "FOR", valeur: 15 }, { champ: "etat", etat: "epuise", actif: true });
-    assert.deepEqual(preparerJetFiche(f, { type: "carac", carac: "FOR" }), { libelle: "Force (FOR)", valeur: 15, etat: "epuise" });
+    assert.deepEqual(preparerJetFiche(f, { type: "carac", carac: "FOR" }), { libelle: "Force (FOR)", valeur: 15, etat: "epuise", equipement: [] });
   });
 
   it("école de magie : son niveau, fléau si Furieux (INT)", () => {
     const f = modifier(ficheVide(1), { champ: "ajouterEcole", nom: "Mentalisme", niveau: 11 }, { champ: "etat", etat: "furieux", actif: true });
-    assert.deepEqual(preparerJetFiche(f, { type: "ecole", id: "e1" }), { libelle: "Mentalisme", valeur: 11, etat: "furieux" });
+    assert.deepEqual(preparerJetFiche(f, { type: "ecole", id: "e1" }), { libelle: "Mentalisme", valeur: 11, etat: "furieux", equipement: [] });
   });
 });
 
@@ -275,7 +278,7 @@ describe("Fiche F2 : inventaire et encombrement (livre, chapitre 2)", () => {
       { champ: "bourse", piece: "argent", valeur: 150 },
       { champ: "bourse", piece: "cuivre", valeur: 60 },
     );
-    assert.deepEqual(encombrement(f), { porte: 6, limite: 5, pieces: 2, surcharge: true });
+    assert.deepEqual(encombrement(f), { porte: 6, limite: 5, pieces: 2, auSac: 0, surcharge: true });
     // Ici chaque objet reçoit l'id « e1 » : on retire la tente par son vrai id, qu'on change d'abord.
     f = { ...f, inventaire: f.inventaire.map((o, i) => ({ ...o, id: `o${i}` })) };
     f = modifier(f, { champ: "retirerObjet", id: "o1" });
@@ -305,5 +308,56 @@ describe("Fiche F2 : inventaire et encombrement (livre, chapitre 2)", () => {
       { id: "t2", nom: "Rations x4", poids: 1 },
       { id: "t3", nom: "Torche", poids: 1 },
     ]);
+  });
+});
+
+describe("Fiche F3 : armes et armures", () => {
+  const dague = { nom: "Dague", competence: "couteaux" as const, degats: "1d8", portee: "FOR", solidite: 9, forRequise: null, traits: "discrète", sansBonus: false };
+
+  it("ajouter une arme : formule de dégâts vérifiée, 3 au plus à portée de main", () => {
+    let f = ficheVide(1);
+    let n = 0;
+    const ajouter = (fiche: Fiche, nom: string) =>
+      appliquerModification(fiche, { champ: "arme", arme: { ...dague, nom } }, () => `a${++n}`);
+    f = ajouter(ajouter(ajouter(ajouter(f, "A"), "B"), "C"), "D");
+    assert.equal(f.armes[0].degats, "1D8");
+    assert.deepEqual(f.armes.map((a) => a.enMain), [true, true, true, false], "la 4e arme va au sac");
+    assert.equal(encombrement(f).auSac, 1);
+    assert.throws(() => appliquerModification(f, { champ: "armeEnMain", id: "a4", actif: true }), /3 armes/);
+    f = appliquerModification(f, { champ: "armeEnMain", id: "a1", actif: false });
+    f = appliquerModification(f, { champ: "armeEnMain", id: "a4", actif: true });
+    assert.equal(f.armes.filter((a) => a.enMain).length, 3);
+    assert.throws(() => appliquerModification(f, { champ: "arme", arme: { ...dague, degats: "beaucoup" } }), ErreurFiche);
+    assert.throws(() => appliquerModification(f, { champ: "arme", arme: { ...dague, competence: "discretion" as "couteaux" } }), ErreurFiche);
+    f = appliquerModification(f, { champ: "arme", arme: { ...dague, id: "a2", nom: "Dague de maître" } });
+    assert.equal(f.armes[1].nom, "Dague de maître");
+    f = appliquerModification(f, { champ: "retirerArme", id: "a2" });
+    assert.equal(f.armes.length, 3);
+  });
+
+  it("FOR requise : fléau en dessous, inutilisable sous la moitié", () => {
+    const f = modifier(ficheVide(1), { champ: "carac", carac: "FOR", valeur: 7 });
+    const arme = { ...dague, id: "x", enMain: true };
+    assert.equal(forceArme(f, { ...arme, forRequise: 7 }), "ok");
+    assert.equal(forceArme(f, { ...arme, forRequise: 13 }), "fleau");
+    assert.equal(forceArme(f, { ...arme, forRequise: 16 }), "inutilisable");
+    assert.equal(forceArme(f, arme), "ok");
+  });
+
+  it("armure et heaume : indice total, fléaux sur les jets de la fiche tant qu'ils sont portés", () => {
+    let f = modifier(
+      ficheVide(1),
+      { champ: "armure", protection: { nom: "Cuir clouté", indice: 2, fleaux: ["discretion"], portee: true } },
+      { champ: "heaume", protection: { nom: "Grand heaume", indice: 2, fleaux: ["intuition", "attaques-distance"], portee: true } },
+    );
+    assert.equal(indiceArmure(f), 4);
+    assert.deepEqual(preparerJetFiche(f, { type: "competence", id: "discretion" }).equipement, ["Cuir clouté"]);
+    assert.deepEqual(preparerJetFiche(f, { type: "competence", id: "arcs" }).equipement, ["Grand heaume"]);
+    assert.deepEqual(preparerJetFiche(f, { type: "competence", id: "epees" }).equipement, []);
+    f = modifier(f, { champ: "heaume", protection: { ...f.heaume, portee: false } });
+    assert.equal(indiceArmure(f), 2);
+    assert.deepEqual(preparerJetFiche(f, { type: "competence", id: "arcs" }).equipement, []);
+    assert.equal(encombrement(f).auSac, 1, "un heaume qu'on ne porte pas compte dans l'inventaire");
+    assert.throws(() => modifier(f, { champ: "armure", protection: { nom: "X", indice: 1, fleaux: ["vol"], portee: true } }), ErreurFiche);
   });
 });

@@ -198,14 +198,16 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       if (typeof opposition === "string") return { ok: false, erreur: opposition };
 
       // Valeur et états lus sur la fiche, côté serveur : un état ajoute un fléau.
-      const { libelle, valeur, etat } = preparerJetFiche(fiche, d?.cible as CibleJetFiche);
+      // L'armure et le heaume portés en ajoutent un chacun sur les compétences qu'ils gênent.
+      const { libelle, valeur, etat, equipement } = preparerJetFiche(fiche, d?.cible as CibleJetFiche);
       const fleauxDemandes = Number(d?.fleaux ?? 0);
       const resultat = jetCompetence({
         valeur,
         faveurs: Number(d?.faveurs ?? 0),
-        fleaux: etat ? Math.min(BONUS_MAX, fleauxDemandes + 1) : fleauxDemandes,
+        fleaux: Math.min(BONUS_MAX, fleauxDemandes + (etat ? 1 : 0) + equipement.length),
       });
       resultat.fleauEtat = etat;
+      if (equipement.length > 0) resultat.fleauxEquipement = equipement;
 
       // Le MJ qui lance depuis la fiche d'un joueur lance « pour » ce joueur.
       const pour = estMj() ? lirePour(joueurId) : null;

@@ -1,7 +1,7 @@
 // Fiches de personnage enregistrées dans la base (une par joueur).
 
 import { base } from "./base.ts";
-import { ficheVide, objetsDuTexte, type Fiche } from "../shared/fiche.ts";
+import { ficheVide, objetsDuTexte, protectionVide, type Fiche } from "../shared/fiche.ts";
 
 /**
  * Complète une fiche lue en base avec les valeurs par défaut :
@@ -26,6 +26,9 @@ function completer(joueurId: number, brute: Partial<Fiche>): Fiche {
     sacADos: brute.sacADos === true,
     minuscules: typeof brute.minuscules === "string" ? brute.minuscules : "",
     souvenir: typeof brute.souvenir === "string" ? brute.souvenir : "",
+    armes: Array.isArray(brute.armes) ? brute.armes : [],
+    armure: { ...protectionVide(), ...brute.armure },
+    heaume: { ...protectionVide(), ...brute.heaume },
     ...inventaire(brute),
   };
 }
