@@ -135,6 +135,11 @@ export function marquerForce(partieId: number, id: number): boolean {
   return r.changes > 0;
 }
 
+/** Remplace le résultat d'un jet (par exemple : dégâts lancés). */
+export function majResultat(partieId: number, id: number, resultat: Resultat): void {
+  base.prepare("UPDATE jet SET resultat = ? WHERE partie_id = ? AND id = ?").run(JSON.stringify(resultat), partieId, id);
+}
+
 export function revelerJet(partieId: number, id: number): boolean {
   const r = base
     .prepare("UPDATE jet SET revele = 1 WHERE partie_id = ? AND id = ? AND secret = 1 AND revele = 0")

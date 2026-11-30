@@ -152,6 +152,8 @@ export interface MessagesClient {
   /** Personnage à 0 PS sauvé par des SOINS réussis (ou la magie) : 1D6 PS rendus. */
   "mort:sauver": (demande: { joueurId: number }, reponse: (r: Reponse) => void) => void;
   "jet:forcer": (demande: { id: number; etat: IdEtat }, reponse: (r: Reponse) => void) => void;
+  /** Dégâts d'une attaque réussie lancée depuis la fiche ; `double` : coup critique (Dragon). */
+  "jet:degats": (demande: { id: number; double?: boolean }, reponse: (r: Reponse) => void) => void;
   "fiche:modifier": (
     demande: { joueurId: number; modification: ModificationFiche },
     reponse: (r: Reponse) => void,

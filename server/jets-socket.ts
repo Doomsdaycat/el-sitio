@@ -15,11 +15,13 @@ import {
 import {
   BONUS_MAX,
   ETATS,
+  formuleDegats,
   joueurConcerne,
   LIBELLE_MAX,
   oppositionPermetDeForcer,
   peutForcer,
   peutForcerPar,
+  peutLancerDegatsPar,
   type EntreeJournal,
 } from "../shared/jets.ts";
 import type { MessagesClient, Reponse } from "../shared/messages.ts";
@@ -27,6 +29,7 @@ import { ErreurJet, jetCompetence, jetLibre } from "./des.ts";
 import {
   derniersJets,
   enregistrerJet,
+  majResultat,
   marquerForce,
   opposantDe,
   revelerJet,
@@ -71,7 +74,8 @@ function progressionSiBesoin(io: Io, partieId: number, entree: EntreeJournal): v
   if (r?.type !== "competence" || !(r.dragon || r.demon) || r.contreLaMort || entree.secret) return;
   const joueurId = joueurConcerne(entree);
   const fiche = joueurId !== null ? lireFiche(partieId, joueurId) : undefined;
-  const cle = fiche ? cleProgression(fiche, entree.libelle) : null;
+  // Attaque ou parade : la compétence de l'arme ; sinon, la compétence reconnue à son nom.
+  const cle = fiche ? (r.arme ? r.arme.competence : cleProgression(fiche, entree.libelle)) : null;
   if (!fiche || !cle || fiche.progression.includes(cle)) return;
   const apres = cocherProgression(fiche, cle);
   enregistrerFiche(partieId, apres);
@@ -199,7 +203,8 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
 
       // Valeur et états lus sur la fiche, côté serveur : un état ajoute un fléau.
       // L'armure et le heaume portés en ajoutent un chacun sur les compétences qu'ils gênent.
-      const { libelle, valeur, etat, equipement } = preparerJetFiche(fiche, d?.cible as CibleJetFiche);
+      // Attaque ou parade : la FOR requise de l'arme peut ajouter un fléau (ou la rendre inutilisable).
+      const { libelle, valeur, etat, equipement, arme } = preparerJetFiche(fiche, d?.cible as CibleJetFiche);
       const fleauxDemandes = Number(d?.fleaux ?? 0);
       const resultat = jetCompetence({
         valeur,
@@ -208,6 +213,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       });
       resultat.fleauEtat = etat;
       if (equipement.length > 0) resultat.fleauxEquipement = equipement;
+      if (arme) resultat.arme = arme;
 
       // Le MJ qui lance depuis la fiche d'un joueur lance « pour » ce joueur.
       const pour = estMj() ? lirePour(joueurId) : null;
@@ -325,6 +331,11 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       // Nouvelle tentative : on relance tous les dés, avec les mêmes faveurs et fléaux.
       const { valeur, faveurs, fleaux } = origine.resultat;
       const resultat = jetCompetence({ valeur, faveurs, fleaux });
+      // Même jet : on garde ce qui l'explique (état, équipement) et l'arme de l'attaque.
+      const { fleauEtat, fleauxEquipement, arme } = origine.resultat;
+      if (fleauEtat) resultat.fleauEtat = fleauEtat;
+      if (fleauxEquipement) resultat.fleauxEquipement = fleauxEquipement;
+      if (arme) resultat.arme = { ...arme, degatsLances: false };
       diffuserEntree(io, partieId, { ...origine, dejaForce: true });
       // La nouvelle tentative appartient au même personnage que le jet d'origine,
       // quelle que soit la personne qui a cliqué (le joueur ou le MJ).
@@ -348,6 +359,43 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
         diffuserFiche(io, partieId, avecEtat);
       }
       progressionSiBesoin(io, partieId, tentative);
+      return { ok: true };
+    }),
+  );
+
+  // Dégâts d'une attaque réussie : dés de l'arme + bonus aux dégâts, doublés sur un coup critique.
+  // Une seule fois par attaque ; le jet appartient au même personnage que l'attaque.
+  socket.on(
+    "jet:degats",
+    proteger((d: Parameters<MessagesClient["jet:degats"]>[0]) => {
+      const id = Number(d?.id);
+      const attaque = Number.isInteger(id) ? trouverJet(partieId, id) : undefined;
+      const r = attaque?.resultat;
+      if (!attaque || r?.type !== "competence" || !r.arme) return { ok: false, erreur: "Cette attaque n'existe plus." };
+      if (r.arme.degatsLances) return { ok: false, erreur: "Les dégâts de cette attaque sont déjà lancés." };
+      if (!peutLancerDegatsPar(attaque, moi())) {
+        return { ok: false, erreur: "Seuls le joueur concerné et le MJ lancent les dégâts d'une attaque réussie." };
+      }
+      if (attaque.secret && !attaque.revele && !estMj()) return { ok: false, erreur: "Ce jet est secret." };
+      const double = d?.double === true;
+      if (double && !r.dragon) return { ok: false, erreur: "Dégâts doublés seulement sur un coup critique (Dragon)." };
+
+      const resultat = jetLibre(formuleDegats(r.arme, double));
+      majResultat(partieId, id, { ...r, arme: { ...r.arme, degatsLances: true } });
+      const maj = trouverJet(partieId, id);
+      if (maj) diffuserEntree(io, partieId, maj);
+      const entree = enregistrerJet({
+        partieId,
+        auteurId: attaque.auteurId,
+        auteurNom: attaque.auteurNom,
+        auteurRole: attaque.auteurRole,
+        libelle: nettoyerLibelle(`Dégâts${double ? " ×2" : ""} : ${r.arme.nom}`),
+        secret: attaque.secret && !attaque.revele,
+        resultat,
+        pourId: attaque.pourId,
+        pourNom: attaque.pourNom,
+      });
+      diffuserEntree(io, partieId, entree);
       return { ok: true };
     }),
   );

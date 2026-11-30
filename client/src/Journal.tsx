@@ -8,6 +8,8 @@ import {
   joueurConcerne,
   oppositionPermetDeForcer,
   peutForcerPar,
+  peutLancerDegatsPar,
+  formuleDegats,
   resoudreOpposition,
   trouverOpposant,
   type EntreeJournal,
@@ -194,6 +196,12 @@ export function Entree(props: {
     }
   }
 
+  // Attaque réussie : ses dégâts se lancent depuis le journal (le joueur concerné ou le MJ).
+  const degats = !masque && peutLancerDegatsPar(entree, moi);
+  function lancerDegats(double: boolean) {
+    socket.emit("jet:degats", { id: entree.id, double }, repondre);
+  }
+
   function forcer(id: IdEtat) {
     socket.emit("jet:forcer", { id: entree.id, etat: id }, repondre);
   }
@@ -228,6 +236,23 @@ export function Entree(props: {
         <button type="button" className="secondaire" onClick={() => choisirCibleOpposition(entree)}>
           S'opposer
         </button>
+      )}
+      {degats && r?.type === "competence" && r.arme && (
+        <>
+          <button type="button" className="secondaire" title={`Lancer ${formuleDegats(r.arme)}`} onClick={() => lancerDegats(false)}>
+            Dégâts
+          </button>
+          {r.dragon && (
+            <button
+              type="button"
+              className="secondaire"
+              title={`Coup critique : lancer ${formuleDegats(r.arme, true)} (dés de l'arme doublés)`}
+              onClick={() => lancerDegats(true)}
+            >
+              Dégâts ×2
+            </button>
+          )}
+        </>
       )}
       {estMj && entree.secret && !entree.revele && (
         <button type="button" className="secondaire" onClick={() => socket.emit("mj:revelerJet", { id: entree.id }, repondre)}>

@@ -1,7 +1,7 @@
 // Fiches de personnage : contenu, valeurs calculées et modifications autorisées.
 // Partagé entre le serveur (qui valide et enregistre) et l'interface (qui affiche).
 
-import { ETATS, type IdEtat } from "./jets.ts";
+import { ETATS, type ArmeDuJet, type IdEtat } from "./jets.ts";
 
 export const CARACS = ["FOR", "CON", "AGI", "INT", "VOL", "CHA"] as const;
 export type Carac = (typeof CARACS)[number];
@@ -642,7 +642,9 @@ export function appliquerModification(
 export type CibleJetFiche =
   | { type: "competence"; id: IdCompetence }
   | { type: "carac"; carac: Carac }
-  | { type: "ecole"; id: string };
+  | { type: "ecole"; id: string }
+  /** Attaque ou parade avec une arme de la fiche. */
+  | { type: "attaque" | "parade"; armeId: string };
 
 /**
  * Ce qu'on lance en cliquant sur la fiche : libellé, valeur, et l'état qui ajoute un fléau.
@@ -651,7 +653,7 @@ export type CibleJetFiche =
 export function preparerJetFiche(
   f: Fiche,
   cible: CibleJetFiche,
-): { libelle: string; valeur: number; etat: IdEtat | null; equipement: string[] } {
+): { libelle: string; valeur: number; etat: IdEtat | null; equipement: string[]; arme?: ArmeDuJet } {
   if (cible?.type === "carac") {
     if (!CARACS.includes(cible.carac)) throw new ErreurFiche("Caractéristique inconnue.");
     return {
@@ -675,6 +677,29 @@ export function preparerJetFiche(
     const e = f.ecoles.find((x) => x.id === cible.id);
     if (!e) throw new ErreurFiche("Cette école n'existe plus.");
     return { libelle: e.nom, valeur: e.niveau, etat: etatGenant(f, "INT"), equipement: [] };
+  }
+  if (cible?.type === "attaque" || cible?.type === "parade") {
+    const a = f.armes.find((x) => x.id === cible.armeId);
+    if (!a) throw new ErreurFiche("Cette arme n'est plus sur la fiche.");
+    const c = COMPETENCES.find((x) => x.id === a.competence);
+    if (!c) throw new ErreurFiche("Compétence inconnue.");
+    // FOR requise (règle du livre) : fléau sur les attaques et les parades, ou arme inutilisable.
+    const force = forceArme(f, a);
+    if (force === "inutilisable") throw new ErreurFiche(`FOR ${a.forRequise} requise : ${a.nom} est inutilisable.`);
+    return {
+      libelle: `${cible.type === "attaque" ? "Attaque" : "Parade"} : ${a.nom}`,
+      valeur: niveauCompetence(f, c.id).niveau,
+      etat: etatGenant(f, c.carac),
+      equipement: [...fleauxEquipement(f, c.id), ...(force === "fleau" ? [`FOR ${a.forRequise} requise`] : [])],
+      arme: {
+        action: cible.type,
+        nom: a.nom,
+        competence: c.id,
+        degats: a.degats,
+        bonus: a.sansBonus ? null : bonusDegats(f.caracs[c.carac]),
+        degatsLances: false,
+      },
+    };
   }
   throw new ErreurFiche("Jet inconnu.");
 }

@@ -420,15 +420,32 @@ function FormulaireArme(p: { depart: BrouillonArme; surEnregistrer: (a: Brouillo
   );
 }
 
-function LigneArme(p: { fiche: Fiche; arme: Arme; modifiable: boolean; modifier: (m: ModificationFiche) => void; surModifier: () => void }) {
+function LigneArme(p: {
+  fiche: Fiche;
+  arme: Arme;
+  modifiable: boolean;
+  modifier: (m: ModificationFiche) => void;
+  surModifier: () => void;
+  lancer: ((cible: CibleJetFiche) => void) | null;
+}) {
   const { fiche, arme: a, modifiable, modifier } = p;
   const competence = COMPETENCES.find((c) => c.id === a.competence)!;
   const niveau = niveauCompetence(fiche, a.competence).niveau;
   const bonus = a.sansBonus ? null : bonusDegats(fiche.caracs[competence.carac]);
   const force = forceArme(fiche, a);
   const enMain = fiche.armes.filter((x) => x.enMain).length;
+  // Une arme inutilisable (FOR trop faible) ne se lance pas.
+  const lancer = force === "inutilisable" ? null : p.lancer;
+  const raisons = [
+    ...(etatGenant(fiche, competence.carac) ? ["état"] : []),
+    ...fleauxEquipement(fiche, a.competence),
+    ...(force === "fleau" ? [`FOR ${a.forRequise} requise`] : []),
+  ];
+  const classes = ["ligne-arme"];
+  if (!a.enMain) classes.push("au-sac");
+  if (lancer) classes.push("lancable");
   return (
-    <li className={a.enMain ? "ligne-arme" : "ligne-arme au-sac"}>
+    <li className={classes.join(" ")}>
       <Bascule
         petit
         actif={a.enMain}
@@ -440,7 +457,9 @@ function LigneArme(p: { fiche: Fiche; arme: Arme; modifiable: boolean; modifier:
       </Bascule>
       <div className="arme-detail">
         <span>
-          <strong>{a.nom}</strong>{" "}
+          <BoutonJet cible={{ type: "attaque", armeId: a.id }} titre={`Attaquer avec ${a.nom} (${competence.nom} ${niveau})`} lancer={lancer}>
+            <strong>{a.nom}</strong>
+          </BoutonJet>{" "}
           <span className="discret">
             · {competence.nom} {niveau} · {a.degats}
             {bonus && ` +${bonus}`}
@@ -449,6 +468,24 @@ function LigneArme(p: { fiche: Fiche; arme: Arme; modifiable: boolean; modifier:
           </span>
         </span>
         <span className="arme-traits">
+          {lancer && (
+            <>
+              <span className="indice-lancer">attaquer</span>
+              <button
+                type="button"
+                className="lien bouton-parer"
+                title={`Parer avec ${a.nom} (${competence.nom} ${niveau})`}
+                onClick={() => lancer({ type: "parade", armeId: a.id })}
+              >
+                parer
+              </button>
+            </>
+          )}
+          {raisons.length > 0 && force !== "fleau" && (
+            <span className="etiquette danger" title={`Fléau : ${raisons.join(", ")}`}>
+              {raisons.length > 1 ? `${raisons.length} fléaux` : "fléau"}
+            </span>
+          )}
           {force === "fleau" && <span className="etiquette danger">FOR {a.forRequise} requise : fléau</span>}
           {force === "inutilisable" && <span className="etiquette danger plein">FOR {a.forRequise} requise : inutilisable</span>}
           {a.traits && <span className="discret petit">{a.traits}</span>}
@@ -607,7 +644,13 @@ function LigneProtection(p: {
   );
 }
 
-function ArmesEtArmure(p: { fiche: Fiche; modifiable: boolean; modifier: (m: ModificationFiche) => void; repondre: (r: Reponse) => void }) {
+function ArmesEtArmure(p: {
+  fiche: Fiche;
+  modifiable: boolean;
+  modifier: (m: ModificationFiche) => void;
+  repondre: (r: Reponse) => void;
+  lancer: ((cible: CibleJetFiche) => void) | null;
+}) {
   const { fiche, modifiable, modifier } = p;
   /** Arme en cours de modification : son id, « nouvelle », ou null. */
   const [edition, setEdition] = useState<string | null>(null);
@@ -636,7 +679,7 @@ function ArmesEtArmure(p: { fiche: Fiche; modifiable: boolean; modifier: (m: Mod
               <FormulaireArme depart={a} surEnregistrer={enregistrer} surAnnuler={() => setEdition(null)} />
             </li>
           ) : (
-            <LigneArme key={a.id} fiche={fiche} arme={a} modifiable={modifiable} modifier={modifier} surModifier={() => setEdition(a.id)} />
+            <LigneArme key={a.id} fiche={fiche} arme={a} modifiable={modifiable} modifier={modifier} surModifier={() => setEdition(a.id)} lancer={p.lancer} />
           ),
         )}
       </ul>
@@ -1125,7 +1168,7 @@ function FicheVue(props: {
 
         {/* Droite : ce qu'on porte. */}
         <div className="fiche-colonne">
-          <ArmesEtArmure fiche={fiche} modifiable={modifiable} modifier={modifier} repondre={repondre} />
+          <ArmesEtArmure fiche={fiche} modifiable={modifiable} modifier={modifier} repondre={repondre} lancer={lanceur} />
 
           <Inventaire fiche={fiche} modifiable={modifiable} modifier={modifier} repondre={repondre} />
 

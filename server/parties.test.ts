@@ -312,6 +312,38 @@ describe("plusieurs parties sur un même serveur", () => {
     });
     assert.equal(r.ok, false);
     assert.notEqual(r.erreur, "Erreur inattendue sur le serveur.");
+    // Attaque depuis la fiche (F4) : dégâts lancés une seule fois, par le joueur concerné ou le MJ.
+    const fiche = (m: unknown) => demander(j1.socket, "fiche:modifier", { joueurId: moi, modification: m });
+    await fiche({ champ: "competence", id: "epees", valeur: 18 });
+    await fiche({ champ: "arme", arme: { nom: "Épée", competence: "epees", degats: "2D6", portee: "2", solidite: 15, forRequise: null, traits: "", sansBonus: false } });
+    const armeId = await new Promise<string>((ok) => {
+      const chercher = () => {
+        const f = j1.recu.filter((x) => x.evenement === "fiche").at(-1)?.donnees as { armes?: { id: string }[] } | undefined;
+        if (f?.armes?.[0]) ok(f.armes[0].id);
+        else setTimeout(chercher, 20);
+      };
+      chercher();
+    });
+    type Entree = { id: number; libelle: string; resultat: { reussi?: boolean; arme?: { degatsLances: boolean } } };
+    let attaque: Entree | undefined;
+    for (let essai = 0; essai < 30 && !attaque?.resultat.reussi; essai++) {
+      const avant = j1.recu.length;
+      assert.deepEqual(
+        await demander(j1.socket, "jet:fiche", { joueurId: moi, cible: { type: "attaque", armeId }, faveurs: 0, fleaux: 0, secret: false }),
+        { ok: true },
+      );
+      attaque = j1.recu.slice(avant).find((x) => x.evenement === "journal:entree")?.donnees as Entree;
+    }
+    assert.equal(attaque?.libelle, "Attaque : Épée");
+    const degats = await demander<{ ok: boolean; erreur?: string }>(j1.socket, "jet:degats", { id: attaque!.id });
+    assert.deepEqual(degats, { ok: true });
+    await attendre(100);
+    const entrees = j1.recu.filter((x) => x.evenement === "journal:entree").map((x) => x.donnees as Entree);
+    assert.ok(entrees.some((e) => e.libelle === "Dégâts : Épée"));
+    assert.equal(entrees.filter((e) => e.id === attaque!.id).at(-1)!.resultat.arme!.degatsLances, true);
+    const encore = await demander<{ ok: boolean; erreur?: string }>(j1.socket, "jet:degats", { id: attaque!.id });
+    assert.equal(encore.ok, false);
+    assert.match(encore.erreur!, /déjà lancés/);
     // Et une action permise passe.
     assert.deepEqual(
       await demander(j1.socket, "fiche:modifier", { joueurId: moi, modification: { champ: "carac", carac: "FOR", valeur: 12 } }),

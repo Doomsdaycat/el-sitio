@@ -1165,7 +1165,8 @@ select option {
 
 .bouton-jet:hover,
 .bouton-jet:focus-visible,
-.ligne-competence.lancable:hover .bouton-jet {
+.ligne-competence.lancable:hover .bouton-jet,
+.ligne-arme.lancable:hover .bouton-jet {
   color: var(--accent);
   text-decoration: underline dotted;
   text-underline-offset: 3px;
@@ -1182,7 +1183,8 @@ select option {
   opacity: 0;
 }
 
-.ligne-competence.lancable:hover .indice-lancer {
+.ligne-competence.lancable:hover .indice-lancer,
+.ligne-arme.lancable:hover .indice-lancer {
   opacity: 1;
 }
 
@@ -1260,7 +1262,8 @@ button.progression:disabled {
   grid-template-columns: 4.6rem minmax(0, 1fr) auto;
   align-items: start;
   gap: var(--esp-4);
-  padding: var(--esp-3) 0;
+  margin: 0 calc(-1 * var(--esp-3));
+  padding: var(--esp-3);
   border-bottom: 1px solid var(--bordure);
 }
 
@@ -1281,6 +1284,19 @@ button.progression:disabled {
   display: grid;
   gap: var(--esp-2);
   min-width: 0;
+}
+
+/* Survol : l'arme se lance d'un clic (attaque) ; « parer » à côté. */
+.ligne-arme.lancable:hover {
+  background: var(--accent-voile);
+}
+
+.ligne-arme .bouton-jet {
+  padding: 0;
+}
+
+.bouton-parer {
+  font-size: var(--texte-xs);
 }
 
 .arme-traits {

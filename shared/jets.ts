@@ -42,6 +42,32 @@ export interface ResultatCompetence {
   fleauxEquipement?: string[];
   /** Jet contre la mort (contre la CON, à 0 PS) : on ne peut pas forcer la chance ; compte après ce jet. */
   contreLaMort?: { reussites: number; echecs: number; issue: "sauve" | "mort" | null; psRendus: number | null } | null;
+  /** Attaque ou parade lancée depuis une arme de la fiche. */
+  arme?: ArmeDuJet | null;
+}
+
+/** L'arme d'une attaque ou d'une parade lancée depuis la fiche, de quoi lancer ensuite ses dégâts. */
+export interface ArmeDuJet {
+  action: "attaque" | "parade";
+  nom: string;
+  /** Compétence de l'arme (pour le marqueur de progression). */
+  competence: string;
+  /** Dés de l'arme, par exemple « 2D6 » ou « 1D8+1 ». */
+  degats: string;
+  /** Bonus aux dégâts (FOR ou AGI selon la compétence), s'il y en a un. */
+  bonus: string | null;
+  /** Les dégâts de cette attaque ont déjà été lancés. */
+  degatsLances: boolean;
+}
+
+/**
+ * Formule des dégâts d'une attaque : dés de l'arme + bonus aux dégâts.
+ * Coup critique (`double`) : on lance deux fois plus de dés de l'arme, avant les bonus
+ * (2D6 avec +1D4 devient 4D6+1D4).
+ */
+export function formuleDegats(arme: Pick<ArmeDuJet, "degats" | "bonus">, double = false): string {
+  const des = double ? arme.degats.replace(/^(\d+)D/, (_, n: string) => `${Number(n) * 2}D`) : arme.degats;
+  return arme.bonus ? `${des}+${arme.bonus}` : des;
 }
 
 /** Un terme d'une formule libre : « 2D6 », « D3 » ou un nombre fixe. */
@@ -180,4 +206,15 @@ export function peutForcer(entree: EntreeJournal): boolean {
 /** Vrai si cette personne a le droit de forcer la chance sur ce jet : le joueur concerné, ou le MJ. */
 export function peutForcerPar(entree: EntreeJournal, moi: { id: number; role: "mj" | "joueur" }): boolean {
   return peutForcer(entree) && (moi.role === "mj" || joueurConcerne(entree) === moi.id);
+}
+
+/** Vrai si l'on peut lancer les dégâts de ce jet : une attaque réussie dont les dégâts n'ont pas été lancés. */
+export function peutLancerDegats(entree: EntreeJournal): boolean {
+  const r = entree.resultat;
+  return r?.type === "competence" && r.arme?.action === "attaque" && r.reussi && !r.arme.degatsLances;
+}
+
+/** Les dégâts se lancent par le joueur concerné ou par le MJ. */
+export function peutLancerDegatsPar(entree: EntreeJournal, moi: { id: number; role: "mj" | "joueur" }): boolean {
+  return peutLancerDegats(entree) && (moi.role === "mj" || joueurConcerne(entree) === moi.id);
 }

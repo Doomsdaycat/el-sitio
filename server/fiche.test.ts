@@ -23,9 +23,11 @@ import {
   preparerJetFiche,
   psMax,
   pvMax,
+  type Arme,
   type Fiche,
   type ModificationFiche,
 } from "../shared/fiche.ts";
+import { formuleDegats } from "../shared/jets.ts";
 
 const modifier = (f: Fiche, ...mods: ModificationFiche[]) =>
   mods.reduce((acc, m) => appliquerModification(acc, m, () => "e1"), f);
@@ -359,5 +361,45 @@ describe("Fiche F3 : armes et armures", () => {
     assert.deepEqual(preparerJetFiche(f, { type: "competence", id: "arcs" }).equipement, []);
     assert.equal(encombrement(f).auSac, 1, "un heaume qu'on ne porte pas compte dans l'inventaire");
     assert.throws(() => modifier(f, { champ: "armure", protection: { nom: "X", indice: 1, fleaux: ["vol"], portee: true } }), ErreurFiche);
+  });
+});
+
+describe("Fiche F4 : attaques et parades depuis la fiche", () => {
+  const arme = (x: Partial<Arme>): Arme => ({
+    id: "e", nom: "Épée large", competence: "epees", degats: "2D6", portee: "2", solidite: 15,
+    forRequise: null, traits: "", sansBonus: false, enMain: true, ...x,
+  });
+
+  it("attaque : niveau de la compétence de l'arme, bonus de la bonne caractéristique", () => {
+    const f = modifier(ficheVide(1), { champ: "carac", carac: "FOR", valeur: 14 }, { champ: "carac", carac: "AGI", valeur: 17 });
+    f.armes = [arme({}), arme({ id: "b", nom: "Arbalète", competence: "arbaletes", degats: "2D8", sansBonus: true }), arme({ id: "c", nom: "Dague", competence: "couteaux", degats: "1D8" })];
+    const epee = preparerJetFiche(f, { type: "attaque", armeId: "e" });
+    assert.equal(epee.libelle, "Attaque : Épée large");
+    assert.equal(epee.valeur, niveauCompetence(f, "epees").niveau);
+    assert.deepEqual(epee.arme, { action: "attaque", nom: "Épée large", competence: "epees", degats: "2D6", bonus: "1D4", degatsLances: false });
+    assert.equal(preparerJetFiche(f, { type: "attaque", armeId: "b" }).arme?.bonus, null, "pas de bonus pour une arbalète");
+    assert.equal(preparerJetFiche(f, { type: "attaque", armeId: "c" }).arme?.bonus, "1D6", "couteaux : bonus d'AGI");
+    assert.equal(preparerJetFiche(f, { type: "parade", armeId: "e" }).libelle, "Parade : Épée large");
+    assert.throws(() => preparerJetFiche(f, { type: "attaque", armeId: "zz" }), ErreurFiche);
+  });
+
+  it("FOR requise et armure : fléaux ajoutés à l'attaque ; arme inutilisable refusée", () => {
+    const f = modifier(
+      ficheVide(1),
+      { champ: "carac", carac: "FOR", valeur: 10 },
+      { champ: "heaume", protection: { nom: "Grand heaume", indice: 2, fleaux: ["attaques-distance"], portee: true } },
+    );
+    f.armes = [arme({ forRequise: 13 }), arme({ id: "arc", nom: "Arc long", competence: "arcs", degats: "1D12" }), arme({ id: "lourde", forRequise: 21 })];
+    assert.deepEqual(preparerJetFiche(f, { type: "attaque", armeId: "e" }).equipement, ["FOR 13 requise"]);
+    assert.deepEqual(preparerJetFiche(f, { type: "parade", armeId: "e" }).equipement, ["FOR 13 requise"]);
+    assert.deepEqual(preparerJetFiche(f, { type: "attaque", armeId: "arc" }).equipement, ["Grand heaume"]);
+    assert.throws(() => preparerJetFiche(f, { type: "attaque", armeId: "lourde" }), /inutilisable/);
+  });
+
+  it("dégâts : dés de l'arme + bonus, dés de l'arme doublés sur un coup critique", () => {
+    assert.equal(formuleDegats({ degats: "2D6", bonus: "1D4" }), "2D6+1D4");
+    assert.equal(formuleDegats({ degats: "2D6", bonus: "1D4" }, true), "4D6+1D4");
+    assert.equal(formuleDegats({ degats: "1D8+1", bonus: null }, true), "2D8+1");
+    assert.equal(formuleDegats({ degats: "1D12", bonus: null }), "1D12");
   });
 });
