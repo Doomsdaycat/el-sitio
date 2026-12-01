@@ -165,7 +165,12 @@ export interface Fiche {
   armes: Arme[];
   armure: Protection;
   heaume: Protection;
+  /** Avatar (F5) : identifiant d'une image déposée pour ce personnage, servie par /api/images. */
+  avatar: string | null;
 }
+
+/** Avatar : JPG, PNG, WebP ou GIF (animé compris), 5 Mo au plus. */
+export const AVATAR_TAILLE_MAX = 5 * 1024 * 1024;
 
 export interface Arme {
   id: string;
@@ -246,6 +251,7 @@ export function ficheVide(joueurId: number): Fiche {
     armes: [],
     armure: protectionVide(),
     heaume: protectionVide(),
+    avatar: null,
   };
 }
 
@@ -386,6 +392,8 @@ export type ModificationFiche =
   /** null : le maximum revient à la CON (PS) ou à la VOL (PV). */
   | { champ: "psMax" | "pvMax"; valeur: number | null }
   | { champ: "progression"; id: string; actif: boolean }
+  /** Retirer l'avatar (le dépôt d'un avatar passe par HTTP, /api/avatar). */
+  | { champ: "retirerAvatar" }
   | { champ: "ajouterObjet"; nom: string; poids: number }
   | { champ: "objet"; id: string; nom: string; poids: number }
   | { champ: "retirerObjet"; id: string }
@@ -618,6 +626,9 @@ export function appliquerModification(
       };
       break;
     }
+    case "retirerAvatar":
+      f.avatar = null;
+      break;
     case "progression": {
       const connue = COMPETENCES.some((c) => c.id === m.id) || f.ecoles.some((e) => e.id === m.id);
       if (!connue) throw new ErreurFiche("Compétence inconnue.");

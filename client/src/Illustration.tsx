@@ -10,6 +10,18 @@ import { Bascule } from "./Bascule.tsx";
 import { BlocReglages, PanneauReglages } from "./ReglagesScene.tsx";
 import { socket } from "./connexion.ts";
 import { BROUILLARD, BROUILLARD_OPAQUE, BROUILLARD_TRANSPARENT } from "./couleurs.ts";
+import type { TraitDessin } from "../../shared/dessin.ts";
+import {
+  ajouterPoint,
+  annulerTrait,
+  BarreDessin,
+  deplacerTrait,
+  effacerTrait,
+  envoyerTrait,
+  epaisseurTrait,
+  TraitsIllustration,
+  useReglagesDessin,
+} from "./Dessin.tsx";
 
 const ZOOM_MIN = 1;
 const ZOOM_MAX = 8;
@@ -96,8 +108,11 @@ export function Affichage(props: {
   brouillard?: Brouillard;
   sceneId?: string;
   estMj?: boolean;
+  /** Dessins à main levée de la scène, et qui regarde (pour savoir quels traits il peut modifier). */
+  dessins?: TraitDessin[];
+  moiId?: number;
 }) {
-  const { brouillard, sceneId, estMj = false } = props;
+  const { brouillard, sceneId, estMj = false, dessins = [], moiId = 0 } = props;
   const cadre = useRef<HTMLElement>(null);
   const zone = useRef<HTMLDivElement>(null);
   const calque = useRef<HTMLCanvasElement>(null);
@@ -111,7 +126,12 @@ export function Affichage(props: {
   const [tailleZone, setTailleZone] = useState<{ l: number; h: number }>({ l: 0, h: 0 });
   // Outil brouillard (MJ) : peindre pour révéler ou recouvrir, avec un pinceau rond.
   const brouillardActif = !!brouillard?.actif;
-  const [outil, setOutil] = useState<"deplacer" | "brouillard">("deplacer");
+  const [outil, setOutil] = useState<"deplacer" | "brouillard" | "dessin">("deplacer");
+  // Outil dessin (tout le monde) : trait en cours, trait qu'on glisse.
+  const [reglagesDessin, setReglagesDessin] = useReglagesDessin();
+  const [traitEnCours, setTraitEnCours] = useState<number[] | null>(null);
+  const [glisseTrait, setGlisseTrait] = useState<{ id: string; dx: number; dy: number; depart: { x: number; y: number } } | null>(null);
+  const survol = useRef(false);
   const [reveler, setReveler] = useState(true);
   const [taillePinceau, setTaillePinceau] = useState(0.05);
   const [enCours, setEnCours] = useState<TraitBrouillard[]>([]);
@@ -142,8 +162,23 @@ export function Affichage(props: {
 
   // Brouillard désactivé : on revient à l'outil Déplacer.
   useEffect(() => {
-    if (!brouillardActif) setOutil("deplacer");
+    if (!brouillardActif) setOutil((o) => (o === "brouillard" ? "deplacer" : o));
   }, [brouillardActif]);
+
+  // Ctrl + Z, souris sur l'image, outil Dessin : efface mon dernier trait.
+  const outilDessinActif = outil === "dessin" && !!sceneId;
+  useEffect(() => {
+    if (!outilDessinActif || !sceneId) return;
+    const surTouche = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z" || e.shiftKey || !survol.current) return;
+      const cible = e.target as HTMLElement | null;
+      if (cible && (cible.tagName === "INPUT" || cible.tagName === "TEXTAREA" || cible.isContentEditable)) return;
+      e.preventDefault();
+      annulerTrait(sceneId, (r) => setErreur(r.ok ? null : r.erreur));
+    };
+    window.addEventListener("keydown", surTouche);
+    return () => window.removeEventListener("keydown", surTouche);
+  }, [outilDessinActif, sceneId]);
 
   // Taille du cadre, pour placer le calque du brouillard exactement sur l'image.
   useEffect(() => {
@@ -243,9 +278,41 @@ export function Affichage(props: {
   }
 
   const zoome = vue.zoom > 1.001;
+  const crayon = outilDessinActif && reglagesDessin.mode === "tracer";
   const classesZone = ["scene-zone"];
-  if (zoome && !outilBrouillard) classesZone.push("zoomee");
+  if (zoome && !outilBrouillard && !crayon) classesZone.push("zoomee");
   if (outilBrouillard) classesZone.push("pinceau");
+  if (crayon) classesZone.push("crayon");
+  const epaisseurDessin = tailleImage ? epaisseurTrait(reglagesDessin, tailleImage.l, tailleImage.h) : 1;
+  const repondreDessin = (r: Reponse) => setErreur(r.ok ? null : r.erreur);
+
+  /** Trait terminé : envoyé au serveur ; l'aperçu reste jusqu'au retour de la scène. */
+  function finirTrait() {
+    const points = traitEnCours;
+    if (!points || !sceneId) return;
+    if (points.length < 2) {
+      setTraitEnCours(null);
+      return;
+    }
+    envoyerTrait(sceneId, reglagesDessin, epaisseurDessin, points, (r) => {
+      repondreDessin(r);
+      setTraitEnCours(null);
+    });
+  }
+
+  /** Trait lâché après glissement : déplacé sur le serveur. */
+  function finirGlisse() {
+    const g = glisseTrait;
+    if (!g || !sceneId) return;
+    if (Math.abs(g.dx) < 0.5 && Math.abs(g.dy) < 0.5) {
+      setGlisseTrait(null);
+      return;
+    }
+    deplacerTrait(sceneId, g.id, g.dx, g.dy, (r) => {
+      repondreDessin(r);
+      setGlisseTrait(null);
+    });
+  }
 
   return (
     <figure className={pleinEcran ? "scene-affichage plein" : "scene-affichage"} ref={cadre}>
@@ -257,14 +324,24 @@ export function Affichage(props: {
         </div>
         {/* Ligne 2 : les outils (MJ, si le brouillard est actif) ; la navigation (zoom, plein écran) sur sa propre ligne, à droite. */}
         <div className="barre barre-outils">
-          {estMj && brouillardActif && (
+          {sceneId && (
             <span className="groupe-outils" role="group" aria-label="Outil">
               <button type="button" className={outil === "deplacer" ? "outil actif" : "outil secondaire"} onClick={() => setOutil("deplacer")}>
                 ✋ Déplacer
               </button>
-              <button type="button" className={outil === "brouillard" ? "outil actif" : "outil secondaire"} onClick={() => setOutil("brouillard")}>
-                ☁️ Brouillard
+              <button
+                type="button"
+                title="Dessiner sur l'image (tout le monde le voit)"
+                className={outil === "dessin" ? "outil actif" : "outil secondaire"}
+                onClick={() => setOutil("dessin")}
+              >
+                ✏️ Dessin
               </button>
+              {estMj && brouillardActif && (
+                <button type="button" className={outil === "brouillard" ? "outil actif" : "outil secondaire"} onClick={() => setOutil("brouillard")}>
+                  ☁️ Brouillard
+                </button>
+              )}
             </span>
           )}
           <span className="navigation" role="group" aria-label="Navigation">
@@ -295,7 +372,18 @@ export function Affichage(props: {
             </button>
           </span>
         </div>
-        {/* Ligne 3 : réglages de l'outil Brouillard. */}
+        {/* Ligne 3 : réglages de l'outil Dessin ou Brouillard. */}
+        {outilDessinActif && sceneId && (
+          <BarreDessin
+            sceneId={sceneId}
+            estMj={estMj}
+            moiId={moiId}
+            traits={dessins}
+            reglages={reglagesDessin}
+            surReglages={setReglagesDessin}
+            surErreur={setErreur}
+          />
+        )}
         {outilBrouillard && (
           <div className="barre barre-options">
             <span className="nom-options">Brouillard :</span>
@@ -324,8 +412,16 @@ export function Affichage(props: {
       <div
         ref={zone}
         className={classesZone.join(" ")}
+        onPointerEnter={() => (survol.current = true)}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
+          if (crayon) {
+            const p = pointImage(e.clientX, e.clientY);
+            if (!p) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            setTraitEnCours([Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]);
+            return;
+          }
           if (outilBrouillard) {
             e.currentTarget.setPointerCapture(e.pointerId);
             peint.current = true;
@@ -337,6 +433,17 @@ export function Affichage(props: {
           glisse.current = { x: e.clientX, y: e.clientY };
         }}
         onPointerMove={(e) => {
+          if (crayon && traitEnCours) {
+            const p = pointImage(e.clientX, e.clientY);
+            // Un point tous les 3 pixels d'écran environ.
+            if (p) setTraitEnCours((l) => (l ? ajouterPoint(l, p.x, p.y, 3 / (ajuste * vue.zoom || 1)) : l));
+            return;
+          }
+          if (glisseTrait) {
+            const p = pointImage(e.clientX, e.clientY);
+            if (p) setGlisseTrait({ ...glisseTrait, dx: p.x - glisseTrait.depart.x, dy: p.y - glisseTrait.depart.y });
+            return;
+          }
           if (outilBrouillard) {
             const r = e.currentTarget.getBoundingClientRect();
             setCurseur({ x: e.clientX - r.left, y: e.clientY - r.top });
@@ -354,14 +461,21 @@ export function Affichage(props: {
         onPointerUp={() => {
           glisse.current = null;
           terminerCoup();
+          finirTrait();
+          finirGlisse();
         }}
         onPointerCancel={() => {
           glisse.current = null;
           terminerCoup();
+          finirTrait();
+          finirGlisse();
         }}
-        onPointerLeave={() => setCurseur(null)}
+        onPointerLeave={() => {
+          setCurseur(null);
+          survol.current = false;
+        }}
         onDoubleClick={(e) => {
-          if (outilBrouillard) return;
+          if (outilBrouillard || outilDessinActif) return;
           const r = e.currentTarget.getBoundingClientRect();
           setVue((v) => zoomerVers(v, v.zoom * 2, e.clientX - r.left, e.clientY - r.top, r.width, r.height));
         }}
@@ -380,6 +494,30 @@ export function Affichage(props: {
             draggable={false}
             onLoad={(e) => setTailleImage({ l: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
           />
+          {tailleImage && rectImage && (dessins.length > 0 || traitEnCours) && (
+            <TraitsIllustration
+              traits={dessins}
+              enCours={traitEnCours && { points: traitEnCours, couleur: reglagesDessin.couleur, epaisseur: epaisseurDessin }}
+              largeur={tailleImage.l}
+              hauteur={tailleImage.h}
+              rect={rectImage}
+              mode={outilDessinActif ? reglagesDessin.mode : null}
+              moi={{ id: moiId, role: estMj ? "mj" : "joueur" }}
+              glisse={glisseTrait}
+              surTraitPresse={(t, e) => {
+                if (e.button !== 0 || !sceneId) return;
+                e.stopPropagation();
+                if (reglagesDessin.mode === "gomme") {
+                  effacerTrait(sceneId, t.id, repondreDessin);
+                  return;
+                }
+                const p = pointImage(e.clientX, e.clientY);
+                if (!p) return;
+                zone.current?.setPointerCapture(e.pointerId);
+                setGlisseTrait({ id: t.id, dx: 0, dy: 0, depart: p });
+              }}
+            />
+          )}
           {brouillardActif && rectImage && (
             <canvas
               ref={calque}

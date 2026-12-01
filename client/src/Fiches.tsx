@@ -28,6 +28,7 @@ import {
   encombrement,
   FLEAU_DISTANCE,
   fleauxEquipement,
+  AVATAR_TAILLE_MAX,
   forceArme,
   indiceArmure,
   protectionVide,
@@ -48,7 +49,7 @@ import {
 } from "../../shared/fiche.ts";
 import { ETATS } from "../../shared/jets.ts";
 import type { Reponse } from "../../shared/messages.ts";
-import { socket } from "./connexion.ts";
+import { jeton, socket } from "./connexion.ts";
 import { apresJet, useEtat } from "./etat.ts";
 import { Bascule } from "./Bascule.tsx";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
@@ -178,6 +179,78 @@ const signe = (bonus: string | null) => (bonus ? `+${bonus}` : "—");
 function initiales(nom: string): string {
   const mots = nom.split(/[\s-]+/).filter(Boolean);
   return ((mots[0]?.[0] ?? "?") + (mots[1]?.[0] ?? "")).toUpperCase();
+}
+
+/** Envoie une image comme avatar de ce personnage (HTTP, comme la bibliothèque d'images). */
+async function deposerAvatar(joueurId: number, fichier: File): Promise<Reponse> {
+  if (fichier.size > AVATAR_TAILLE_MAX) {
+    return { ok: false, erreur: `Image trop lourde : ${AVATAR_TAILLE_MAX / 1024 / 1024} Mo au plus.` };
+  }
+  try {
+    const r = await fetch(`/api/avatar/${joueurId}`, {
+      method: "POST",
+      headers: { "X-Brumeland-Jeton": jeton ?? "" },
+      body: fichier,
+    });
+    return (await r.json()) as Reponse;
+  } catch {
+    return { ok: false, erreur: "Envoi interrompu : vérifie la connexion." };
+  }
+}
+
+/**
+ * Médaillon de la fiche : l'avatar (image ou GIF) ou, à défaut, les initiales.
+ * Qui peut modifier la fiche clique dessus pour choisir une image ; « ✕ » la retire.
+ */
+function Medaillon(p: { fiche: Fiche; nom: string; modifiable: boolean; repondre: (r: Reponse) => void; modifier: (m: ModificationFiche) => void }) {
+  const choix = useRef<HTMLInputElement>(null);
+  const [envoi, setEnvoi] = useState(false);
+  const contenu = p.fiche.avatar ? <img src={`/api/images/${p.fiche.avatar}`} alt="" /> : initiales(p.nom);
+  if (!p.modifiable) {
+    return (
+      <div className="medaillon" aria-hidden="true">
+        {contenu}
+      </div>
+    );
+  }
+  async function choisir(fichier: File | undefined) {
+    if (!fichier) return;
+    setEnvoi(true);
+    p.repondre(await deposerAvatar(p.fiche.joueurId, fichier));
+    setEnvoi(false);
+  }
+  return (
+    <div className="medaillon-zone">
+      <button
+        type="button"
+        className={envoi ? "medaillon modifiable envoi" : "medaillon modifiable"}
+        title={p.fiche.avatar ? "Changer l'avatar" : "Choisir un avatar (JPG, PNG, WebP ou GIF)"}
+        aria-label={p.fiche.avatar ? "Changer l'avatar" : "Choisir un avatar"}
+        disabled={envoi}
+        onClick={() => choix.current?.click()}
+      >
+        {contenu}
+        <span className="medaillon-indice" aria-hidden="true">
+          {envoi ? "…" : "🖼"}
+        </span>
+      </button>
+      <input
+        ref={choix}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        hidden
+        onChange={(e) => {
+          void choisir(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      {p.fiche.avatar && (
+        <BoutonConfirmer variante="lien" confirmation="Retirer ?" surConfirmer={() => p.modifier({ champ: "retirerAvatar" })}>
+          ✕
+        </BoutonConfirmer>
+      )}
+    </div>
+  );
 }
 
 /** Nom cliquable pour lancer, ou simple texte si on ne peut pas lancer depuis cette fiche. */
@@ -940,9 +1013,7 @@ function FicheVue(props: {
 
       {/* En-tête : médaillon, nom, identité, apparence et faiblesse ; jauges à droite. */}
       <section className="carte fiche-entete">
-        <div className="medaillon" aria-hidden="true">
-          {initiales(nom)}
-        </div>
+        <Medaillon fiche={fiche} nom={nom} modifiable={modifiable} repondre={repondre} modifier={modifier} />
         <div className="fiche-qui">
           <div className="fiche-nom">
             <ChampTexte

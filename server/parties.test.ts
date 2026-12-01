@@ -344,6 +344,37 @@ describe("plusieurs parties sur un même serveur", () => {
     const encore = await demander<{ ok: boolean; erreur?: string }>(j1.socket, "jet:degats", { id: attaque!.id });
     assert.equal(encore.ok, false);
     assert.match(encore.erreur!, /déjà lancés/);
+    // Avatar (F5) : le joueur le dépose pour sa fiche, pas pour une autre ; il n'entre pas dans la bibliothèque.
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(16)]);
+    const envoyer = (id: number, jeton: string) =>
+      fetch(`http://localhost:${port}/api/avatar/${id}`, { method: "POST", headers: { "X-Brumeland-Jeton": jeton }, body: png });
+    assert.equal((await envoyer(moi + 1000, jetons.joueur1)).status, 403);
+    assert.deepEqual(await (await envoyer(moi, jetons.joueur1)).json(), { ok: true });
+    await attendre(100);
+    const avecAvatar = j1.recu.filter((x) => x.evenement === "fiche").at(-1)!.donnees as { avatar: string | null };
+    assert.match(avecAvatar.avatar ?? "", /^[0-9a-f]{32}$/);
+    assert.equal((await fetch(`http://localhost:${port}/api/images/${avecAvatar.avatar}`)).status, 200);
+    const mj = await ouvrir(jetons.mj1);
+    const biblio = mj.recu.find((x) => x.evenement === "images")!.donnees as { id: string }[];
+    assert.ok(!biblio.some((i) => i.id === avecAvatar.avatar), "l'avatar est dans la bibliothèque");
+    assert.deepEqual(await fiche({ champ: "retirerAvatar" }), { ok: true });
+    assert.equal((await fetch(`http://localhost:${port}/api/images/${avecAvatar.avatar}`)).status, 404, "avatar retiré, image à la corbeille");
+    // Dessin : un joueur ne dessine que sur la scène montrée ; il n'efface pas les traits du MJ.
+    const ligne = { couleur: "#f3d58f", epaisseur: 4, points: [0, 0, 20, 20] };
+    const refusDessin = await demander<{ ok: boolean; erreur?: string }>(j1.socket, "dessin:ajouter", { sceneId: "s1", trait: ligne });
+    assert.equal(refusDessin.ok, false);
+    assert.deepEqual(await demander(mj.socket, "dessin:ajouter", { sceneId: "s1", trait: ligne }), { ok: true });
+    assert.deepEqual(await demander(mj.socket, "mj:montrerScene", { id: "s1" }), { ok: true });
+    await attendre(100);
+    const sceneJoueur = j1.recu.filter((x) => x.evenement === "scene").at(-1)!.donnees as { dessins: { id: string; auteurId: number }[] };
+    assert.equal(sceneJoueur.dessins.length, 1);
+    const autre = await demander<{ ok: boolean; erreur?: string }>(j1.socket, "dessin:effacer", { sceneId: "s1", id: sceneJoueur.dessins[0].id });
+    assert.match(autre.erreur ?? "", /tes propres dessins/);
+    assert.deepEqual(await demander(j1.socket, "dessin:ajouter", { sceneId: "s1", trait: ligne }), { ok: true });
+    assert.deepEqual(await demander(j1.socket, "dessin:annuler", { sceneId: "s1" }), { ok: true });
+    assert.deepEqual(await demander(mj.socket, "mj:dessin:toutEffacer", { sceneId: "s1" }), { ok: true });
+    await attendre(100);
+    assert.equal((j1.recu.filter((x) => x.evenement === "scene").at(-1)!.donnees as { dessins: unknown[] }).dessins.length, 0);
     // Et une action permise passe.
     assert.deepEqual(
       await demander(j1.socket, "fiche:modifier", { joueurId: moi, modification: { champ: "carac", carac: "FOR", valeur: 12 } }),

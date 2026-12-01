@@ -284,7 +284,8 @@ button.danger {
 .ajout-participant button,
 .navigation button,
 .avertissement-combat button:not(.lien),
-.jets-mort button:not(.lien) {
+.jets-mort button:not(.lien),
+.barre-options button {
   padding: var(--esp-2) var(--esp-5);
 }
 
@@ -925,6 +926,50 @@ select option {
   color: var(--accent);
   font-family: Georgia, "Times New Roman", serif;
   font-size: var(--texte-xl);
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  background: var(--fond-carte);
+}
+
+.medaillon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Médaillon modifiable : un clic pour choisir l'image ; ✕ sous le médaillon pour la retirer. */
+.medaillon-zone {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--esp-1);
+}
+
+.medaillon.modifiable {
+  cursor: pointer;
+}
+
+.medaillon-indice {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: var(--texte-m);
+  background: color-mix(in srgb, var(--fond) 60%, transparent);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.medaillon.modifiable:hover .medaillon-indice,
+.medaillon.modifiable:focus-visible .medaillon-indice,
+.medaillon.envoi .medaillon-indice {
+  opacity: 1;
+}
+
+.medaillon-zone .bouton-lien,
+.medaillon-zone button.lien {
+  font-size: var(--texte-xs);
 }
 
 .fiche-qui {
@@ -2281,8 +2326,16 @@ button.nom-depliable {
 }
 
 /* Ligne 3 : réglages de l'outil choisi, dans un encadré distinct. */
+/* Bandeaux d'options (dessin, brouillard) : tous de la même hauteur fixe, sur une ligne, pour que
+   la scène ne change jamais de taille quand un bouton apparaît ou qu'on change d'outil. */
 .barre-options {
-  padding: var(--esp-3) var(--esp-5);
+  box-sizing: border-box;
+  height: 2.9rem;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  padding: 0 var(--esp-5);
   border: 1px dashed var(--accent);
   border-radius: var(--arrondi-m);
   background: var(--accent-voile-leger);
@@ -2336,6 +2389,79 @@ button.nom-depliable {
 
 .scene-zone.pinceau {
   cursor: none;
+}
+
+/* Dessin à main levée : traits en SVG sur l'illustration (sous le brouillard). */
+.calque-dessin {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.trait-dessin {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Modes Déplacer et Gomme : seuls les traits qu'on peut modifier réagissent à la souris. */
+.calque-dessin.actif .trait-dessin.deplacer,
+.calque-dessin.actif .trait-dessin.gomme {
+  pointer-events: stroke;
+}
+
+.trait-dessin.deplacer {
+  cursor: move;
+}
+
+.trait-dessin.gomme {
+  cursor: not-allowed;
+}
+
+.trait-dessin.deplacer:hover,
+.trait-dessin.gomme:hover {
+  filter: drop-shadow(0 0 3px var(--texte));
+}
+
+.scene-zone.crayon {
+  cursor: crosshair;
+}
+
+/* Barre du crayon : modes, couleurs, épaisseurs, annuler. */
+.barre-dessin .choix-couleurs {
+  display: inline-flex;
+  gap: var(--esp-2);
+}
+
+.couleur-dessin {
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--bordure);
+}
+
+.couleur-dessin.actif {
+  border-color: var(--texte);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.epaisseur-dessin {
+  width: 2.4rem;
+  display: inline-grid;
+  place-items: center;
+}
+
+.epaisseur-dessin span {
+  display: block;
+  width: 1.4rem;
+  border-radius: var(--arrondi-s);
+}
+
+.barre-dessin .actions-dessin {
+  display: inline-flex;
+  gap: var(--esp-3);
+  margin-left: auto;
 }
 
 .curseur-pinceau {

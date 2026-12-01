@@ -1,6 +1,7 @@
 // Fiches de personnage : réception des modifications et diffusion à tous.
 // Tout le monde voit toutes les fiches ; seuls le joueur concerné et le MJ les modifient.
 
+import { nettoyerAvatars } from "./avatars.ts";
 import { appliquerModification, ErreurFiche, type Fiche, type ModificationFiche } from "../shared/fiche.ts";
 import type { MessagesClient, Reponse } from "../shared/messages.ts";
 import { enregistrerFiche, lireFiche, toutesLesFiches } from "./fiches.ts";
@@ -40,6 +41,7 @@ export function brancherFiches(io: Io, socket: SocketBrumeland, partieId: number
         diffuserFiche(io, partieId, nouvelle);
         // PS à 0 : le pion du personnage passe « à terre » (et se relève si les PS remontent).
         etatSelonPs(io, partieId, { joueurId }, fiche.psActuels, nouvelle.psActuels);
+        if (demande.modification?.champ === "retirerAvatar") nettoyerAvatars();
         return { ok: true };
       },
       { attendues: [ErreurFiche] },

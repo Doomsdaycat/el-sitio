@@ -7,6 +7,8 @@ import { Circle, Group, Line, Rect, Shape, Text } from "react-konva";
 import { caseSous, coinCase, distanceCases, METRES_PAR_CASE, type Case, type Grille, type Pion } from "../../shared/carte.ts";
 import { decouperTrace, type EtapeTrace } from "../../shared/combat.ts";
 import type { Reponse } from "../../shared/messages.ts";
+import { peutModifierTrait, type TraitDessin } from "../../shared/dessin.ts";
+import type { ModeDessin } from "./Dessin.tsx";
 import { socket } from "./connexion.ts";
 import {
   BLANC,
@@ -450,3 +452,75 @@ export function PionCarte(props: {
   );
 }
 
+
+/**
+ * Dessins à main levée sur la carte (en pixels de l'image), sous le brouillard et les pions.
+ * En mode Déplacer ou Gomme, les traits qu'on peut modifier réagissent à la souris.
+ */
+export function TraitsCarte(props: {
+  traits: TraitDessin[];
+  enCours: { points: number[]; couleur: string; epaisseur: number } | null;
+  echelle: number;
+  mode: ModeDessin | null;
+  moi: { id: number; role: "mj" | "joueur" };
+  surDeplacer: (t: TraitDessin, dx: number, dy: number, fin: () => void) => void;
+  surEffacer: (t: TraitDessin) => void;
+}) {
+  // Trait en cours de glissement : son décalage, gardé jusqu'à la réponse du serveur.
+  const [glisse, setGlisse] = useState<{ id: string; dx: number; dy: number } | null>(null);
+  const actifs = props.mode === "deplacer" || props.mode === "gomme";
+  const ligne = (points: number[]) => (points.length === 2 ? [...points, ...points] : points);
+  return (
+    <>
+      {props.traits.map((t) => {
+        const modifiable = actifs && peutModifierTrait(t, props.moi);
+        const g = glisse?.id === t.id ? glisse : null;
+        return (
+          <Line
+            key={t.id}
+            points={ligne(t.points)}
+            stroke={t.couleur}
+            strokeWidth={t.epaisseur}
+            lineCap="round"
+            lineJoin="round"
+            x={g?.dx ?? 0}
+            y={g?.dy ?? 0}
+            listening={modifiable}
+            hitStrokeWidth={Math.max(t.epaisseur, 14 / props.echelle)}
+            draggable={modifiable && props.mode === "deplacer"}
+            onMouseEnter={(e) => {
+              const c = e.target.getStage()?.container();
+              if (c && modifiable) c.style.cursor = props.mode === "gomme" ? "not-allowed" : "move";
+            }}
+            onMouseLeave={(e) => {
+              const c = e.target.getStage()?.container();
+              if (c) c.style.cursor = "";
+            }}
+            onDragMove={(e) => setGlisse({ id: t.id, dx: e.target.x(), dy: e.target.y() })}
+            onDragEnd={(e) => {
+              const dx = e.target.x();
+              const dy = e.target.y();
+              setGlisse({ id: t.id, dx, dy });
+              props.surDeplacer(t, dx, dy, () => setGlisse(null));
+            }}
+            onClick={(e) => {
+              if (props.mode !== "gomme" || !modifiable) return;
+              e.cancelBubble = true;
+              props.surEffacer(t);
+            }}
+          />
+        );
+      })}
+      {props.enCours && props.enCours.points.length >= 2 && (
+        <Line
+          points={ligne(props.enCours.points)}
+          stroke={props.enCours.couleur}
+          strokeWidth={props.enCours.epaisseur}
+          lineCap="round"
+          lineJoin="round"
+          listening={false}
+        />
+      )}
+    </>
+  );
+}

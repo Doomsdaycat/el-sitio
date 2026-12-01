@@ -32,6 +32,15 @@ import {
 } from "../shared/brouillard.ts";
 import { invisiblePourJoueurs, SCENE_NOM_MAX, vuePourJoueurs, type Scene, type TypeScene } from "../shared/scenes.ts";
 import { base } from "./base.ts";
+import {
+  ajouterTrait,
+  deplacerTrait,
+  dernierTraitDe,
+  ErreurDessin,
+  lireTrait,
+  peutModifierTrait,
+  type TraitDessin,
+} from "../shared/dessin.ts";
 import { estSonTour } from "../shared/combat.ts";
 import { annulerDansCombat, diffuserCombat, lireCombat, noterDeplacement } from "./combat.ts";
 import { diffuserImages } from "./images.ts";
@@ -70,10 +79,11 @@ interface LigneScene {
   imageNom: string;
   grille: string | null;
   brouillard: string | null;
+  dessins: string | null;
 }
 
 const SELECT_SCENE = `SELECT scene.id, scene.nom, scene.type, image.id AS imageId, image.nom AS imageNom,
-  image.grille, scene.brouillard FROM scene JOIN image ON image.id = scene.image_id`;
+  image.grille, scene.brouillard, scene.dessins FROM scene JOIN image ON image.id = scene.image_id`;
 
 function lireBrouillard(brut: string | null): Brouillard {
   if (!brut) return { ...BROUILLARD_VIDE };
@@ -81,6 +91,16 @@ function lireBrouillard(brut: string | null): Brouillard {
     return { ...BROUILLARD_VIDE, ...(JSON.parse(brut) as Partial<Brouillard>) };
   } catch {
     return { ...BROUILLARD_VIDE };
+  }
+}
+
+function lireDessins(brut: string | null): TraitDessin[] {
+  if (!brut) return [];
+  try {
+    const traits = JSON.parse(brut) as unknown;
+    return Array.isArray(traits) ? (traits as TraitDessin[]) : [];
+  } catch {
+    return [];
   }
 }
 
@@ -112,6 +132,7 @@ function versScene(l: LigneScene): Scene {
     grille: lireGrille(l.grille),
     pions: l.type === "immersive" ? pionsDe(l.id) : [],
     brouillard: lireBrouillard(l.brouillard),
+    dessins: lireDessins(l.dessins),
     pjAbsents:
       l.type === "immersive"
         ? (
@@ -302,6 +323,8 @@ export function brancherScenes(io: Io, socket: SocketBrumeland, partieId: number
   socket.emit("carte:annulables", (memoireDeplacements.get(moi().id) ?? []).length);
 
   const proteger = <D>(action: (d: D) => Reponse, reserveMj = false) => protegerAction(socket, action, { mj: reserveMj });
+  /** Dessin : les refus des règles (trait trop long…) sont renvoyés tels quels. */
+  const protegerDessin = <D>(action: (d: D) => Reponse) => protegerAction(socket, action, { attendues: [ErreurDessin] });
 
   socket.on(
     "mj:creerScene",
@@ -624,6 +647,87 @@ export function brancherScenes(io: Io, socket: SocketBrumeland, partieId: number
         return { ok: false, erreur: "Brouillard trop détaillé : utilise « Tout révéler » ou « Tout recouvrir » pour repartir." };
       }
       ecrireBrouillard(scene.id, { ...scene.brouillard, traits });
+      return { ok: true };
+    }, true),
+  );
+
+  // --- Dessin à main levée : chacun sur la scène montrée (le MJ partout), chacun ses traits.
+
+  /** Scène sur laquelle on peut dessiner, ou message d'erreur. */
+  function sceneDessin(sceneId: unknown): Scene | string {
+    if (!peutAgirSur(sceneId)) return "Cette scène n'est plus montrée.";
+    if (moi().role === "joueur" && moi().nom === null) return "Choisis d'abord ton nom.";
+    return lireScene(partieId, sceneId as string) ?? "Cette scène n'existe plus.";
+  }
+
+  function ecrireDessins(sceneId: string, traits: TraitDessin[]): void {
+    base.prepare("UPDATE scene SET dessins = ? WHERE id = ?").run(JSON.stringify(traits), sceneId);
+    diffuserScenes(io, partieId);
+  }
+
+  /** Trait existant qu'on a le droit d'effacer ou de déplacer, ou message d'erreur. */
+  function traitAModifier(scene: Scene, id: unknown): TraitDessin | string {
+    const t = scene.dessins.find((x) => x.id === id);
+    if (!t) return "Ce dessin n'existe plus.";
+    if (!peutModifierTrait(t, moi())) return "Tu ne peux effacer ou déplacer que tes propres dessins.";
+    return t;
+  }
+
+  socket.on(
+    "dessin:ajouter",
+    protegerDessin((d: { sceneId: string; trait: unknown }) => {
+      const scene = sceneDessin(d?.sceneId);
+      if (typeof scene === "string") return { ok: false, erreur: scene };
+      const trait: TraitDessin = { ...lireTrait(d.trait), id: randomBytes(8).toString("hex"), auteurId: moi().id };
+      ecrireDessins(scene.id, ajouterTrait(scene.dessins, trait));
+      return { ok: true };
+    }),
+  );
+
+  socket.on(
+    "dessin:deplacer",
+    protegerDessin((d: { sceneId: string; id: string; dx: number; dy: number }) => {
+      const scene = sceneDessin(d?.sceneId);
+      if (typeof scene === "string") return { ok: false, erreur: scene };
+      const t = traitAModifier(scene, d.id);
+      if (typeof t === "string") return { ok: false, erreur: t };
+      const deplace = deplacerTrait(t, d.dx, d.dy);
+      ecrireDessins(scene.id, scene.dessins.map((x) => (x.id === t.id ? deplace : x)));
+      return { ok: true };
+    }),
+  );
+
+  socket.on(
+    "dessin:effacer",
+    protegerDessin((d: { sceneId: string; id: string }) => {
+      const scene = sceneDessin(d?.sceneId);
+      if (typeof scene === "string") return { ok: false, erreur: scene };
+      const t = traitAModifier(scene, d.id);
+      if (typeof t === "string") return { ok: false, erreur: t };
+      ecrireDessins(scene.id, scene.dessins.filter((x) => x.id !== t.id));
+      return { ok: true };
+    }),
+  );
+
+  // Annuler : efface mon dernier trait sur cette scène.
+  socket.on(
+    "dessin:annuler",
+    protegerDessin((d: { sceneId: string }) => {
+      const scene = sceneDessin(d?.sceneId);
+      if (typeof scene === "string") return { ok: false, erreur: scene };
+      const t = dernierTraitDe(scene.dessins, moi().id);
+      if (!t) return { ok: false, erreur: "Aucun dessin à annuler." };
+      ecrireDessins(scene.id, scene.dessins.filter((x) => x.id !== t.id));
+      return { ok: true };
+    }),
+  );
+
+  socket.on(
+    "mj:dessin:toutEffacer",
+    proteger((d: { sceneId: string }) => {
+      const scene = typeof d?.sceneId === "string" ? lireScene(partieId, d.sceneId) : undefined;
+      if (!scene) return { ok: false, erreur: "Cette scène n'existe plus." };
+      ecrireDessins(scene.id, []);
       return { ok: true };
     }, true),
   );

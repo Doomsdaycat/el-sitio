@@ -13,8 +13,10 @@ export function BoutonConfirmer(props: {
   /** Classes en plus (placement). */
   classe?: string;
   aide?: string;
+  /** Bouton grisé (rien à faire pour l'instant). */
+  desactive?: boolean;
 }) {
-  const { children, confirmation, surConfirmer, variante = "secondaire", classe, aide } = props;
+  const { children, confirmation, surConfirmer, variante = "secondaire", classe, aide, desactive } = props;
   const [attente, setAttente] = useState(false);
   const minuterie = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(minuterie.current), []);
@@ -24,6 +26,7 @@ export function BoutonConfirmer(props: {
       type="button"
       className={[attente ? "danger" : variante, classe].filter(Boolean).join(" ")}
       title={aide}
+      disabled={desactive}
       onClick={() => {
         window.clearTimeout(minuterie.current);
         if (!attente) {

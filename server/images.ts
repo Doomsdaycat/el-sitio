@@ -40,7 +40,7 @@ function lireImage(id: string): LigneImage | undefined {
 /** La bibliothèque, vue depuis une partie (scènes de cette partie d'abord, puis des autres). */
 export function listerImages(partieId: number): ImageBibliotheque[] {
   const lignes = base
-    .prepare(`SELECT ${COLONNES} FROM image ORDER BY cree_le, id`)
+    .prepare(`SELECT ${COLONNES} FROM image WHERE avatar = 0 ORDER BY cree_le, id`)
     .all() as unknown as LigneImage[];
   return lignes.map(({ fichier: _fichier, ...image }) => ({ ...image, scenes: scenesUtilisant(partieId, image.id) }));
 }

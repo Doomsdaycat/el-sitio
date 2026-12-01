@@ -1,6 +1,7 @@
 // Messages échangés entre le serveur et l'interface.
 // Ce fichier est partagé : le serveur et l'interface utilisent les mêmes définitions.
 
+import type { TraitDessin } from "./dessin.ts";
 import type { TraitBrouillard } from "./brouillard.ts";
 import type { Case, EtatPion, Grille } from "./carte.ts";
 import type { Combat } from "./combat.ts";
@@ -219,6 +220,12 @@ export interface MessagesClient {
   "mj:brouillard:toutCacher": (d: { sceneId: string }, reponse: (r: Reponse) => void) => void;
   /** Illustration : coups de pinceau rond (en pixels de l'image). */
   "mj:brouillard:peindre": (d: { sceneId: string; traits: TraitBrouillard[] }, reponse: (r: Reponse) => void) => void;
+  /** Dessin à main levée (tout le monde sur la scène montrée ; le MJ partout). */
+  "dessin:ajouter": (d: { sceneId: string; trait: Omit<TraitDessin, "id" | "auteurId"> }, reponse: (r: Reponse) => void) => void;
+  "dessin:deplacer": (d: { sceneId: string; id: string; dx: number; dy: number }, reponse: (r: Reponse) => void) => void;
+  "dessin:effacer": (d: { sceneId: string; id: string }, reponse: (r: Reponse) => void) => void;
+  "dessin:annuler": (d: { sceneId: string }, reponse: (r: Reponse) => void) => void;
+  "mj:dessin:toutEffacer": (d: { sceneId: string }, reponse: (r: Reponse) => void) => void;
   /** Annuler son dernier déplacement de pion (puis le précédent…). */
   "carte:annulerDeplacement": (d: Record<string, never>, reponse: (r: Reponse) => void) => void;
   /** Règle de mesure en cours dans une scène (null quand on la lâche). Pas de réponse : envoi fréquent. */

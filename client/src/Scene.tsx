@@ -81,6 +81,8 @@ export function Scene({ estMj, moiId }: { estMj: boolean; moiId: number }) {
             brouillard={affichee.brouillard}
             sceneId={affichee.id}
             estMj={estMj}
+            dessins={affichee.dessins}
+            moiId={moiId}
           />
           {estMj && reglagesOuverts && <PreparerIllustration scene={affichee} />}
         </div>

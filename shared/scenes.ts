@@ -7,6 +7,7 @@
 
 import { visibleDansBrouillard, type Brouillard } from "./brouillard.ts";
 import type { Grille, Pion } from "./carte.ts";
+import type { TraitDessin } from "./dessin.ts";
 
 /** Taille maximale d'une image déposée par le MJ. */
 export const IMAGE_TAILLE_MAX = 30 * 1024 * 1024;
@@ -46,6 +47,8 @@ export interface Scene {
   brouillard: Brouillard;
   /** Joueurs retirés de cette scène par le MJ (leur pion n'y est pas). */
   pjAbsents: number[];
+  /** Dessins à main levée (illustration ou carte). */
+  dessins: TraitDessin[];
 }
 
 /**

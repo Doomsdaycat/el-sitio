@@ -216,6 +216,15 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   `
   ALTER TABLE pion ADD COLUMN absent INTEGER NOT NULL DEFAULT 0;
   `,
+  // Avatars des personnages : rangés avec les images (sauvegardes, corbeille, export), mais
+  // absents de la bibliothèque du MJ.
+  `
+  ALTER TABLE image ADD COLUMN avatar INTEGER NOT NULL DEFAULT 0;
+  `,
+  // Dessins à main levée sur les scènes (liste de traits en JSON).
+  `
+  ALTER TABLE scene ADD COLUMN dessins TEXT;
+  `,
 ];
 
 /** Nombre de migrations : la version du schéma d'une base à jour. */

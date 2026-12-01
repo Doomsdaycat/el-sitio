@@ -29,6 +29,7 @@ function completer(joueurId: number, brute: Partial<Fiche>): Fiche {
     armes: Array.isArray(brute.armes) ? brute.armes : [],
     armure: { ...protectionVide(), ...brute.armure },
     heaume: { ...protectionVide(), ...brute.heaume },
+    avatar: typeof brute.avatar === "string" ? brute.avatar : null,
     ...inventaire(brute),
   };
 }

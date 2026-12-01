@@ -7,13 +7,12 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 
 ## Ordre proposé (mis à jour le 29 novembre 2026)
 
-1. **Prochain** : dessin sur les scènes.
-2. Séance test avec un cobaye, retrait de la protection Cloudflare Access, icône et nom de la page, puis finitions de l'interface (R3) et « Voir en joueur ». → **v1**
-3. Création de personnage.
-4. Monstres et PNJ avec leur fiche, bibliothèque, puis présentation d'un PNJ aux joueurs.
-5. Carte : horloge.
-6. Sorts, tables aléatoires.
-7. Habillage : avatars, parcours d'accueil, dés 3D.
+1. **Prochain** : séance test avec un cobaye, retrait de la protection Cloudflare Access, puis finitions de l'interface (R3) et « Voir en joueur ». → **v1**
+2. Création de personnage.
+3. Monstres et PNJ avec leur fiche, bibliothèque, puis présentation d'un PNJ aux joueurs.
+4. Carte : horloge.
+5. Sorts, tables aléatoires.
+6. Habillage : avatar sur le pion, parcours d'accueil, dés 3D.
 
 ## Outillage
 
@@ -29,7 +28,6 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 |---|---|---|
 | Tester seul | à faire | Déjà possible (Dupliquer la partie + liens en fenêtre privée). À simplifier : bouton MJ « 👁 Voir en joueur » sur une invitation. |
 | Tester avec un cobaye | à faire | La vraie R3 de la refonte : noter ce qui gêne en jeu. |
-| Icône et nom de la page | à faire | Icône d'onglet (un emoji pour commencer, par exemple 🐉) et titre « nom de la partie ». Aussi l'aperçu du lien dans Discord (image et titre quand on colle un lien). |
 | Parcours d'accueil d'un joueur à la première connexion | à faire | 3 ou 4 bulles (ta fiche, ton pion, lancer un dé, le journal), « J'ai compris » retenu par le navigateur. |
 
 ## Règles de Dragonbane
@@ -49,7 +47,6 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 
 | Idée | Statut | Notes |
 |---|---|---|
-| Dessin sur les scènes | **prochain** (demandé le 29 novembre 2026) | Sur les illustrations et les cartes immersives : formes libres, épaisseur et couleur du pinceau, annuler un trait, déplacer un trait. |
 | Armes improvisées posables sur la carte | à faire | Petits objets sur la grille. Données dans `regles/`. |
 | Barre de vie sur les pions | à faire | Petite barre sous le pion, remplie selon les PS (actuels / maximum). Personnages joueurs : visible de tous (comme la fiche). PNJ : visible du MJ seul, comme leurs PS dans le combat. Barre vide et rouge à 0 PS. |
 | Horloge du jour | à faire | Le MJ la fait avancer ; bien visible, jolie ; période de la journée et illustration du niveau de lumière. Va avec la torche (10 m). |
@@ -58,7 +55,7 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 
 | Idée | Statut | Notes |
 |---|---|---|
-| Avatar sur la fiche et sur le pion | à faire | Image déposée par le joueur ou le MJ, pion rond découpé. GIF accepté. |
+| Avatar sur le pion | à faire | Reprendre l'avatar de la fiche (déjà fait) sur le pion de la carte, rond découpé. |
 | Bustes illustrés pour PNJ et joueurs | à faire | Générés avec un outil externe (Claude ne génère pas d'images), puis déposés comme avatars. |
 | Dés 3D animés lors d'un jet | plus tard | Le tirage reste fait par le serveur, l'animation montre le résultat reçu. Alourdit le chargement : à la fin. |
 | Lecteur de musique synchronisé | plus tard | Antoine utilise Kenku FM pour l'instant. |

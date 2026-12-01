@@ -1,6 +1,7 @@
 // Barre fine en haut de l'écran : la partie (menu des parties pour le MJ), le rôle, le bouton
 // Gestion (MJ), et la pastille de connexion qui se déplie au survol (présents, serveur, version).
 
+import { useEffect } from "react";
 import type { Identite } from "../../shared/messages.ts";
 import { useEtat } from "./etat.ts";
 import { ChoixPartie } from "./Parties.tsx";
@@ -23,6 +24,11 @@ export function BarreHaut({ identite, connecte, libelle, classeStatut, gestionOu
   const presents = useEtat("presents");
   const estMj = identite?.moi.role === "mj";
   const nbConnectes = presents?.filter((p) => p.connecte).length ?? 0;
+  // Nom de l'onglet du navigateur : le nom de la partie en cours, seul.
+  const nomPartie = identite?.partie.nom;
+  useEffect(() => {
+    document.title = nomPartie || "Brumeland VTT";
+  }, [nomPartie]);
 
   return (
     <header className="barre-haut">

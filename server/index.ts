@@ -29,6 +29,7 @@ import { brancherFiches, diffuserFiche, envoyerFiches } from "./fiches-socket.ts
 import { ficheDuJoueur } from "./fiches.ts";
 import { brancherCombat, diffuserCombat, envoyerCombat } from "./combat.ts";
 import { brancherImages, brancherRoutesImages, diffuserImages, envoyerImages } from "./images.ts";
+import { brancherRoutesAvatars, nettoyerAvatars } from "./avatars.ts";
 import { apresNouveauJoueur, brancherScenes, diffuserScenes, envoyerScenes } from "./scenes.ts";
 import { brancherJets, envoyerJournal } from "./jets-socket.ts";
 import { salleJoueurs, salleMj, salleParticipant, sallePartie } from "./salles.ts";
@@ -75,6 +76,9 @@ app.get("/api/sante", (_req, res) => {
 
 // Images : dépôt par le MJ et lecture (avant l'interface, qui prend toutes les autres adresses).
 brancherRoutesImages(app, io);
+brancherRoutesAvatars(app, io);
+// Avatars de fiches supprimées depuis le dernier démarrage : à la corbeille.
+nettoyerAvatars();
 // Export de la partie en .zip (MJ seulement).
 brancherRoutesExport(app);
 // Import d'un export .zip : ajout de parties (MJ) ; sur un serveur neuf, remplacement après
@@ -105,8 +109,25 @@ if (MODE_PARTIE) {
     else suite();
   });
   // Toute autre adresse (par exemple /jeu/<jeton>) affiche la page de l'application.
-  app.get("/{*chemin}", (_req, res) => {
-    res.sendFile(resolve(DOSSIER_INTERFACE, "index.html"));
+  // Sur un lien d'invitation, le titre porte le nom de la partie : c'est aussi l'aperçu
+  // qu'affiche Discord quand on y colle le lien (titre, description, couleur).
+  const page = readFileSync(resolve(DOSSIER_INTERFACE, "index.html"), "utf8");
+  app.get("/{*chemin}", (req, res) => {
+    const jeton = /^\/jeu\/([^/]+)$/.exec(req.path)?.[1];
+    const participant = jeton ? participantParJeton(jeton) : undefined;
+    const partie = participant ? partieParId(participant.partieId) : undefined;
+    if (!partie) {
+      res.type("html").send(page);
+      return;
+    }
+    const nom = echapperHtml(partie.nom);
+    const apercu = [
+      `<meta property="og:title" content="${nom}" />`,
+      `<meta property="og:site_name" content="Brumeland VTT" />`,
+      `<meta property="og:description" content="Partie de Dragonbane : clique pour rejoindre la table." />`,
+      `<meta property="og:type" content="website" />`,
+    ].join("\n    ");
+    res.type("html").send(page.replace(/<title>[^<]*<\/title>/, `<title>${nom}</title>\n    ${apercu}`));
   });
 }
 
@@ -452,3 +473,8 @@ serveurHttp.listen(PORT, () => {
     console.log("Pour arrêter : Ctrl + C dans ce terminal.\n");
   }
 });
+
+/** Texte sûr à placer dans une page HTML. */
+function echapperHtml(texte: string): string {
+  return texte.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}

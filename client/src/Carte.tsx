@@ -16,10 +16,20 @@ import { ajouterPointeur, useEtat } from "./etat.ts";
 import { nomPersonnage } from "./noms.ts";
 
 import { ApercuBrouillard, casesDeLImage, CoucheBrouillard } from "./CarteBrouillard.tsx";
-import { Eclat, LignesGrille, Mesure, PionCarte, Signal, Trace } from "./CarteDessins.tsx";
+import { Eclat, LignesGrille, Mesure, PionCarte, Signal, Trace, TraitsCarte } from "./CarteDessins.tsx";
+import {
+  ajouterPoint,
+  annulerTrait,
+  BarreDessin,
+  deplacerTrait,
+  effacerTrait,
+  envoyerTrait,
+  epaisseurTrait,
+  useReglagesDessin,
+} from "./Dessin.tsx";
 import { ReglagesMj } from "./ReglagesCarte.tsx";
 
-type Outil = "deplacer" | "regle" | "pointeur" | "brouillard";
+type Outil = "deplacer" | "regle" | "pointeur" | "dessin" | "brouillard";
 
 const ZOOM_MAX = 8;
 const ZOOM_MIN = 0.5;
@@ -100,6 +110,11 @@ export function Carte(props: {
   }, [outil, estMj, scene.brouillard.actif]);
   const [erreur, setErreur] = useState<string | null>(null);
   const [pleinEcran, setPleinEcran] = useState(false);
+  // Outil dessin (tout le monde) : réglages du crayon et trait en cours.
+  const [reglagesDessin, setReglagesDessin] = useReglagesDessin();
+  const [traitEnCours, setTraitEnCours] = useState<number[] | null>(null);
+  const outilRef = useRef<Outil>(outil);
+  outilRef.current = outil;
   const survolCarte = useRef(false);
 
   /** Annule mon dernier déplacement de pion (le serveur sait lequel). */
@@ -115,7 +130,9 @@ export function Carte(props: {
       if (cible && (cible.tagName === "INPUT" || cible.tagName === "TEXTAREA" || cible.isContentEditable)) return;
       if (!survolCarte.current) return;
       e.preventDefault();
-      annulerDeplacement();
+      // Outil Dessin : Ctrl + Z efface mon dernier trait ; sinon, annule mon dernier déplacement.
+      if (outilRef.current === "dessin") annulerTrait(scene.id, (r) => setErreur(r.ok ? null : r.erreur));
+      else annulerDeplacement();
     };
     window.addEventListener("keydown", surTouche);
     return () => window.removeEventListener("keydown", surTouche);
@@ -243,7 +260,10 @@ export function Carte(props: {
     return { col: Math.max(0, c.col), lig: Math.max(0, c.lig) };
   };
 
-  const curseur = outil === "regle" || outil === "brouillard" ? "crosshair" : outil === "pointeur" ? "pointer" : "";
+  const crayon = outil === "dessin" && reglagesDessin.mode === "tracer";
+  const curseur = outil === "regle" || outil === "brouillard" || crayon ? "crosshair" : outil === "pointeur" ? "pointer" : "";
+  const epaisseurDessin = image ? epaisseurTrait(reglagesDessin, image.width, image.height) : 1;
+  const repondreDessin = (r: Reponse) => setErreur(r.ok ? null : r.erreur);
   const casesSaisies = saisie
     ? brouillardPinceau
       ? [...saisie.peintes.values()]
@@ -278,6 +298,7 @@ export function Carte(props: {
                   ["deplacer", "🥾 Déplacer", "Glisser la carte ou un pion"],
                   ["regle", "📏 Règle", "Mesurer une distance (tout le monde la voit)"],
                   ["pointeur", "👉 Pointer du doigt", "Cliquer pour montrer un endroit à tous"],
+                  ["dessin", "✏️ Dessin", "Dessiner sur la carte (tout le monde le voit)"],
                   ...(estMj && scene.brouillard.actif
                     ? ([["brouillard", "☁️ Brouillard", "Révéler ou recouvrir des zones de la carte"]] as const)
                     : []),
@@ -330,7 +351,18 @@ export function Carte(props: {
               </button>
             </span>
           </div>
-          {/* Ligne 3 : réglages de l'outil Brouillard. */}
+          {/* Ligne 3 : réglages de l'outil Dessin ou Brouillard. */}
+          {outil === "dessin" && (
+            <BarreDessin
+              sceneId={scene.id}
+              estMj={estMj}
+              moiId={moiId}
+              traits={scene.dessins}
+              reglages={reglagesDessin}
+              surReglages={setReglagesDessin}
+              surErreur={setErreur}
+            />
+          )}
           {outil === "brouillard" && (
             <div className="barre barre-options">
               <span className="nom-options">Brouillard :</span>
@@ -366,6 +398,11 @@ export function Carte(props: {
               width={l}
               height={h}
               onMouseDown={(e) => {
+                if (crayon) {
+                  const p = pointImage(e.target.getStage());
+                  if (p) setTraitEnCours([Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]);
+                  return;
+                }
                 if (outil === "brouillard") {
                   const p = pointImage(e.target.getStage());
                   if (!p) return;
@@ -381,6 +418,12 @@ export function Carte(props: {
                 envoyerRegle({ de: c, a: c }, true);
               }}
               onMouseMove={(e) => {
+                if (crayon && traitEnCours) {
+                  const p = pointImage(e.target.getStage());
+                  // Un point tous les 3 pixels d'écran environ.
+                  if (p) setTraitEnCours((l) => (l ? ajouterPoint(l, p.x, p.y, 3 / echelle) : l));
+                  return;
+                }
                 if (outil === "brouillard" && saisie) {
                   const p = pointImage(e.target.getStage());
                   if (!p) return;
@@ -400,6 +443,13 @@ export function Carte(props: {
                 envoyerRegle(mesure);
               }}
               onMouseUp={() => {
+                if (traitEnCours) {
+                  envoyerTrait(scene.id, reglagesDessin, epaisseurDessin, traitEnCours, (r) => {
+                    repondreDessin(r);
+                    setTraitEnCours(null);
+                  });
+                  return;
+                }
                 if (outil === "brouillard" && saisie) {
                   envoyerBrouillard(casesSaisies, brouillardReveler);
                   setSaisie(null);
@@ -410,6 +460,12 @@ export function Carte(props: {
                 envoyerRegle(null, true);
               }}
               onMouseLeave={() => {
+                if (traitEnCours) {
+                  envoyerTrait(scene.id, reglagesDessin, epaisseurDessin, traitEnCours, (r) => {
+                    repondreDessin(r);
+                    setTraitEnCours(null);
+                  });
+                }
                 if (saisie) setSaisie(null);
                 if (maRegle) {
                   setMaRegle(null);
@@ -442,6 +498,21 @@ export function Carte(props: {
                   {image && grille.visible && (
                     <LignesGrille grille={grille} l={image.width} h={image.height} echelle={echelle} />
                   )}
+                  {/* Dessins : sous le brouillard (cachés aux joueurs comme la carte) et sous les pions. */}
+                  <TraitsCarte
+                    traits={scene.dessins}
+                    enCours={traitEnCours && { points: traitEnCours, couleur: reglagesDessin.couleur, epaisseur: epaisseurDessin }}
+                    echelle={echelle}
+                    mode={outil === "dessin" ? reglagesDessin.mode : null}
+                    moi={{ id: moiId, role: estMj ? "mj" : "joueur" }}
+                    surDeplacer={(t, dx, dy, fin) =>
+                      deplacerTrait(scene.id, t.id, dx, dy, (r) => {
+                        repondreDessin(r);
+                        fin();
+                      })
+                    }
+                    surEffacer={(t) => effacerTrait(scene.id, t.id, repondreDessin)}
+                  />
                   {image && scene.brouillard.actif && (
                     <CoucheBrouillard brouillard={scene.brouillard} grille={grille} l={image.width} h={image.height} estMj={estMj} />
                   )}

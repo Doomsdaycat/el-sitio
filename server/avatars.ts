@@ -1,0 +1,105 @@
+// Avatars des personnages (F5) : une image déposée par le joueur (pour sa fiche) ou par le MJ.
+// Ils sont rangés dans la table des images (colonne avatar = 1) : mêmes fichiers dans data/medias/,
+// mêmes sauvegardes, corbeille et export, mais ils n'apparaissent pas dans la bibliothèque du MJ.
+
+import { randomBytes } from "node:crypto";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import express, { type Express, type NextFunction, type Request, type Response } from "express";
+import { AVATAR_TAILLE_MAX } from "../shared/fiche.ts";
+import { FORMATS_IMAGE } from "../shared/scenes.ts";
+import { base } from "./base.ts";
+import { DOSSIER_MEDIAS } from "./chemins.ts";
+import { diffuserFiche, peutGererFiche } from "./fiches-socket.ts";
+import { enregistrerFiche, lireFiche } from "./fiches.ts";
+import { reconnaitreImage } from "./images-format.ts";
+import { participantParJeton } from "./partie.ts";
+import { mettreALaCorbeille } from "./sauvegardes.ts";
+import type { Io } from "./socket.ts";
+
+/**
+ * Met à la corbeille les avatars qu'aucune fiche n'utilise plus (avatar remplacé ou retiré,
+ * fiche supprimée). Une partie dupliquée partage les avatars de l'original : ils restent tant
+ * qu'une fiche, dans n'importe quelle partie, les utilise.
+ */
+export function nettoyerAvatars(): void {
+  const orphelins = base
+    .prepare(
+      `SELECT id, fichier FROM image WHERE avatar = 1 AND id NOT IN (
+         SELECT json_extract(donnees, '$.avatar') FROM personnage
+         WHERE json_extract(donnees, '$.avatar') IS NOT NULL)`,
+    )
+    .all() as { id: string; fichier: string }[];
+  const supprimer = base.prepare("DELETE FROM image WHERE id = ?");
+  for (const { id, fichier } of orphelins) {
+    supprimer.run(id);
+    mettreALaCorbeille(fichier);
+  }
+}
+
+export function brancherRoutesAvatars(app: Express, io: Io): void {
+  // POST /api/avatar/<joueurId> : le corps est l'image ; le jeton du lien en en-tête.
+  // Le joueur ne change que l'avatar de son personnage ; le MJ, celui de n'importe quel personnage.
+  app.post(
+    "/api/avatar/:joueurId",
+    (req: Request, res: Response, suite: NextFunction) => {
+      const jeton = req.get("x-brumeland-jeton");
+      const moi = jeton ? participantParJeton(jeton) : undefined;
+      const joueurId = Number(req.params.joueurId);
+      if (!moi || !Number.isInteger(joueurId) || !peutGererFiche(moi, joueurId)) {
+        res.status(403).json({ ok: false, erreur: "Tu ne peux changer que l'avatar de ton personnage." });
+        return;
+      }
+      if (!lireFiche(moi.partieId, joueurId)) {
+        res.status(404).json({ ok: false, erreur: "Cette fiche n'existe plus." });
+        return;
+      }
+      res.locals.partieId = moi.partieId;
+      suite();
+    },
+    express.raw({ type: () => true, limit: AVATAR_TAILLE_MAX }),
+    (req, res) => {
+      const octets = req.body;
+      if (!Buffer.isBuffer(octets) || octets.length === 0) {
+        res.status(400).json({ ok: false, erreur: "Fichier vide." });
+        return;
+      }
+      const format = reconnaitreImage(octets);
+      if (!format) {
+        res.status(415).json({ ok: false, erreur: `Format non accepté : ${FORMATS_IMAGE} seulement.` });
+        return;
+      }
+      const partieId = res.locals.partieId as number;
+      const fiche = lireFiche(partieId, Number(req.params.joueurId));
+      if (!fiche) {
+        res.status(404).json({ ok: false, erreur: "Cette fiche n'existe plus." });
+        return;
+      }
+      const id = randomBytes(16).toString("hex");
+      const fichier = `${id}.${format.extension}`;
+      writeFileSync(join(DOSSIER_MEDIAS, fichier), octets);
+      base
+        .prepare(
+          "INSERT INTO image (id, nom, fichier, type, taille, cree_le, avatar) VALUES (?, 'Avatar', ?, ?, ?, ?, 1)",
+        )
+        .run(id, fichier, format.type, octets.length, new Date().toISOString());
+      const nouvelle = { ...fiche, avatar: id };
+      enregistrerFiche(partieId, nouvelle);
+      diffuserFiche(io, partieId, nouvelle);
+      nettoyerAvatars();
+      res.json({ ok: true });
+    },
+  );
+
+  app.use("/api/avatar", (erreur: { type?: string; status?: number }, _req: Request, res: Response, suite: NextFunction) => {
+    if (erreur?.type === "entity.too.large") {
+      res.status(413).json({ ok: false, erreur: `Image trop lourde : ${AVATAR_TAILLE_MAX / 1024 / 1024} Mo au plus.` });
+      return;
+    }
+    if (erreur) {
+      res.status(erreur.status ?? 400).json({ ok: false, erreur: "L'envoi de l'image a échoué." });
+      return;
+    }
+    suite();
+  });
+}
