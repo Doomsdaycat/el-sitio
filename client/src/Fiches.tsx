@@ -113,6 +113,59 @@ function ChampNombre(props: {
   );
 }
 
+/** Hauteur de départ d'une zone de texte (environ 5 lignes) et hauteur minimale à la poignée. */
+const ZONE_HAUTEUR_DEPART = 120;
+const ZONE_HAUTEUR_MIN = 48;
+
+/**
+ * Zone de texte qui grandit toute seule pour montrer tout le texte, avec une poignée sur
+ * toute la largeur du bas pour choisir sa hauteur à la main (jamais moins que le texte).
+ */
+function ZoneTexte(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const zone = useRef<HTMLTextAreaElement>(null);
+  const [choisie, setChoisie] = useState(ZONE_HAUTEUR_DEPART);
+
+  function ajuster(hauteur = choisie) {
+    const t = zone.current;
+    if (!t) return;
+    t.style.height = "0px";
+    t.style.height = `${Math.max(hauteur, t.scrollHeight + 2)}px`;
+  }
+
+  useEffect(() => ajuster());
+
+  function tirer(e: React.PointerEvent<HTMLDivElement>) {
+    const t = zone.current;
+    if (!t) return;
+    e.preventDefault();
+    const poignee = e.currentTarget;
+    poignee.setPointerCapture(e.pointerId);
+    const depart = { y: e.clientY, h: t.offsetHeight };
+    const bouger = (ev: PointerEvent) => {
+      const h = Math.max(ZONE_HAUTEUR_MIN, depart.h + ev.clientY - depart.y);
+      setChoisie(h);
+      ajuster(h);
+    };
+    const finir = () => {
+      poignee.removeEventListener("pointermove", bouger);
+      poignee.removeEventListener("pointerup", finir);
+      poignee.removeEventListener("pointercancel", finir);
+      // La hauteur retenue est celle qu'on voit (le texte peut l'avoir rendue plus grande).
+      if (zone.current) setChoisie(zone.current.offsetHeight);
+    };
+    poignee.addEventListener("pointermove", bouger);
+    poignee.addEventListener("pointerup", finir);
+    poignee.addEventListener("pointercancel", finir);
+  }
+
+  return (
+    <div className="zone-texte">
+      <textarea ref={zone} {...props} />
+      <div className="poignee-texte" title="Tirer pour changer la hauteur" aria-hidden="true" onPointerDown={tirer} />
+    </div>
+  );
+}
+
 function ChampTexte(props: {
   valeur: string;
   max: number;
@@ -156,7 +209,7 @@ function ChampTexte(props: {
   };
 
   return multiligne ? (
-    <textarea {...commun} rows={5} onChange={(e) => changer(e.target.value)} />
+    <ZoneTexte {...commun} onChange={(e) => changer(e.target.value)} />
   ) : (
     <input
       {...commun}
@@ -315,16 +368,6 @@ function LigneCompetence(p: {
         modifiable={lancer !== null}
         surChangement={(actif) => p.modifier({ champ: "progression", id: p.id, actif })}
       />
-      <BoutonJet cible={p.cible} titre={`Lancer ${p.nom} (${p.niveau})`} lancer={lancer}>
-        {p.nom}
-      </BoutonJet>
-      {lancer && <span className="indice-lancer">lancer</span>}
-      {raisons.length > 0 && (
-        <span className="etiquette danger" title={`Fléau : ${raisons.join(", ")}`}>
-          {raisons.length > 1 ? `${raisons.length} fléaux` : "fléau"}
-        </span>
-      )}
-      <span className="carac-competence">{p.carac}</span>
       <ChampNombre
         label={p.nom}
         valeur={p.base ? null : p.niveau}
@@ -336,6 +379,15 @@ function LigneCompetence(p: {
         classe={p.base ? "base" : ""}
         surValider={p.surNiveau}
       />
+      <BoutonJet cible={p.cible} titre={`Lancer ${p.nom} (${p.niveau})`} lancer={lancer}>
+        {p.nom}
+      </BoutonJet>
+      <span className="carac-competence">{p.carac}</span>
+      {raisons.length > 0 && (
+        <span className="etiquette danger" title={`Fléau : ${raisons.join(", ")}`}>
+          {raisons.length > 1 ? `${raisons.length} fléaux` : "fléau"}
+        </span>
+      )}
       {p.retirer && (
         <button type="button" className="lien" aria-label={`Retirer ${p.nom}`} onClick={p.retirer}>
           ✕
@@ -392,20 +444,6 @@ function Jauge(p: {
       </span>
     </div>
   );
-}
-
-/** Bloc de compétences replié : on montre celles qu'on a travaillées (niveau ou progression). */
-function useRepli(fiche: Fiche, ids: string[]): { visibles: (id: string) => boolean; cachees: number; deplie: boolean; basculer: () => void } {
-  const [deplie, setDeplie] = useState(false);
-  const travaillees = ids.filter((id) => fiche.competences[id as IdCompetence] !== undefined || fiche.progression.includes(id));
-  // Fiche neuve : rien n'est encore travaillé, on montre tout.
-  const toutes = deplie || travaillees.length === 0;
-  return {
-    visibles: (id) => toutes || travaillees.includes(id),
-    cachees: toutes ? 0 : ids.length - travaillees.length,
-    deplie: deplie && travaillees.length > 0,
-    basculer: () => setDeplie((d) => !d),
-  };
 }
 
 // ---------------------------------------------------------------------------
@@ -516,7 +554,6 @@ function LigneArme(p: {
   ];
   const classes = ["ligne-arme"];
   if (!a.enMain) classes.push("au-sac");
-  if (lancer) classes.push("lancable");
   return (
     <li className={classes.join(" ")}>
       <Bascule
@@ -529,30 +566,33 @@ function LigneArme(p: {
         {a.enMain ? "en main" : "au sac"}
       </Bascule>
       <div className="arme-detail">
-        <span>
-          <BoutonJet cible={{ type: "attaque", armeId: a.id }} titre={`Attaquer avec ${a.nom} (${competence.nom} ${niveau})`} lancer={lancer}>
-            <strong>{a.nom}</strong>
-          </BoutonJet>{" "}
+        <span className="arme-ligne">
+          <strong>{a.nom}</strong>
           <span className="discret">
             · {competence.nom} {niveau} · {a.degats}
             {bonus && ` +${bonus}`}
             {a.portee && ` · portée ${a.portee}`}
             {a.solidite !== null && ` · solidité ${a.solidite}`}
           </span>
-        </span>
-        <span className="arme-traits">
           {lancer && (
-            <>
-              <span className="indice-lancer">attaquer</span>
+            <span className="boutons-arme">
               <button
                 type="button"
-                className="lien bouton-parer"
+                className="secondaire"
+                title={`Attaquer avec ${a.nom} (${competence.nom} ${niveau})`}
+                onClick={() => lancer({ type: "attaque", armeId: a.id })}
+              >
+                ⚔️ Attaquer
+              </button>
+              <button
+                type="button"
+                className="secondaire"
                 title={`Parer avec ${a.nom} (${competence.nom} ${niveau})`}
                 onClick={() => lancer({ type: "parade", armeId: a.id })}
               >
-                parer
+                🛡️ Parer
               </button>
-            </>
+            </span>
           )}
           {raisons.length > 0 && force !== "fleau" && (
             <span className="etiquette danger" title={`Fléau : ${raisons.join(", ")}`}>
@@ -561,8 +601,8 @@ function LigneArme(p: {
           )}
           {force === "fleau" && <span className="etiquette danger">FOR {a.forRequise} requise : fléau</span>}
           {force === "inutilisable" && <span className="etiquette danger plein">FOR {a.forRequise} requise : inutilisable</span>}
-          {a.traits && <span className="discret petit">{a.traits}</span>}
         </span>
+        {a.traits && <span className="discret petit">{a.traits}</span>}
       </div>
       {modifiable && (
         <span className="actions-ligne">
@@ -681,21 +721,17 @@ function LigneProtection(p: {
       <div className="arme-detail">
         {x.nom ? (
           <>
-            <span>
-              <strong>{x.nom}</strong>{" "}
+            <span className="arme-ligne">
+              <strong>{x.nom}</strong>
               <span className="discret">
                 · {genre === "armure" ? `armure ${x.indice}` : `+${x.indice}`}
               </span>
+              {x.fleaux.map((id) => (
+                <span key={id} className="etiquette danger">
+                  fléau {nomFleau(id)}
+                </span>
+              ))}
             </span>
-            {x.fleaux.length > 0 && (
-              <span className="arme-traits">
-                {x.fleaux.map((id) => (
-                  <span key={id} className="etiquette danger">
-                    fléau {nomFleau(id)}
-                  </span>
-                ))}
-              </span>
-            )}
           </>
         ) : (
           <span className="discret">{libelleVide}</span>
@@ -804,6 +840,7 @@ function Inventaire(p: {
   const [nom, setNom] = useState("");
   const [poids, setPoids] = useState(1);
   const e = encombrement(fiche);
+  const totalPa = valeurBourse(fiche.bourse) / 10;
 
   function ajouter(ev: FormEvent) {
     ev.preventDefault();
@@ -901,6 +938,34 @@ function Inventaire(p: {
         <span>Souvenir</span>
         <ChampTexte label="Souvenir" valeur={fiche.souvenir} max={PHRASE_MAX} desactive={!modifiable} placeholder={modifiable ? "Une fois par séance : récupérer d'un état de plus au repos" : "—"} surValider={(v) => modifier({ champ: "souvenir", valeur: v })} />
       </label>
+      <div className="champ-fiche bourse-contenu">
+        <span>Bourse</span>
+        <div className="bourse">
+          {(
+            [
+              ["or", "PO", "Pièces d'or"],
+              ["argent", "PA", "Pièces d'argent"],
+              ["cuivre", "PC", "Pièces de cuivre"],
+            ] as const
+          ).map(([piece, sigle, nomPiece]) => (
+            <label key={piece} className="piece">
+              <ChampNombre
+                label={nomPiece}
+                valeur={fiche.bourse[piece]}
+                min={0}
+                max={PIECES_MAX}
+                chiffres={5}
+                desactive={!modifiable}
+                surValider={(n) => modifier({ champ: "bourse", piece, valeur: n ?? 0 })}
+              />
+              <span>{sigle}</span>
+            </label>
+          ))}
+          <span className="discret total-bourse" title="Valeur totale en pièces d'argent (1 PO = 10 PA, 1 PA = 10 PC)">
+            = {totalPa.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} PA
+          </span>
+        </div>
+      </div>
       <p className="discret petit">Armes à portée de main, armure, heaume et objets minuscules ne comptent pas.</p>
     </section>
   );
@@ -908,6 +973,28 @@ function Inventaire(p: {
 
 // ---------------------------------------------------------------------------
 // La fiche
+
+/** Onglets du bas de la fiche ; l'en-tête et les caractéristiques restent toujours visibles. */
+const ONGLETS_FICHE = [
+  { id: "competences", titre: "🎲 Compétences" },
+  { id: "capacites", titre: "✨ Capacités et sorts" },
+  { id: "armes", titre: "⚔️ Armes et armure" },
+  { id: "inventaire", titre: "🎒 Inventaire" },
+  { id: "notes", titre: "📝 Notes" },
+] as const;
+type OngletFiche = (typeof ONGLETS_FICHE)[number]["id"];
+const CLE_ONGLET_FICHE = "brumeland.fiche.onglet";
+
+function ongletFicheMemorise(): OngletFiche {
+  try {
+    const o = localStorage.getItem(CLE_ONGLET_FICHE);
+    const trouve = ONGLETS_FICHE.find((x) => x.id === o);
+    if (trouve) return trouve.id;
+  } catch {
+    // Stockage indisponible : premier onglet.
+  }
+  return "competences";
+}
 
 function FicheVue(props: {
   fiche: Fiche;
@@ -921,6 +1008,17 @@ function FicheVue(props: {
   const [erreur, setErreur] = useState<string | null>(null);
   const [nouvelleEcole, setNouvelleEcole] = useState("");
   const [niveauEcole, setNiveauEcole] = useState("");
+  const [onglet, setOnglet] = useState<OngletFiche>(ongletFicheMemorise);
+  const surcharge = encombrement(fiche).surcharge;
+
+  function choisirOnglet(o: OngletFiche) {
+    setOnglet(o);
+    try {
+      localStorage.setItem(CLE_ONGLET_FICHE, o);
+    } catch {
+      // Stockage indisponible : l'onglet ne sera pas retenu.
+    }
+  }
 
   function repondre(r: Reponse) {
     setErreur(r.ok ? null : r.erreur);
@@ -971,10 +1069,7 @@ function FicheVue(props: {
   const dep = deplacement(fiche);
   const generales = COMPETENCES.filter((c) => !c.arme);
   const armes = COMPETENCES.filter((c) => c.arme);
-  const repliGenerales = useRepli(fiche, generales.map((c) => c.id));
-  const repliArmes = useRepli(fiche, armes.map((c) => c.id));
   const nom = nomFiche(fiche, nomJoueur);
-  const totalPa = valeurBourse(fiche.bourse) / 10;
 
   const ligneCompetence = (c: (typeof COMPETENCES)[number]) => {
     const { niveau, base } = niveauCompetence(fiche, c.id);
@@ -994,15 +1089,6 @@ function FicheVue(props: {
       />
     );
   };
-
-  const boutonRepli = (r: ReturnType<typeof useRepli>) =>
-    (r.cachees > 0 || r.deplie) && (
-      <li>
-        <button type="button" className="lien repli-competences" onClick={r.basculer}>
-          {r.deplie ? "Replier" : `… ${r.cachees} autres`}
-        </button>
-      </li>
-    );
 
   return (
     <div className="fiche">
@@ -1148,22 +1234,34 @@ function FicheVue(props: {
         </div>
       </section>
 
-      <div className="fiche-colonnes">
-        {/* Gauche : ce qu'on lance. */}
-        <div className="fiche-colonne">
-          <section className="carte fiche-bloc">
+      <div className="onglets onglets-fiche" role="tablist">
+        {ONGLETS_FICHE.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            role="tab"
+            aria-selected={onglet === o.id}
+            className={onglet === o.id ? "onglet actif" : "onglet"}
+            onClick={() => choisirOnglet(o.id)}
+          >
+            {o.titre}
+            {o.id === "inventaire" && surcharge && <span className="etiquette danger">surchargé</span>}
+          </button>
+        ))}
+      </div>
+
+      <div className="fiche-onglet" role="tabpanel">
+        {onglet === "competences" && (
+          <section className="carte fiche-bloc fiche-competences">
             <div className="fiche-bloc-titre">
               <h3>Compétences</h3>
-              <span className="discret petit">✨ = progression · vide = chance de base</span>
             </div>
             <ul className="liste-competences">
-              {generales.filter((c) => repliGenerales.visibles(c.id)).map(ligneCompetence)}
-              {boutonRepli(repliGenerales)}
+              {generales.map(ligneCompetence)}
             </ul>
             <h4>Compétences d'armes</h4>
             <ul className="liste-competences">
-              {armes.filter((c) => repliArmes.visibles(c.id)).map(ligneCompetence)}
-              {boutonRepli(repliArmes)}
+              {armes.map(ligneCompetence)}
             </ul>
             <h4>Écoles de magie</h4>
             <ul className="liste-competences">
@@ -1208,7 +1306,8 @@ function FicheVue(props: {
               </form>
             )}
           </section>
-
+        )}
+        {onglet === "capacites" && (
           <section className="carte fiche-bloc">
             <h3>Capacités et sorts</h3>
             <ChampTexte
@@ -1235,45 +1334,14 @@ function FicheVue(props: {
               ))}
             </div>
           </section>
-        </div>
-
-        {/* Droite : ce qu'on porte. */}
-        <div className="fiche-colonne">
+        )}
+        {onglet === "armes" && (
           <ArmesEtArmure fiche={fiche} modifiable={modifiable} modifier={modifier} repondre={repondre} lancer={lanceur} />
-
+        )}
+        {onglet === "inventaire" && (
           <Inventaire fiche={fiche} modifiable={modifiable} modifier={modifier} repondre={repondre} />
-
-          <section className="carte fiche-bloc">
-            <div className="fiche-bloc-titre">
-              <h3>Bourse</h3>
-              <span className="discret" title="Valeur totale en pièces d'argent (1 PO = 10 PA, 1 PA = 10 PC)">
-                = {totalPa.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} PA
-              </span>
-            </div>
-            <div className="bourse">
-              {(
-                [
-                  ["or", "PO", "Pièces d'or"],
-                  ["argent", "PA", "Pièces d'argent"],
-                  ["cuivre", "PC", "Pièces de cuivre"],
-                ] as const
-              ).map(([piece, sigle, nomPiece]) => (
-                <label key={piece} className="piece">
-                  <ChampNombre
-                    label={nomPiece}
-                    valeur={fiche.bourse[piece]}
-                    min={0}
-                    max={PIECES_MAX}
-                    chiffres={5}
-                    desactive={!modifiable}
-                    surValider={(n) => modifier({ champ: "bourse", piece, valeur: n ?? 0 })}
-                  />
-                  <span>{sigle}</span>
-                </label>
-              ))}
-            </div>
-          </section>
-
+        )}
+        {onglet === "notes" && (
           <section className="carte fiche-bloc">
             <h3>Notes</h3>
             <ChampTexte
@@ -1285,7 +1353,7 @@ function FicheVue(props: {
               surValider={(v) => modifier({ champ: "texte", id: "notes", valeur: v })}
             />
           </section>
-        </div>
+        )}
       </div>
     </div>
   );

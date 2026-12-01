@@ -290,7 +290,8 @@ button.danger {
 }
 
 .entree-actions button,
-.actions-pion button {
+.actions-pion button,
+.boutons-arme button {
   padding: var(--esp-1) var(--esp-4);
 }
 
@@ -1144,19 +1145,28 @@ select option {
   color: var(--discret);
 }
 
-/* Deux colonnes : ce qu'on lance (large), ce qu'on porte (étroite, 30 rem au plus).
-   Fiche étroite : une seule colonne (règle « @container fiche » plus bas). */
-.fiche-colonnes {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(20rem, 30rem);
-  gap: var(--esp-5);
-  align-items: start;
+/* Bas de la fiche en onglets : un bloc à la fois, sur toute la largeur. */
+.onglets-fiche {
+  flex-wrap: wrap;
+  margin-bottom: var(--esp-4);
 }
 
-.fiche-colonne {
+.onglets-fiche .onglet {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+.fiche-onglet {
   display: grid;
   gap: var(--esp-5);
   min-width: 0;
+}
+
+/* Compétences sur plusieurs colonnes quand la place le permet. */
+.fiche-competences .liste-competences {
+  grid-template-columns: repeat(2, minmax(0, 24rem));
+  column-gap: calc(3 * var(--esp-6));
 }
 
 .fiche-bloc {
@@ -1166,6 +1176,50 @@ select option {
 .fiche-bloc textarea {
   width: 100%;
   box-sizing: border-box;
+}
+
+/* Zone de texte qui grandit avec le texte ; poignée sur toute la largeur du bas. */
+.zone-texte {
+  position: relative;
+  display: grid;
+}
+
+.zone-texte textarea {
+  resize: none;
+  overflow: hidden;
+  padding-bottom: var(--esp-5);
+}
+
+.poignee-texte {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  bottom: 1px;
+  height: 0.6rem;
+  cursor: ns-resize;
+  touch-action: none;
+  border-radius: 0 0 var(--arrondi-m) var(--arrondi-m);
+}
+
+/* Petit trait au centre, plus visible au survol. */
+.poignee-texte::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0.2rem;
+  width: 2.5rem;
+  height: 2px;
+  margin-left: -1.25rem;
+  border-radius: var(--arrondi-pilule);
+  background: var(--bordure);
+}
+
+.poignee-texte:hover {
+  background: var(--accent-voile);
+}
+
+.poignee-texte:hover::after {
+  background: var(--accent);
 }
 
 .fiche-bloc-titre {
@@ -1191,13 +1245,40 @@ select option {
   border-radius: var(--arrondi-m);
 }
 
-/* Survol : on voit que la compétence se lance d'un clic. */
-.ligne-competence.lancable:hover {
+/* Survol : le nom devient une pastille, on voit qu'il se lance d'un clic. */
+.ligne-competence .bouton-jet {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  border-radius: var(--arrondi-pilule);
+  padding: var(--esp-1) var(--esp-4);
+}
+
+.ligne-competence.lancable:hover .bouton-jet,
+.ligne-competence .bouton-jet:focus-visible {
+  color: var(--accent);
   background: var(--accent-voile);
 }
 
+.ligne-competence .bouton-jet:hover {
+  text-decoration: none;
+}
+
+
+/* Niveau devant le nom ; il garde sa place : c'est le nom qui passe à la ligne s'il manque de place. */
 .ligne-competence .champ-nombre {
+  flex-shrink: 0;
+}
+
+/* ✕ des écoles de magie rangé à droite. */
+.ligne-competence > button.lien {
   margin-left: auto;
+}
+
+.ligne-competence .bouton-jet,
+.ligne-competence .nom-jet {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .bouton-jet {
@@ -1210,9 +1291,7 @@ select option {
 }
 
 .bouton-jet:hover,
-.bouton-jet:focus-visible,
-.ligne-competence.lancable:hover .bouton-jet,
-.ligne-arme.lancable:hover .bouton-jet {
+.bouton-jet:focus-visible {
   color: var(--accent);
   text-decoration: underline dotted;
   text-underline-offset: 3px;
@@ -1223,22 +1302,12 @@ select option {
   font-weight: 700;
 }
 
-.indice-lancer {
-  font-size: var(--texte-xs);
-  color: var(--accent);
-  opacity: 0;
-}
-
-.ligne-competence.lancable:hover .indice-lancer,
-.ligne-arme.lancable:hover .indice-lancer {
-  opacity: 1;
-}
-
 .nom-jet {
   padding: var(--esp-1) var(--esp-2);
 }
 
 .carac-competence {
+  flex-shrink: 0;
   font-size: var(--texte-xs);
   color: var(--discret);
 }
@@ -1269,11 +1338,6 @@ button.progression.actif {
 
 button.progression:disabled {
   cursor: default;
-}
-
-.repli-competences {
-  margin: var(--esp-2) 0 0 var(--esp-2);
-  font-size: var(--texte-s);
 }
 
 .ajout-ecole {
@@ -1332,24 +1396,24 @@ button.progression:disabled {
   min-width: 0;
 }
 
-/* Survol : l'arme se lance d'un clic (attaque) ; « parer » à côté. */
-.ligne-arme.lancable:hover {
-  background: var(--accent-voile);
+/* Boutons « Attaquer » et « Parer » sur la ligne de l'arme. */
+.boutons-arme {
+  display: inline-flex;
+  gap: var(--esp-3);
+  align-self: center;
 }
 
-.ligne-arme .bouton-jet {
-  padding: 0;
-}
-
-.bouton-parer {
-  font-size: var(--texte-xs);
-}
-
-.arme-traits {
+/* Nom de l'arme, détails, « parer » et fléaux sur la même ligne (qui passe à la ligne si besoin). */
+.arme-ligne {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--esp-2);
+  align-items: baseline;
+  column-gap: var(--esp-3);
+  row-gap: var(--esp-1);
+}
+
+.arme-ligne .etiquette {
+  align-self: center;
 }
 
 .actions-ligne {
@@ -1512,32 +1576,35 @@ button.progression:disabled {
   color: var(--discret);
 }
 
+/* Bourse à la largeur de ses trois pièces, total à la suite des PC. */
+.bourse-contenu {
+  width: fit-content;
+}
+
+
 .bourse {
   display: flex;
-  gap: var(--esp-4);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-6);
 }
 
 .bourse .piece {
-  flex: 1;
   display: flex;
   align-items: center;
-  gap: var(--esp-2);
+  gap: var(--esp-3);
 }
 
 .bourse .champ-nombre {
-  flex: 1;
-  min-width: 0;
-  width: auto;
+  width: 5.5rem;
 }
 
-/* Fiche étroite : en-tête sur deux lignes, jauges en dessous. */
-@container fiche (max-width: 46rem) {
-  .fiche-colonnes {
+/* Fiche étroite : en-tête sur deux lignes, jauges en dessous, compétences sur une colonne. */
+@container fiche (max-width: 40rem) {
+  .fiche-competences .liste-competences {
     grid-template-columns: minmax(0, 1fr);
   }
-}
 
-@container fiche (max-width: 40rem) {
   .fiche-entete {
     grid-template-columns: auto minmax(0, 1fr);
   }
