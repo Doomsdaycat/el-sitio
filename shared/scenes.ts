@@ -26,6 +26,14 @@ export interface ImageBibliotheque {
   scenes: string[];
 }
 
+/** Portrait de PNJ : image à part de la bibliothèque des scènes, posée sur des pions de PNJ. */
+export interface PortraitPnj {
+  id: string;
+  nom: string;
+  /** Nombre de pions (toutes parties) qui l'utilisent. */
+  pions: number;
+}
+
 export type TypeScene = "illustration" | "immersive";
 
 export const TYPES_SCENE: { id: TypeScene; nom: string; aide: string }[] = [

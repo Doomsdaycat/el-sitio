@@ -65,9 +65,10 @@ export function copierPartie(
     ? (source
         .prepare(
           `SELECT * FROM image WHERE id IN (SELECT image_id FROM scene WHERE partie_id = ?)
-             OR id IN (SELECT json_extract(donnees, '$.avatar') FROM personnage WHERE partie_id = ?)`,
+             OR id IN (SELECT json_extract(donnees, '$.avatar') FROM personnage WHERE partie_id = ?)
+             OR id IN (SELECT image FROM pion WHERE partie_id = ?)`,
         )
-        .all(partieId, partieId) as Ligne[])
+        .all(partieId, partieId, partieId) as Ligne[])
     : [];
 
   const cols = (table: string) => colonnes(destination, table);

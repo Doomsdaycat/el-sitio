@@ -7,7 +7,8 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Group, Image as ImageKonva, Layer, Stage } from "react-konva";
 import { caseSous, coinCase, type Case, type Pion } from "../../shared/carte.ts";
 import { carteCourante, deplacementDuRound, deplacementRestant, estSonTour } from "../../shared/combat.ts";
-import { deplacement } from "../../shared/fiche.ts";
+import { deplacement, psMax } from "../../shared/fiche.ts";
+import { ETATS } from "../../shared/jets.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { casesDuRectangle, cleCase, CASES_PAR_ENVOI_MAX } from "../../shared/brouillard.ts";
 import { urlImage, type Scene } from "../../shared/scenes.ts";
@@ -16,7 +17,7 @@ import { ajouterPointeur, useEtat } from "./etat.ts";
 import { nomPersonnage } from "./noms.ts";
 
 import { ApercuBrouillard, casesDeLImage, CoucheBrouillard } from "./CarteBrouillard.tsx";
-import { Eclat, LignesGrille, Mesure, PionCarte, Signal, Trace, TraitsCarte } from "./CarteDessins.tsx";
+import { Eclat, LignesGrille, Mesure, PionCarte, Signal, Trace, TraitsCarte, useImageChargee } from "./CarteDessins.tsx";
 import {
   ajouterPoint,
   annulerTrait,
@@ -33,22 +34,6 @@ type Outil = "deplacer" | "regle" | "pointeur" | "dessin" | "brouillard";
 
 const ZOOM_MAX = 8;
 const ZOOM_MIN = 0.5;
-
-/** Charge une image pour Konva. */
-function useImageChargee(url: string | null): HTMLImageElement | null {
-  const [image, setImage] = useState<HTMLImageElement | null>(null);
-  useEffect(() => {
-    setImage(null);
-    if (!url) return;
-    const img = new window.Image();
-    img.onload = () => setImage(img);
-    img.src = url;
-    return () => {
-      img.onload = null;
-    };
-  }, [url]);
-  return image;
-}
 
 /**
  * Taille d'un élément HTML, mise à jour quand elle change.
@@ -199,6 +184,25 @@ export function Carte(props: {
     if (p.type === "pnj" || p.joueurId === null) return p.nom;
     const joueur = presents?.find((x) => x.id === p.joueurId)?.nom ?? "?";
     return nomPersonnage(fiches, p.joueurId, joueur);
+  };
+  // Image d'un pion : l'avatar de la fiche pour un personnage joueur, l'image choisie par le MJ pour un PNJ.
+  const imageDuPion = (p: Pion): string | null => {
+    const id = p.type === "pj" ? (fiches?.find((f) => f.joueurId === p.joueurId)?.avatar ?? null) : p.image;
+    return id ? urlImage(id) : null;
+  };
+  // Points de santé d'un pion : la fiche pour un personnage joueur (tout le monde la voit) ; le
+  // combat pour un PNJ (PS suivis par le MJ, jamais envoyés aux joueurs : pas de barre chez eux).
+  const vieDuPion = (p: Pion): { actuels: number; max: number } | null => {
+    if (p.type === "pj") {
+      const f = fiches?.find((x) => x.joueurId === p.joueurId);
+      return f ? { actuels: f.psActuels, max: psMax(f) } : null;
+    }
+    return combat?.combattants.find((x) => x.type === "pnj" && x.pionId === p.id)?.ps ?? null;
+  };
+  /** États d'un personnage joueur (fiche), montrés au survol de son pion. */
+  const etatsDuPion = (p: Pion): string[] => {
+    const f = p.type === "pj" ? fiches?.find((x) => x.joueurId === p.joueurId) : undefined;
+    return f ? ETATS.filter((e) => f.etats.includes(e.id)).map((e) => e.nom) : [];
   };
   const deplacementDuPion = (p: Pion) => {
     const fiche = p.joueurId !== null ? fiches?.find((f) => f.joueurId === p.joueurId) : undefined;
@@ -538,6 +542,9 @@ export function Carte(props: {
                       key={p.id}
                       pion={p}
                       nom={nomDuPion(p)}
+                      image={imageDuPion(p)}
+                      vie={vieDuPion(p)}
+                      etats={etatsDuPion(p)}
                       grille={grille}
                       echelle={echelle}
                       deplacable={outil === "deplacer" && (estMj || p.joueurId === moiId)}

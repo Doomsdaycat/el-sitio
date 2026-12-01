@@ -381,4 +381,51 @@ describe("plusieurs parties sur un même serveur", () => {
       { ok: true },
     );
   });
+  it("portrait d'un pion de PNJ : à part de la bibliothèque, réservé au MJ", async () => {
+    const mj = await ouvrir(jetons.mj1);
+    const j1 = await ouvrir(jetons.joueur1);
+    const image = "a".repeat(32);
+    assert.equal((await demander<{ ok: boolean }>(mj.socket, "mj:creerScene", { nom: "Crypte", type: "immersive", imageId: image })).ok, true);
+    await attendre(100);
+    const scenes = () => mj.recu.filter((x) => x.evenement === "scenes").at(-1)!.donnees as { id: string; nom: string; pions: { id: string; nom: string; image: string | null }[] }[];
+    const crypte = scenes().find((x) => x.nom === "Crypte")!;
+    assert.equal((await demander<{ ok: boolean }>(mj.socket, "mj:ajouterPion", { sceneId: crypte.id, nom: "Gobelin", couleur: "#d9645a", taille: 1, col: 0, lig: 0 })).ok, true);
+    await attendre(100);
+    const gobelin = scenes().find((x) => x.id === crypte.id)!.pions.find((p) => p.nom === "Gobelin")!;
+    assert.equal(gobelin.image, null);
+    // Une image de la bibliothèque des cartes n'est pas un portrait.
+    const carte = await demander<{ ok: boolean; erreur?: string }>(mj.socket, "mj:modifierPion", { id: gobelin.id, image });
+    assert.match(carte.erreur ?? "", /portrait/);
+    // Dépôt d'un portrait depuis le pion : posé sur le pion, hors de la bibliothèque.
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(16)]);
+    const deposer = (jeton: string) =>
+      fetch(`http://localhost:${port}/api/portraits?pion=${gobelin.id}`, {
+        method: "POST",
+        headers: { "X-Brumeland-Jeton": jeton, "X-Nom-Fichier": "gobelin.png" },
+        body: png,
+      });
+    assert.equal((await deposer(jetons.joueur1)).status, 403);
+    const depot = (await (await deposer(jetons.mj1)).json()) as { ok: boolean; id: string };
+    assert.equal(depot.ok, true);
+    await attendre(100);
+    assert.equal(scenes().find((x) => x.id === crypte.id)!.pions.find((p) => p.id === gobelin.id)!.image, depot.id);
+    const portraits = mj.recu.filter((x) => x.evenement === "portraits").at(-1)!.donnees as { id: string; nom: string; pions: number }[];
+    assert.deepEqual(portraits, [{ id: depot.id, nom: "gobelin", pions: 1 }]);
+    const biblio = mj.recu.filter((x) => x.evenement === "images").at(-1)!.donnees as { id: string }[];
+    assert.ok(!biblio.some((i) => i.id === depot.id), "le portrait est dans la bibliothèque des cartes");
+    const refusJoueur = await demander<{ ok: boolean }>(j1.socket, "mj:modifierPion", { id: gobelin.id, image: null });
+    assert.equal(refusJoueur.ok, false);
+    assert.deepEqual(await demander(mj.socket, "mj:modifierPion", { id: gobelin.id, image: null }), { ok: true });
+    assert.deepEqual(await demander(mj.socket, "mj:modifierPion", { id: gobelin.id, image: depot.id }), { ok: true });
+    // Marqueurs de situation : posés par le MJ, inconnus ignorés, refusés aux joueurs.
+    assert.equal((await demander<{ ok: boolean }>(j1.socket, "mj:modifierPion", { id: gobelin.id, marqueurs: ["endormi"] })).ok, false);
+    assert.deepEqual(await demander(mj.socket, "mj:modifierPion", { id: gobelin.id, marqueurs: ["endormi", "inconnu", "empoisonne", "endormi"] }), { ok: true });
+    await attendre(100);
+    const marques = (scenes().find((x) => x.id === crypte.id)!.pions.find((p) => p.id === gobelin.id) as unknown as { marqueurs: string[] }).marqueurs;
+    assert.deepEqual(marques, ["empoisonne", "endormi"]);
+    // Supprimer le portrait : le pion reprend sa couleur.
+    assert.deepEqual(await demander(mj.socket, "mj:supprimerImage", { id: depot.id }), { ok: true });
+    await attendre(100);
+    assert.equal(scenes().find((x) => x.id === crypte.id)!.pions.find((p) => p.id === gobelin.id)!.image, null);
+  });
 });

@@ -1,10 +1,11 @@
 // Réglages du MJ dans le panneau de la scène immersive : grille de l'image, pions de PNJ,
 // personnages joueurs présents, brouillard.
 
-import { useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import {
   COULEURS_PIONS,
+  MARQUEURS,
   NOM_PION_MAX,
   TAILLE_CASE_MAX,
   TAILLE_CASE_MIN,
@@ -14,13 +15,32 @@ import {
   type Pion,
 } from "../../shared/carte.ts";
 import type { Reponse } from "../../shared/messages.ts";
-import { type Scene } from "../../shared/scenes.ts";
-import { socket } from "./connexion.ts";
+import { FORMATS_IMAGE, urlImage, type Scene } from "../../shared/scenes.ts";
+import { AVATAR_TAILLE_MAX } from "../../shared/fiche.ts";
+import { jeton, socket } from "./connexion.ts";
+import { useEtat } from "./etat.ts";
 import { Bascule } from "./Bascule.tsx";
 import { BlocReglages, PanneauReglages } from "./ReglagesScene.tsx";
 
 // ---------------------------------------------------------------------------
 // Réglages du MJ : grille de l'image, pions de PNJ de la scène
+
+/** Dépose un portrait de PNJ et le pose sur ce pion (HTTP, comme l'avatar d'une fiche). */
+async function deposerPortrait(pionId: string, fichier: File): Promise<Reponse> {
+  if (fichier.size > AVATAR_TAILLE_MAX) {
+    return { ok: false, erreur: `Image trop lourde : ${AVATAR_TAILLE_MAX / 1024 / 1024} Mo au plus.` };
+  }
+  try {
+    const r = await fetch(`/api/portraits?pion=${encodeURIComponent(pionId)}`, {
+      method: "POST",
+      headers: { "X-Brumeland-Jeton": jeton ?? "", "X-Nom-Fichier": encodeURIComponent(fichier.name) },
+      body: fichier,
+    });
+    return (await r.json()) as Reponse;
+  } catch {
+    return { ok: false, erreur: "Envoi interrompu : vérifie la connexion." };
+  }
+}
 
 export function Reglage(props: {
   nom: string;
@@ -87,8 +107,57 @@ export function ReglagesMj(props: {
     socket.emit("mj:grille", { imageId: scene.image.id, grille: { ...grille, ...changement } }, repondre);
   const pnj = scene.pions.filter((p) => p.type === "pnj");
   const pj = scene.pions.filter((p) => p.type === "pj");
-  const modifierPion = (id: string, changement: { etat?: EtatPion; cache?: boolean }) =>
+  const modifierPion = (id: string, changement: { etat?: EtatPion; cache?: boolean; image?: string | null; marqueurs?: string[] }) =>
     socket.emit("mj:modifierPion", { id, ...changement }, repondre);
+  // Marqueurs de situation : le pion dont la liste est ouverte.
+  const [choixMarqueurs, setChoixMarqueurs] = useState<string | null>(null);
+  const boutonMarqueurs = (p: Pion, nom: string) => (
+    <button
+      type="button"
+      className={choixMarqueurs === p.id || p.marqueurs.length > 0 ? "secondaire actif" : "secondaire"}
+      title="Marqueurs de situation (empoisonné, endormi…)"
+      aria-label={`Marqueurs de ${nom}`}
+      aria-expanded={choixMarqueurs === p.id}
+      onClick={() => setChoixMarqueurs((c) => (c === p.id ? null : p.id))}
+    >
+      🏷
+    </button>
+  );
+  const listeMarqueurs = (p: Pion) =>
+    choixMarqueurs === p.id && (
+      <li className="choix-marqueurs">
+        {p.type === "pj" && <p className="discret petit">Ils suivent le personnage dans toutes les scènes.</p>}
+        <div className="marqueurs-pion">
+          {MARQUEURS.map((m) => {
+            const actif = p.marqueurs.includes(m.id);
+            return (
+              <button
+                key={m.id}
+                type="button"
+                className={actif ? "marqueur actif" : "marqueur"}
+                title={m.aide}
+                aria-pressed={actif}
+                onClick={() =>
+                  modifierPion(p.id, { marqueurs: actif ? p.marqueurs.filter((x) => x !== m.id) : [...p.marqueurs, m.id] })
+                }
+              >
+                {m.icone} {m.nom}
+              </button>
+            );
+          })}
+        </div>
+      </li>
+    );
+  // Choix du portrait d'un PNJ : le pion dont la liste des portraits est ouverte.
+  const portraits = useEtat("portraits");
+  const [choixImage, setChoixImage] = useState<string | null>(null);
+  const [envoiPortrait, setEnvoiPortrait] = useState(false);
+  const choixFichier = useRef<HTMLInputElement>(null);
+  async function ajouterPortrait(pionId: string, fichier: File) {
+    setEnvoiPortrait(true);
+    repondre(await deposerPortrait(pionId, fichier));
+    setEnvoiPortrait(false);
+  }
 
   return (
     <PanneauReglages scene={scene}>
@@ -150,15 +219,32 @@ export function ReglagesMj(props: {
             {pnj.length > 0 ? (
               <ul className="liste-pions-panneau">
                 {pnj.map((p) => (
-                  <li key={p.id} className={p.cache ? "cache" : undefined}>
-                    <span className="pastille-couleur" style={{ background: p.couleur }} />
+                  <Fragment key={p.id}>
+                  <li className={p.cache ? "cache" : undefined}>
+                    {p.image ? (
+                      <img className="pastille-image" src={urlImage(p.image)} alt="" style={{ borderColor: p.couleur }} />
+                    ) : (
+                      <span className="pastille-couleur" style={{ background: p.couleur }} />
+                    )}
                     <span className="nom-pion">
                       {p.nom}
                       {p.taille > 1 && <span className="discret petit"> {p.taille}×{p.taille}</span>}
                       {p.etat === "mort" && <span className="etiquette danger plein">mort</span>}
+                      {p.marqueurs.length > 0 && <span title={MARQUEURS.filter((m) => p.marqueurs.includes(m.id)).map((m) => m.nom).join(", ")}>{MARQUEURS.filter((m) => p.marqueurs.includes(m.id)).map((m) => m.icone).join("")}</span>}
                       {p.cache && <span className="etiquette pointilles">caché</span>}
                     </span>
                     <span className="actions-pion">
+                      {boutonMarqueurs(p, p.nom)}
+                      <button
+                        type="button"
+                        className={choixImage === p.id ? "secondaire actif" : "secondaire"}
+                        title="Choisir l'image du pion"
+                        aria-label={`Image de ${p.nom}`}
+                        aria-expanded={choixImage === p.id}
+                        onClick={() => setChoixImage((c) => (c === p.id ? null : p.id))}
+                      >
+                        🖼
+                      </button>
                       <button
                         type="button"
                         className={p.cache ? "secondaire actif" : "secondaire"}
@@ -188,6 +274,71 @@ export function ReglagesMj(props: {
                       </button>
                     </span>
                   </li>
+                  {listeMarqueurs(p)}
+                  {choixImage === p.id && (
+                    <li className="choix-image-pion">
+                      <p className="discret petit">Portrait de « {p.nom} » (les portraits sont à part de la bibliothèque des cartes) :</p>
+                      <div className="vignettes-pion defile">
+                        <button
+                          type="button"
+                          className={p.image === null ? "vignette-pion sans actif" : "vignette-pion sans"}
+                          title="Sans portrait (pastille de couleur)"
+                          onClick={() => modifierPion(p.id, { image: null })}
+                        >
+                          <span style={{ background: p.couleur }} />
+                        </button>
+                        {portraits.map((i) => (
+                          <button
+                            key={i.id}
+                            type="button"
+                            className={p.image === i.id ? "vignette-pion actif" : "vignette-pion"}
+                            title={i.nom}
+                            aria-label={`Portrait ${i.nom}`}
+                            onClick={() => modifierPion(p.id, { image: i.id })}
+                          >
+                            <img src={urlImage(i.id)} alt="" loading="lazy" />
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          className="vignette-pion ajouter"
+                          title={`Ajouter un portrait (${FORMATS_IMAGE}, ${AVATAR_TAILLE_MAX / 1024 / 1024} Mo au plus)`}
+                          aria-label="Ajouter un portrait"
+                          disabled={envoiPortrait}
+                          onClick={() => choixFichier.current?.click()}
+                        >
+                          {envoiPortrait ? "…" : "＋"}
+                        </button>
+                      </div>
+                      <input
+                        ref={choixFichier}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        hidden
+                        onChange={(e) => {
+                          const fichier = e.target.files?.[0];
+                          e.target.value = "";
+                          if (fichier) void ajouterPortrait(p.id, fichier);
+                        }}
+                      />
+                      {p.image && portraits.some((i) => i.id === p.image) && (
+                        <BoutonConfirmer
+                          variante="lien"
+                          classe="a-droite"
+                          confirmation="Confirmer : supprimer ce portrait"
+                          aide="Supprimer ce portrait pour de bon (les pions qui l'utilisent reprennent leur couleur)"
+                          surConfirmer={() => socket.emit("mj:supprimerImage", { id: p.image! }, repondre)}
+                        >
+                          Supprimer ce portrait
+                          {(() => {
+                            const n = portraits.find((i) => i.id === p.image)?.pions ?? 0;
+                            return n > 1 ? ` (utilisé par ${n} pions)` : "";
+                          })()}
+                        </BoutonConfirmer>
+                      )}
+                    </li>
+                  )}
+                  </Fragment>
                 ))}
               </ul>
             ) : (
@@ -240,13 +391,16 @@ export function ReglagesMj(props: {
             ) : (
               <ul className="liste-pions-panneau">
                 {pj.map((p) => (
-                  <li key={p.id}>
+                  <Fragment key={p.id}>
+                  <li>
                     <span className="pastille-couleur" style={{ background: p.couleur }} />
                     <span className="nom-pion">
                       {nomDuPion(p)}
                       {p.etat === "a-terre" && <span className="etiquette danger plein">à terre</span>}
+                      {p.marqueurs.length > 0 && <span title={MARQUEURS.filter((m) => p.marqueurs.includes(m.id)).map((m) => m.nom).join(", ")}>{MARQUEURS.filter((m) => p.marqueurs.includes(m.id)).map((m) => m.icone).join("")}</span>}
                     </span>
                     <span className="actions-pion">
+                      {boutonMarqueurs(p, nomDuPion(p))}
                       <button
                         type="button"
                         className={p.etat === "a-terre" ? "secondaire actif" : "secondaire"}
@@ -266,6 +420,8 @@ export function ReglagesMj(props: {
                       </button>
                     </span>
                   </li>
+                  {listeMarqueurs(p)}
+                  </Fragment>
                 ))}
                 {scene.pjAbsents.map((joueurId) => (
                   <li key={`absent-${joueurId}`} className="absent">

@@ -4,7 +4,7 @@
 import Konva from "konva";
 import { useEffect, useRef, useState } from "react";
 import { Circle, Group, Line, Rect, Shape, Text } from "react-konva";
-import { caseSous, coinCase, distanceCases, METRES_PAR_CASE, type Case, type Grille, type Pion } from "../../shared/carte.ts";
+import { caseSous, coinCase, distanceCases, MARQUEURS, METRES_PAR_CASE, type Case, type Grille, type Pion } from "../../shared/carte.ts";
 import { decouperTrace, type EtapeTrace } from "../../shared/combat.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { peutModifierTrait, type TraitDessin } from "../../shared/dessin.ts";
@@ -28,7 +28,27 @@ import {
   ROUGE_VIF,
   SIGNAL,
   TEXTE_PION_MORT,
+  VIE_BASSE,
+  VIE_FOND_OPAQUE,
+  VIE_HAUTE,
+  VIE_MOYENNE,
 } from "./couleurs.ts";
+
+/** Charge une image pour Konva. */
+export function useImageChargee(url: string | null): HTMLImageElement | null {
+  const [image, setImage] = useState<HTMLImageElement | null>(null);
+  useEffect(() => {
+    setImage(null);
+    if (!url) return;
+    const img = new window.Image();
+    img.onload = () => setImage(img);
+    img.src = url;
+    return () => {
+      img.onload = null;
+    };
+  }, [url]);
+  return image;
+}
 
 export function initiales(nom: string): string {
   const mots = nom.trim().split(/\s+/).filter(Boolean);
@@ -274,6 +294,12 @@ export function Signal(props: { x: number; y: number; auteur: string; echelle: n
 export function PionCarte(props: {
   pion: Pion;
   nom: string;
+  /** Adresse de l'image du pion (avatar d'un PJ, image d'un PNJ), ou rien : pastille de couleur. */
+  image: string | null;
+  /** Points de santé (barre sous le pion), s'ils sont connus de celui qui regarde. */
+  vie: { actuels: number; max: number } | null;
+  /** États du personnage (Épuisé, Malade…), montrés au survol. */
+  etats: string[];
   grille: Grille;
   echelle: number;
   deplacable: boolean;
@@ -323,6 +349,37 @@ export function PionCarte(props: {
   const mentions = [pion.cache ? "caché" : null, mort ? "mort" : null, aTerre ? "à terre" : null].filter(Boolean);
   const nomAffiche = mentions.length > 0 ? `${nom} (${mentions.join(", ")})` : nom;
   const r = cote * 0.42;
+  // Barre de vie : sous le disque, à cheval sur son bord bas.
+  const vie = props.vie && props.vie.max > 0 ? Math.max(0, Math.min(1, props.vie.actuels / props.vie.max)) : null;
+  const barre = { l: r * 1.6, h: Math.max(3 / echelle, cote * 0.09) };
+  const contourBarre = Math.max(0.8 / echelle, cote * 0.012);
+  const couleurVie = vie === null ? VIE_HAUTE : vie > 0.5 ? VIE_HAUTE : vie > 0.25 ? VIE_MOYENNE : VIE_BASSE;
+  // Au survol : PS et états sur une seconde étiquette, sous le nom.
+  const marqueurs = MARQUEURS.filter((m) => pion.marqueurs.includes(m.id));
+  // Info-bulle au survol, sous le nom : les PS sur une ligne, puis les états (trois par ligne),
+  // puis les marqueurs (trois par ligne).
+  const parTrois = (liste: string[]) =>
+    Array.from({ length: Math.ceil(liste.length / 3) }, (_, i) => liste.slice(i * 3, i * 3 + 3).join(" · "));
+  const lignesDetail: { texte: string; couleur?: string }[] = [
+    ...(props.vie ? [{ texte: `PS ${props.vie.actuels} / ${props.vie.max}` }] : []),
+    ...parTrois(props.etats).map((texte) => ({ texte, couleur: VIE_MOYENNE })),
+    ...parTrois(marqueurs.map((m) => `${m.icone} ${m.nom}`)).map((texte) => ({ texte })),
+  ];
+  // Icônes des marqueurs en haut à gauche du pion (trois au plus, puis « +N »).
+  const icones = marqueurs.length > 3 ? `${marqueurs.slice(0, 3).map((m) => m.icone).join("")}+${marqueurs.length - 3}` : marqueurs.map((m) => m.icone).join("");
+  // Image découpée en rond : elle remplit le disque (recadrée au centre, comme le médaillon).
+  const portrait = useImageChargee(props.image);
+  const remplissage = portrait
+    ? (() => {
+        const echellePortrait = (2 * r) / Math.min(portrait.width, portrait.height);
+        return {
+          fillPatternImage: portrait,
+          fillPatternRepeat: "no-repeat",
+          fillPatternScale: { x: echellePortrait, y: echellePortrait },
+          fillPatternOffset: { x: portrait.width / 2, y: portrait.height / 2 },
+        };
+      })()
+    : { fill: mort ? PION_MORT : pion.couleur };
 
   return (
     <>
@@ -400,8 +457,8 @@ export function PionCarte(props: {
           x={cote / 2}
           y={cote / 2}
           radius={r}
-          // Mort : pion grisé.
-          fill={mort ? PION_MORT : pion.couleur}
+          // Mort : pion grisé (une image reçoit un voile gris par-dessus).
+          {...remplissage}
           stroke={aTerre ? ERREUR : pion.type === "pj" ? OR_CLAIR : FOND}
           strokeWidth={Math.max(2, cote * (aTerre ? 0.08 : 0.05))}
           dash={pion.cache || aTerre ? [cote * 0.12, cote * 0.08] : undefined}
@@ -409,6 +466,8 @@ export function PionCarte(props: {
           shadowBlur={6}
           shadowOpacity={0.5}
         />
+        {portrait && mort && <Circle x={cote / 2} y={cote / 2} radius={r} fill={PION_MORT} opacity={0.6} listening={false} />}
+        {!portrait && (
         <Text
           width={cote}
           height={cote}
@@ -423,6 +482,53 @@ export function PionCarte(props: {
           x={aTerre ? cote : 0}
           listening={false}
         />
+        )}
+        {vie !== null && (
+          <Group x={cote / 2 - barre.l / 2} y={cote / 2 + r - barre.h * 0.6} listening={false}>
+            {/* Double contour (noir dehors, blanc dedans) : la barre se détache sur tous les fonds. */}
+            <Rect
+              x={-contourBarre * 2}
+              y={-contourBarre * 2}
+              width={barre.l + contourBarre * 4}
+              height={barre.h + contourBarre * 4}
+              fill="black"
+              cornerRadius={barre.h / 2 + contourBarre * 2}
+            />
+            <Rect
+              x={-contourBarre}
+              y={-contourBarre}
+              width={barre.l + contourBarre * 2}
+              height={barre.h + contourBarre * 2}
+              fill={BLANC}
+              cornerRadius={barre.h / 2 + contourBarre}
+            />
+            <Rect width={barre.l} height={barre.h} fill={VIE_FOND_OPAQUE} cornerRadius={barre.h / 2} />
+            {vie > 0 && <Rect width={barre.l * vie} height={barre.h} fill={couleurVie} cornerRadius={barre.h / 2} />}
+          </Group>
+        )}
+        {props.etats.length > 0 && (
+          // Point d'alerte : le personnage subit au moins un état (détail au survol).
+          <Circle
+            x={cote / 2 + r * 0.78}
+            y={cote / 2 - r * 0.78}
+            radius={Math.max(3 / echelle, cote * 0.08)}
+            fill={VIE_MOYENNE}
+            stroke={FOND}
+            strokeWidth={Math.max(1 / echelle, cote * 0.02)}
+            listening={false}
+          />
+        )}
+        {icones !== "" && (
+          <Group x={cote / 2 - r * 1.1} y={cote / 2 - r * 1.25} listening={false}>
+            <Rect
+              width={(Math.min(3, marqueurs.length) + (marqueurs.length > 3 ? 1 : 0)) * cote * 0.28 + cote * 0.07}
+              height={cote * 0.32}
+              fill={FOND_ETIQUETTE}
+              cornerRadius={cote * 0.09}
+            />
+            <Text x={cote * 0.035} y={cote * 0.035} text={icones} fontSize={cote * 0.235} fill={BLANC} wrap="none" />
+          </Group>
+        )}
         {mort && (
           // Grande croix rouge sur un pion mort.
           <Line
@@ -448,6 +554,18 @@ export function PionCarte(props: {
           largeurMax={glisse || props.survole ? undefined : cote}
         />
       )}
+      {props.survole &&
+        !glisse &&
+        lignesDetail.map((l, i) => (
+          <Etiquette
+            key={i}
+            x={coin.x + cote / 2}
+            y={coin.y + cote + (24 + i * 21) / echelle}
+            texte={l.texte}
+            echelle={echelle}
+            couleur={l.couleur}
+          />
+        ))}
     </>
   );
 }

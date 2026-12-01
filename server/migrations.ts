@@ -225,6 +225,14 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   `
   ALTER TABLE scene ADD COLUMN dessins TEXT;
   `,
+  // Image d'un pion de PNJ (une image de la bibliothèque ; les PJ prennent l'avatar de leur fiche).
+  `
+  ALTER TABLE pion ADD COLUMN image TEXT;
+  `,
+  // Marqueurs de situation d'un pion (liste en JSON : empoisonné, endormi…).
+  `
+  ALTER TABLE pion ADD COLUMN marqueurs TEXT;
+  `,
 ];
 
 /** Nombre de migrations : la version du schéma d'une base à jour. */

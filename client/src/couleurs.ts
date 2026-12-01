@@ -17,6 +17,12 @@ export const OR_CLAIR_LEGER = "rgba(243, 213, 143, 0.28)";
 export const ROUGE_VIF = "#ff6b5e";
 export const ROUGE_CLAIR = "#ff9a8f";
 
+/** Barre de vie des pions : pleine (plus de la moitié), entamée, presque vide ; fond de la barre. */
+export const VIE_HAUTE = "#8fc25a";
+export const VIE_MOYENNE = "#e0b84a";
+export const VIE_BASSE = "#ff6b5e";
+export const VIE_FOND_OPAQUE = "#2a2a2a";
+
 /** « Pointer du doigt » : vert mousse clair et vif, cerclé de sombre. */
 export const SIGNAL = "#cdee55";
 

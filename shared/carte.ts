@@ -28,6 +28,32 @@ export type TypePion = "pj" | "pnj";
  */
 export type EtatPion = "normal" | "mort" | "a-terre";
 
+/**
+ * Marqueurs de situation posés par le MJ sur un pion (en plus des six états de la fiche) :
+ * effets décrits par les règles (poison, terreur, sorts, survie). Simple rappel, rien n'est
+ * automatisé. Sur un personnage joueur, le marqueur suit le personnage dans toutes les scènes.
+ */
+export const MARQUEURS = [
+  { id: "empoisonne", nom: "Empoisonné", icone: "🧪", aide: "Poison mortel : 1D6 dégâts à chacun de ses tours, jusqu'à un antidote." },
+  { id: "paralyse", nom: "Paralysé", icone: "⛓️", aide: "Ni déplacement ni action ; un jet (CON ou VOL selon la cause) à chaque tour pour s'en libérer." },
+  { id: "endormi", nom: "Endormi", icone: "💤", aide: "Dort profondément ; se réveille s'il subit des dégâts." },
+  { id: "agrippe", nom: "Agrippé", icone: "✊", aide: "Tenu par un adversaire ; BAGARRE en opposition pour se libérer." },
+  { id: "aveugle", nom: "Aveuglé", icone: "🕶️", aide: "Comme dans l'obscurité totale : pas de course ni d'attaque à distance, INTUITION avant le corps à corps." },
+  { id: "concentration", nom: "Concentration", icone: "🔮", aide: "Maintient un sort ; cesse s'il agit, subit des dégâts ou rate un jet de VOL contre la terreur." },
+  { id: "blessure", nom: "Blessure grave", icone: "🩸", aide: "Blessure grave en cours de guérison (voir la table)." },
+  { id: "affame", nom: "Affamé", icone: "🍖", aide: "Ne récupère ni PS, ni PV, ni états (sauf magie) ; 1 dégât par jour sans manger." },
+  { id: "gele", nom: "Gelé", icone: "❄️", aide: "A froid : ne récupère ni PS, ni PV, ni états tant qu'il ne s'est pas réchauffé." },
+  { id: "sans-sommeil", nom: "Privé de sommeil", icone: "🥱", aide: "Ne récupère ni PV ni états ; perd 1D6 PV par intervalle éveillé." },
+] as const;
+
+export type IdMarqueur = (typeof MARQUEURS)[number]["id"];
+
+/** Garde les marqueurs connus, sans doublon, dans l'ordre de la liste. */
+export function lireMarqueurs(brut: unknown): IdMarqueur[] {
+  const liste = Array.isArray(brut) ? brut : [];
+  return MARQUEURS.map((m) => m.id).filter((id) => liste.includes(id));
+}
+
 /** États possibles selon le type de pion. */
 export const ETATS_PION: Record<TypePion, EtatPion[]> = {
   pnj: ["normal", "mort"],
@@ -50,6 +76,10 @@ export interface Pion {
   etat: EtatPion;
   /** PNJ caché aux joueurs (le MJ le voit en transparence ; les joueurs ne le reçoivent pas). */
   cache: boolean;
+  /** Image d'un pion de PNJ (bibliothèque du MJ), ou rien. Un PJ prend l'avatar de sa fiche. */
+  image: string | null;
+  /** Marqueurs de situation (Empoisonné, Endormi…), posés par le MJ. */
+  marqueurs: IdMarqueur[];
 }
 
 export interface EtatCarte {

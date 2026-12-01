@@ -1,6 +1,7 @@
 // Avatars des personnages (F5) : une image déposée par le joueur (pour sa fiche) ou par le MJ.
-// Ils sont rangés dans la table des images (colonne avatar = 1) : mêmes fichiers dans data/medias/,
-// mêmes sauvegardes, corbeille et export, mais ils n'apparaissent pas dans la bibliothèque du MJ.
+// Portraits de PNJ : images déposées par le MJ pour ses pions de PNJ.
+// Les deux sont rangés dans la table des images (colonne avatar = 1 ou 2) : mêmes fichiers dans
+// data/medias/, mêmes sauvegardes, corbeille et export, mais hors de la bibliothèque des scènes.
 
 import { randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
@@ -12,7 +13,9 @@ import { base } from "./base.ts";
 import { DOSSIER_MEDIAS } from "./chemins.ts";
 import { diffuserFiche, peutGererFiche } from "./fiches-socket.ts";
 import { enregistrerFiche, lireFiche } from "./fiches.ts";
-import { reconnaitreImage } from "./images-format.ts";
+import { nomDepuisFichier, reconnaitreImage } from "./images-format.ts";
+import { diffuserImages, GENRE_PORTRAIT } from "./images.ts";
+import { diffuserScenes } from "./scenes.ts";
 import { participantParJeton } from "./partie.ts";
 import { mettreALaCorbeille } from "./sauvegardes.ts";
 import type { Io } from "./socket.ts";
@@ -91,7 +94,60 @@ export function brancherRoutesAvatars(app: Express, io: Io): void {
     },
   );
 
-  app.use("/api/avatar", (erreur: { type?: string; status?: number }, _req: Request, res: Response, suite: NextFunction) => {
+  // POST /api/portraits?pion=<id> (MJ) : ajoute un portrait de PNJ ; avec « pion », le pose aussi
+  // sur ce pion de PNJ de la partie du MJ.
+  app.post(
+    "/api/portraits",
+    (req: Request, res: Response, suite: NextFunction) => {
+      const jeton = req.get("x-brumeland-jeton");
+      const moi = jeton ? participantParJeton(jeton) : undefined;
+      if (!moi || moi.role !== "mj") {
+        res.status(403).json({ ok: false, erreur: "Seul le Meneur de jeu peut déposer des portraits." });
+        return;
+      }
+      const pion = typeof req.query.pion === "string" ? req.query.pion : null;
+      if (pion !== null && !base.prepare("SELECT 1 FROM pion WHERE id = ? AND partie_id = ? AND type = 'pnj'").get(pion, moi.partieId)) {
+        res.status(404).json({ ok: false, erreur: "Ce pion de PNJ n'existe plus." });
+        return;
+      }
+      res.locals.partieId = moi.partieId;
+      res.locals.pion = pion;
+      suite();
+    },
+    express.raw({ type: () => true, limit: AVATAR_TAILLE_MAX }),
+    (req, res) => {
+      const octets = req.body;
+      if (!Buffer.isBuffer(octets) || octets.length === 0) {
+        res.status(400).json({ ok: false, erreur: "Fichier vide." });
+        return;
+      }
+      const format = reconnaitreImage(octets);
+      if (!format) {
+        res.status(415).json({ ok: false, erreur: `Format non accepté : ${FORMATS_IMAGE} seulement.` });
+        return;
+      }
+      let nomFichier = "";
+      try {
+        nomFichier = decodeURIComponent(req.get("x-nom-fichier") ?? "");
+      } catch {
+        // Nom illisible : on garde « Image ».
+      }
+      const id = randomBytes(16).toString("hex");
+      const fichier = `${id}.${format.extension}`;
+      writeFileSync(join(DOSSIER_MEDIAS, fichier), octets);
+      base
+        .prepare("INSERT INTO image (id, nom, fichier, type, taille, cree_le, avatar) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .run(id, nomDepuisFichier(nomFichier), fichier, format.type, octets.length, new Date().toISOString(), GENRE_PORTRAIT);
+      const pion = res.locals.pion as string | null;
+      const partieId = res.locals.partieId as number;
+      if (pion !== null) base.prepare("UPDATE pion SET image = ? WHERE id = ? AND partie_id = ?").run(id, pion, partieId);
+      diffuserImages(io);
+      if (pion !== null) diffuserScenes(io, partieId);
+      res.json({ ok: true, id });
+    },
+  );
+
+  app.use(["/api/avatar", "/api/portraits"], (erreur: { type?: string; status?: number }, _req: Request, res: Response, suite: NextFunction) => {
     if (erreur?.type === "entity.too.large") {
       res.status(413).json({ ok: false, erreur: `Image trop lourde : ${AVATAR_TAILLE_MAX / 1024 / 1024} Mo au plus.` });
       return;

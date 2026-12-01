@@ -1144,10 +1144,11 @@ select option {
   color: var(--discret);
 }
 
-/* Deux colonnes : ce qu'on lance, ce qu'on porte. */
+/* Deux colonnes : ce qu'on lance (large), ce qu'on porte (étroite, 30 rem au plus).
+   Fiche étroite : une seule colonne (règle « @container fiche » plus bas). */
 .fiche-colonnes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 30rem);
   gap: var(--esp-5);
   align-items: start;
 }
@@ -1530,6 +1531,12 @@ button.progression:disabled {
 }
 
 /* Fiche étroite : en-tête sur deux lignes, jauges en dessous. */
+@container fiche (max-width: 46rem) {
+  .fiche-colonnes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @container fiche (max-width: 40rem) {
   .fiche-entete {
     grid-template-columns: auto minmax(0, 1fr);
@@ -3237,6 +3244,110 @@ button.titre-bloc {
 
 .liste-pions-panneau .pastille-couleur {
   flex-shrink: 0;
+}
+
+/* Image d'un pion de PNJ : petit rond, cerclé de sa couleur. */
+.pastille-image {
+  flex-shrink: 0;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  border: 2px solid var(--bordure);
+  object-fit: cover;
+}
+
+.liste-pions-panneau li.choix-image-pion {
+  display: grid;
+  gap: var(--esp-2);
+  padding: 0 0 var(--esp-3);
+}
+
+.liste-pions-panneau li.choix-marqueurs {
+  display: grid;
+  gap: var(--esp-2);
+  padding: 0 0 var(--esp-3);
+}
+
+.choix-marqueurs p {
+  margin: 0;
+}
+
+.marqueurs-pion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+button.marqueur {
+  padding: var(--esp-1) var(--esp-4);
+  color: var(--texte);
+  background: transparent;
+  border-color: var(--bordure);
+  font-size: var(--texte-s);
+}
+
+button.marqueur.actif {
+  border-color: var(--accent);
+  background: var(--accent-voile-leger);
+}
+
+.choix-image-pion p {
+  margin: 0;
+}
+
+.vignettes-pion {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 3rem);
+  gap: var(--esp-2);
+  max-height: 10rem;
+  overflow-y: auto;
+}
+
+button.vignette-pion {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  background: transparent;
+  border: 2px solid var(--bordure);
+}
+
+button.vignette-pion.actif {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.vignette-pion img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+button.vignette-pion.ajouter {
+  border-style: dashed;
+  color: var(--discret);
+  font-size: var(--texte-l);
+}
+
+button.vignette-pion.ajouter:not(:disabled):hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.choix-image-pion button.lien {
+  justify-self: end;
+}
+
+.vignette-pion.sans span {
+  display: block;
+  width: 60%;
+  height: 60%;
+  margin: auto;
+  border-radius: 50%;
 }
 
 .pastille-couleur.vide {

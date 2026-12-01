@@ -12,7 +12,7 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 3. Monstres et PNJ avec leur fiche, bibliothèque, puis présentation d'un PNJ aux joueurs.
 4. Carte : horloge.
 5. Sorts, tables aléatoires.
-6. Habillage : avatar sur le pion, parcours d'accueil, dés 3D.
+6. Habillage : parcours d'accueil, dés 3D.
 
 ## Outillage
 
@@ -48,14 +48,12 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 | Idée | Statut | Notes |
 |---|---|---|
 | Armes improvisées posables sur la carte | à faire | Petits objets sur la grille. Données dans `regles/`. |
-| Barre de vie sur les pions | à faire | Petite barre sous le pion, remplie selon les PS (actuels / maximum). Personnages joueurs : visible de tous (comme la fiche). PNJ : visible du MJ seul, comme leurs PS dans le combat. Barre vide et rouge à 0 PS. |
 | Horloge du jour | à faire | Le MJ la fait avancer ; bien visible, jolie ; période de la journée et illustration du niveau de lumière. Va avec la torche (10 m). |
 
 ## Habillage
 
 | Idée | Statut | Notes |
 |---|---|---|
-| Avatar sur le pion | à faire | Reprendre l'avatar de la fiche (déjà fait) sur le pion de la carte, rond découpé. |
 | Bustes illustrés pour PNJ et joueurs | à faire | Générés avec un outil externe (Claude ne génère pas d'images), puis déposés comme avatars. |
 | Dés 3D animés lors d'un jet | plus tard | Le tirage reste fait par le serveur, l'animation montre le résultat reçu. Alourdit le chargement : à la fin. |
 | Lecteur de musique synchronisé | plus tard | Antoine utilise Kenku FM pour l'instant. |

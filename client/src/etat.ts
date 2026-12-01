@@ -8,7 +8,7 @@ import type { Combat } from "../../shared/combat.ts";
 import type { Fiche } from "../../shared/fiche.ts";
 import type { EntreeJournal } from "../../shared/jets.ts";
 import type { Invitation, PartieMj, Present } from "../../shared/messages.ts";
-import type { ImageBibliotheque, Scene } from "../../shared/scenes.ts";
+import type { ImageBibliotheque, PortraitPnj, Scene } from "../../shared/scenes.ts";
 import { socket } from "./connexion.ts";
 
 /** Onglets du panneau Gestion (MJ). */
@@ -78,6 +78,8 @@ interface Etat {
   scene: Scene | null;
   /** Bibliothèque d'images (MJ seulement). */
   images: ImageBibliotheque[] | null;
+  /** Portraits de PNJ (MJ seulement), à part de la bibliothèque. */
+  portraits: PortraitPnj[];
   reglages: ReglagesJet;
   /** Une fiche par joueur, dans l'ordre des invitations. */
   fiches: Fiche[] | null;
@@ -105,6 +107,7 @@ let etat: Etat = {
   pointeurs: [],
   scene: null,
   images: null,
+  portraits: [],
   reglages: { faveurs: 0, fleaux: 0, secret: false, ouverte: false },
   fiches: null,
   cibleOpposition: null,
@@ -137,6 +140,7 @@ socket.on("carte:revelation", ({ sceneId, pionId }) => {
   window.setTimeout(() => modifier({ revelations: etat.revelations.filter((r) => r.cle !== cle) }), 1200);
 });
 socket.on("images", (images) => modifier({ images }));
+socket.on("portraits", (portraits) => modifier({ portraits }));
 socket.on("scenes", (scenes) => {
   // Si la scène en préparation a été supprimée, on la ferme.
   const preparee = etat.scenePreparee && scenes.some((s) => s.id === etat.scenePreparee) ? etat.scenePreparee : null;

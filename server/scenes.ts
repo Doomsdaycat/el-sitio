@@ -14,6 +14,7 @@ import {
   TAILLE_CASE_MIN,
   type Case,
   ETATS_PION,
+  lireMarqueurs,
   type EtatPion,
   type Grille,
   type Pion,
@@ -43,7 +44,7 @@ import {
 } from "../shared/dessin.ts";
 import { estSonTour } from "../shared/combat.ts";
 import { annulerDansCombat, diffuserCombat, lireCombat, noterDeplacement } from "./combat.ts";
-import { diffuserImages } from "./images.ts";
+import { diffuserImages, GENRE_PORTRAIT } from "./images.ts";
 import { salleJoueurs, salleMj, salleParticipant, sallePartie } from "./salles.ts";
 import { nettoyerTexte, proteger as protegerAction, type Io, type SocketBrumeland } from "./socket.ts";
 
@@ -116,11 +117,16 @@ function lireGrille(brute: string | null): Grille {
 function pionsDe(sceneId: string): Pion[] {
   const lignes = base
     .prepare(
-      `SELECT id, type, joueur_id AS joueurId, nom, couleur, taille, col, lig, etat, cache FROM pion
+      `SELECT id, type, joueur_id AS joueurId, nom, couleur, taille, col, lig, etat, cache, image, marqueurs FROM pion
        WHERE scene_id = ? AND absent = 0 ORDER BY type, rowid`,
     )
-    .all(sceneId) as unknown as (Omit<Pion, "taille" | "cache"> & { taille: number; cache: number })[];
-  return lignes.map((l) => ({ ...l, taille: l.taille as 1 | 2 | 3, cache: l.cache === 1 }));
+    .all(sceneId) as unknown as (Omit<Pion, "taille" | "cache" | "marqueurs"> & { taille: number; cache: number; marqueurs: string | null })[];
+  return lignes.map((l) => ({
+    ...l,
+    taille: l.taille as 1 | 2 | 3,
+    cache: l.cache === 1,
+    marqueurs: lireMarqueurs(l.marqueurs ? JSON.parse(l.marqueurs) : []),
+  }));
 }
 
 function versScene(l: LigneScene): Scene {
@@ -224,10 +230,12 @@ export function assurerPionsPj(partieId: number): void {
       occupees.add(`${col},0`);
       base
         .prepare(
-          `INSERT INTO pion (id, partie_id, scene_id, type, joueur_id, nom, couleur, taille, col, lig)
-           VALUES (?, ?, ?, 'pj', ?, '', ?, 1, ?, 0)`,
+          // Le nouveau pion reprend les marqueurs du personnage (ils le suivent de scène en scène).
+          `INSERT INTO pion (id, partie_id, scene_id, type, joueur_id, nom, couleur, taille, col, lig, marqueurs)
+           VALUES (?, ?, ?, 'pj', ?, '', ?, 1, ?, 0,
+                   (SELECT marqueurs FROM pion WHERE partie_id = ? AND joueur_id = ? AND marqueurs IS NOT NULL LIMIT 1))`,
         )
-        .run(randomBytes(8).toString("hex"), partieId, scene.id, j.id, COULEURS_PJ[rang % COULEURS_PJ.length], col);
+        .run(randomBytes(8).toString("hex"), partieId, scene.id, j.id, COULEURS_PJ[rang % COULEURS_PJ.length], col, partieId, j.id);
     });
   }
 }
@@ -482,10 +490,10 @@ export function brancherScenes(io: Io, socket: SocketBrumeland, partieId: number
   // État d'un pion (mort / à terre) et pion caché : réservé au MJ.
   socket.on(
     "mj:modifierPion",
-    proteger((d: { id: string; etat?: EtatPion; cache?: boolean }) => {
+    proteger((d: { id: string; etat?: EtatPion; cache?: boolean; image?: string | null; marqueurs?: string[] }) => {
       const pion = base
-        .prepare("SELECT type, cache, scene_id AS sceneId FROM pion WHERE partie_id = ? AND id = ?")
-        .get(partieId, String(d?.id)) as { type: "pj" | "pnj"; cache: number; sceneId: string } | undefined;
+        .prepare("SELECT type, cache, scene_id AS sceneId, joueur_id AS joueurId FROM pion WHERE partie_id = ? AND id = ?")
+        .get(partieId, String(d?.id)) as { type: "pj" | "pnj"; cache: number; sceneId: string; joueurId: number | null } | undefined;
       if (!pion) return { ok: false, erreur: "Ce pion n'existe plus." };
       if (d.etat !== undefined) {
         if (!ETATS_PION[pion.type].includes(d.etat)) {
@@ -499,6 +507,23 @@ export function brancherScenes(io: Io, socket: SocketBrumeland, partieId: number
       if (d.cache !== undefined) {
         if (pion.type !== "pnj") return { ok: false, erreur: "Seuls les pions de PNJ et de monstres peuvent être cachés." };
         base.prepare("UPDATE pion SET cache = ? WHERE id = ?").run(d.cache === true ? 1 : 0, String(d.id));
+      }
+      if (d.image !== undefined) {
+        if (pion.type !== "pnj") return { ok: false, erreur: "Un personnage joueur prend l'image (avatar) de sa fiche." };
+        if (d.image !== null && !base.prepare("SELECT 1 FROM image WHERE id = ? AND avatar = ?").get(String(d.image), GENRE_PORTRAIT)) {
+          return { ok: false, erreur: "Ce portrait n'existe plus." };
+        }
+        base.prepare("UPDATE pion SET image = ? WHERE id = ?").run(d.image === null ? null : String(d.image), String(d.id));
+        diffuserImages(io); // nombre de pions par portrait
+      }
+      if (d.marqueurs !== undefined) {
+        const marqueurs = JSON.stringify(lireMarqueurs(d.marqueurs));
+        // Un personnage joueur garde ses marqueurs dans toutes les scènes (tous ses pions).
+        if (pion.type === "pj" && pion.joueurId !== null) {
+          base.prepare("UPDATE pion SET marqueurs = ? WHERE partie_id = ? AND joueur_id = ?").run(marqueurs, partieId, pion.joueurId);
+        } else {
+          base.prepare("UPDATE pion SET marqueurs = ? WHERE id = ?").run(marqueurs, String(d.id));
+        }
       }
       diffuserScenes(io, partieId);
       if (d.cache !== undefined) diffuserCombat(io, partieId); // nom « ??? » ou révélé dans l'ordre du combat

@@ -7,7 +7,7 @@ import type { Case, EtatPion, Grille } from "./carte.ts";
 import type { Combat } from "./combat.ts";
 import type { CibleJetFiche, Fiche, ModificationFiche } from "./fiche.ts";
 import type { EntreeJournal, IdEtat } from "./jets.ts";
-import type { ImageBibliotheque, Scene, TypeScene } from "./scenes.ts";
+import type { ImageBibliotheque, PortraitPnj, Scene, TypeScene } from "./scenes.ts";
 
 export type Role = "mj" | "joueur";
 
@@ -86,6 +86,8 @@ export interface MessagesServeur {
   "fiche:supprimee": (joueurId: number) => void;
   /** Bibliothèque d'images (MJ seulement). */
   images: (images: ImageBibliotheque[]) => void;
+  /** Portraits de PNJ (MJ seulement), à part de la bibliothèque. */
+  portraits: (portraits: PortraitPnj[]) => void;
   /** Scène montrée à tous (ou aucune). */
   scene: (scene: Scene | null) => void;
   /** Toutes les scènes (MJ seulement). */
@@ -202,9 +204,9 @@ export interface MessagesClient {
     },
     reponse: (r: Reponse) => void,
   ) => void;
-  /** État d'un pion (mort, à terre) ou pion caché aux joueurs. */
+  /** État d'un pion (mort, à terre), pion caché aux joueurs, image d'un pion de PNJ (null : aucune). */
   "mj:modifierPion": (
-    demande: { id: string; etat?: EtatPion; cache?: boolean },
+    demande: { id: string; etat?: EtatPion; cache?: boolean; image?: string | null; marqueurs?: string[] },
     reponse: (r: Reponse) => void,
   ) => void;
   "mj:retirerPion": (demande: { id: string }, reponse: (r: Reponse) => void) => void;

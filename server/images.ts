@@ -12,7 +12,7 @@ import {
   FORMATS_IMAGE,
   IMAGE_NOM_MAX,
   IMAGE_TAILLE_MAX,
-  type ImageBibliotheque,
+  type ImageBibliotheque, type PortraitPnj,
 } from "../shared/scenes.ts";
 import { base } from "./base.ts";
 import { DOSSIER_MEDIAS } from "./chemins.ts";
@@ -33,6 +33,24 @@ interface LigneImage extends Omit<ImageBibliotheque, "scenes"> {
 
 const COLONNES = "id, nom, fichier, type, taille, cree_le AS creeLe";
 
+/**
+ * Genre d'une image (colonne « avatar » de la table image) : bibliothèque des scènes (0),
+ * avatar d'une fiche (1), portrait de PNJ (2). Seules les images du genre 0 sont dans la bibliothèque.
+ */
+export const GENRE_BIBLIOTHEQUE = 0;
+export const GENRE_AVATAR = 1;
+export const GENRE_PORTRAIT = 2;
+
+/** Portraits de PNJ (communs à toutes les parties, comme la bibliothèque). */
+export function listerPortraits(): PortraitPnj[] {
+  return base
+    .prepare(
+      `SELECT id, nom, (SELECT COUNT(*) FROM pion WHERE pion.image = image.id) AS pions
+       FROM image WHERE avatar = ${GENRE_PORTRAIT} ORDER BY cree_le, id`,
+    )
+    .all() as unknown as PortraitPnj[];
+}
+
 function lireImage(id: string): LigneImage | undefined {
   return base.prepare(`SELECT ${COLONNES} FROM image WHERE id = ?`).get(id) as LigneImage | undefined;
 }
@@ -40,7 +58,7 @@ function lireImage(id: string): LigneImage | undefined {
 /** La bibliothèque, vue depuis une partie (scènes de cette partie d'abord, puis des autres). */
 export function listerImages(partieId: number): ImageBibliotheque[] {
   const lignes = base
-    .prepare(`SELECT ${COLONNES} FROM image WHERE avatar = 0 ORDER BY cree_le, id`)
+    .prepare(`SELECT ${COLONNES} FROM image WHERE avatar = ${GENRE_BIBLIOTHEQUE} ORDER BY cree_le, id`)
     .all() as unknown as LigneImage[];
   return lignes.map(({ fichier: _fichier, ...image }) => ({ ...image, scenes: scenesUtilisant(partieId, image.id) }));
 }
@@ -51,11 +69,17 @@ export function listerImages(partieId: number): ImageBibliotheque[] {
 /** Bibliothèque commune : le MJ de chaque partie la reçoit (avec les scènes vues depuis sa partie). */
 export function diffuserImages(io: Io): void {
   const parties = base.prepare("SELECT id FROM partie").all() as { id: number }[];
-  for (const { id } of parties) io.to(salleMj(id)).emit("images", listerImages(id));
+  const portraits = listerPortraits();
+  for (const { id } of parties) {
+    io.to(salleMj(id)).emit("images", listerImages(id));
+    io.to(salleMj(id)).emit("portraits", portraits);
+  }
 }
 
 export function envoyerImages(socket: SocketBrumeland, partieId: number): void {
-  if (socket.data.participant.role === "mj") socket.emit("images", listerImages(partieId));
+  if (socket.data.participant.role !== "mj") return;
+  socket.emit("images", listerImages(partieId));
+  socket.emit("portraits", listerPortraits());
 }
 
 // ---------------------------------------------------------------------------
@@ -175,7 +199,11 @@ export function brancherImages(io: Io, socket: SocketBrumeland, partieId: number
           erreur: `Image utilisée par ${utilisee.length > 1 ? "les scènes" : "la scène"} ${liste} : supprime ou modifie d'abord ${utilisee.length > 1 ? "ces scènes" : "cette scène"}.`,
         };
       }
+      // Les pions de PNJ qui la portaient redeviennent des pastilles de couleur.
+      const parties = base.prepare("SELECT DISTINCT partie_id AS id FROM pion WHERE image = ?").all(image.id) as { id: number }[];
+      base.prepare("UPDATE pion SET image = NULL WHERE image = ?").run(image.id);
       base.prepare("DELETE FROM image WHERE id = ?").run(image.id);
+      for (const p of parties) diffuserScenes(io, p.id);
       // Le fichier n'est pas effacé : les sauvegardes précédentes peuvent en avoir besoin.
       mettreALaCorbeille(image.fichier);
       diffuserImages(io);
