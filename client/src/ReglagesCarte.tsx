@@ -160,59 +160,69 @@ export function ReglagesMj(props: {
   }
 
   return (
-    <PanneauReglages scene={scene}>
-      <BlocReglages titre="☁️ Brouillard de guerre">
-        <Bascule
-          actif={scene.brouillard.actif}
-          aide="Les joueurs ne voient que les cases révélées"
-          surChangement={(actif) => {
-            socket.emit("mj:brouillard:activer", { sceneId: scene.id, actif }, repondre);
-            if (actif) choisirOutilBrouillard();
-          }}
-        >
-          ☁️ Brouillard sur cette scène
-        </Bascule>
-        {scene.brouillard.actif && (
-          <>
-            <p className="discret petit">
-              Les joueurs ne voient que les cases révélées (toi, tu vois la carte à travers un voile).
-              Avec l'outil <strong>Brouillard</strong>, en haut de la carte : <strong>Révéler</strong> ou{" "}
-              <strong>Recouvrir</strong>, par <strong>zone</strong> (trace un rectangle) ou au <strong>pinceau</strong>.
-              Un PNJ entièrement dans le brouillard n'est pas envoyé aux joueurs.
-            </p>
-            <div className="boutons-participants">
-              <button type="button" className="secondaire" onClick={() => envoyerBrouillard(toutesLesCases(), true)}>
-                Tout révéler
-              </button>
-              <BoutonConfirmer
-                variante="secondaire"
-                confirmation="Confirmer : tout recouvrir"
-                surConfirmer={() => {
-                  socket.emit("mj:brouillard:toutCacher", { sceneId: scene.id }, repondre);
-                }}
-              >
-                Tout recouvrir
-              </BoutonConfirmer>
-            </div>
-          </>
-        )}
-      </BlocReglages>
-      {(
+    <PanneauReglages
+      scene={scene}
+      avant={
         <>
-          <BlocReglages titre="Grille (1 case = 2 m)">
-            <p className="discret petit">
-              Ajuste la taille, puis le décalage, jusqu'à ce que la grille tombe sur celle dessinée sur
-              l'image. La grille est liée à l'image « {scene.image.nom} » : elle vaut pour toutes les
-              scènes qui l'utilisent.
-            </p>
-            <div className="ligne-reglages">
-              <Reglage nom="Taille d'une case (px)" valeur={grille.taille} pas={1} min={TAILLE_CASE_MIN} max={TAILLE_CASE_MAX} surChangement={(v) => changerGrille({ taille: v })} />
-              <Reglage nom="Décalage horizontal" valeur={grille.decalageX} pas={1} surChangement={(v) => changerGrille({ decalageX: v })} />
-              <Reglage nom="Décalage vertical" valeur={grille.decalageY} pas={1} surChangement={(v) => changerGrille({ decalageY: v })} />
-              <Bascule actif={grille.visible} surChangement={(visible) => changerGrille({ visible })}>
-                # Grille visible
-              </Bascule>
-            </div>
+          <BlocReglages titre="Personnages joueurs">
+            {pj.length === 0 && scene.pjAbsents.length === 0 ? (
+              <p className="discret petit">Les personnages apparaissent ici quand les joueurs ont choisi leur nom.</p>
+            ) : (
+              <ul className="liste-pions-panneau">
+                {pj.map((p) => (
+                  <Fragment key={p.id}>
+                  <li>
+                    <span className="pastille-couleur" style={{ background: p.couleur }} />
+                    <span className="nom-pion">
+                      {nomDuPion(p)}
+                      {p.etat === "a-terre" && <span className="etiquette danger plein">à terre</span>}
+                      {p.marqueurs.length > 0 && <span title={MARQUEURS.filter((m) => p.marqueurs.includes(m.id)).map((m) => m.nom).join(", ")}>{MARQUEURS.filter((m) => p.marqueurs.includes(m.id)).map((m) => m.icone).join("")}</span>}
+                    </span>
+                    <span className="actions-pion">
+                      {boutonMarqueurs(p, nomDuPion(p))}
+                      <button
+                        type="button"
+                        className={p.etat === "a-terre" ? "secondaire actif" : "secondaire"}
+                        title={p.etat === "a-terre" ? "Relever" : "À terre"}
+                        onClick={() => modifierPion(p.id, { etat: p.etat === "a-terre" ? "normal" : "a-terre" })}
+                      >
+                        {p.etat === "a-terre" ? "Relever" : "À terre"}
+                      </button>
+                      <button
+                        type="button"
+                        className="secondaire"
+                        title="Retirer ce personnage de la scène (il n'est pas dans ce lieu)"
+                        aria-label={`Retirer ${nomDuPion(p)} de la scène`}
+                        onClick={() => socket.emit("mj:presenceJoueur", { sceneId: scene.id, joueurId: p.joueurId!, present: false }, repondre)}
+                      >
+                        ✕
+                      </button>
+                    </span>
+                  </li>
+                  {listeMarqueurs(p)}
+                  </Fragment>
+                ))}
+                {scene.pjAbsents.map((joueurId) => (
+                  <li key={`absent-${joueurId}`} className="absent">
+                    <span className="pastille-couleur vide" />
+                    <span className="nom-pion">
+                      {nomDuJoueur(joueurId)}
+                      <span className="etiquette pointilles">pas dans la scène</span>
+                    </span>
+                    <span className="actions-pion">
+                      <button
+                        type="button"
+                        className="secondaire"
+                        title="Remettre ce personnage dans la scène, là où il était"
+                        onClick={() => socket.emit("mj:presenceJoueur", { sceneId: scene.id, joueurId, present: true }, repondre)}
+                      >
+                        Remettre
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </BlocReglages>
 
           <BlocReglages titre="Pions de PNJ et de monstres">
@@ -384,66 +394,61 @@ export function ReglagesMj(props: {
               </p>
             </form>
           </BlocReglages>
-
-          <BlocReglages titre="Personnages joueurs">
-            {pj.length === 0 && scene.pjAbsents.length === 0 ? (
-              <p className="discret petit">Les personnages apparaissent ici quand les joueurs ont choisi leur nom.</p>
-            ) : (
-              <ul className="liste-pions-panneau">
-                {pj.map((p) => (
-                  <Fragment key={p.id}>
-                  <li>
-                    <span className="pastille-couleur" style={{ background: p.couleur }} />
-                    <span className="nom-pion">
-                      {nomDuPion(p)}
-                      {p.etat === "a-terre" && <span className="etiquette danger plein">à terre</span>}
-                      {p.marqueurs.length > 0 && <span title={MARQUEURS.filter((m) => p.marqueurs.includes(m.id)).map((m) => m.nom).join(", ")}>{MARQUEURS.filter((m) => p.marqueurs.includes(m.id)).map((m) => m.icone).join("")}</span>}
-                    </span>
-                    <span className="actions-pion">
-                      {boutonMarqueurs(p, nomDuPion(p))}
-                      <button
-                        type="button"
-                        className={p.etat === "a-terre" ? "secondaire actif" : "secondaire"}
-                        title={p.etat === "a-terre" ? "Relever" : "À terre"}
-                        onClick={() => modifierPion(p.id, { etat: p.etat === "a-terre" ? "normal" : "a-terre" })}
-                      >
-                        {p.etat === "a-terre" ? "Relever" : "À terre"}
-                      </button>
-                      <button
-                        type="button"
-                        className="secondaire"
-                        title="Retirer ce personnage de la scène (il n'est pas dans ce lieu)"
-                        aria-label={`Retirer ${nomDuPion(p)} de la scène`}
-                        onClick={() => socket.emit("mj:presenceJoueur", { sceneId: scene.id, joueurId: p.joueurId!, present: false }, repondre)}
-                      >
-                        ✕
-                      </button>
-                    </span>
-                  </li>
-                  {listeMarqueurs(p)}
-                  </Fragment>
-                ))}
-                {scene.pjAbsents.map((joueurId) => (
-                  <li key={`absent-${joueurId}`} className="absent">
-                    <span className="pastille-couleur vide" />
-                    <span className="nom-pion">
-                      {nomDuJoueur(joueurId)}
-                      <span className="etiquette pointilles">pas dans la scène</span>
-                    </span>
-                    <span className="actions-pion">
-                      <button
-                        type="button"
-                        className="secondaire"
-                        title="Remettre ce personnage dans la scène, là où il était"
-                        onClick={() => socket.emit("mj:presenceJoueur", { sceneId: scene.id, joueurId, present: true }, repondre)}
-                      >
-                        Remettre
-                      </button>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
+        </>
+      }
+    >
+      <BlocReglages titre="☁️ Brouillard de guerre">
+        <Bascule
+          actif={scene.brouillard.actif}
+          aide="Les joueurs ne voient que les cases révélées"
+          surChangement={(actif) => {
+            socket.emit("mj:brouillard:activer", { sceneId: scene.id, actif }, repondre);
+            if (actif) choisirOutilBrouillard();
+          }}
+        >
+          ☁️ Brouillard sur cette scène
+        </Bascule>
+        {scene.brouillard.actif && (
+          <>
+            <p className="discret petit">
+              Les joueurs ne voient que les cases révélées (toi, tu vois la carte à travers un voile).
+              Avec l'outil <strong>Brouillard</strong>, en haut de la carte : <strong>Révéler</strong> ou{" "}
+              <strong>Recouvrir</strong>, par <strong>zone</strong> (trace un rectangle) ou au <strong>pinceau</strong>.
+              Un PNJ entièrement dans le brouillard n'est pas envoyé aux joueurs.
+            </p>
+            <div className="boutons-participants">
+              <button type="button" className="secondaire" onClick={() => envoyerBrouillard(toutesLesCases(), true)}>
+                Tout révéler
+              </button>
+              <BoutonConfirmer
+                variante="secondaire"
+                confirmation="Confirmer : tout recouvrir"
+                surConfirmer={() => {
+                  socket.emit("mj:brouillard:toutCacher", { sceneId: scene.id }, repondre);
+                }}
+              >
+                Tout recouvrir
+              </BoutonConfirmer>
+            </div>
+          </>
+        )}
+      </BlocReglages>
+      {(
+        <>
+          <BlocReglages titre="Grille (1 case = 2 m)">
+            <p className="discret petit">
+              Ajuste la taille, puis le décalage, jusqu'à ce que la grille tombe sur celle dessinée sur
+              l'image. La grille est liée à l'image « {scene.image.nom} » : elle vaut pour toutes les
+              scènes qui l'utilisent.
+            </p>
+            <div className="ligne-reglages">
+              <Reglage nom="Taille d'une case (px)" valeur={grille.taille} pas={1} min={TAILLE_CASE_MIN} max={TAILLE_CASE_MAX} surChangement={(v) => changerGrille({ taille: v })} />
+              <Reglage nom="Décalage horizontal" valeur={grille.decalageX} pas={1} surChangement={(v) => changerGrille({ decalageX: v })} />
+              <Reglage nom="Décalage vertical" valeur={grille.decalageY} pas={1} surChangement={(v) => changerGrille({ decalageY: v })} />
+              <Bascule actif={grille.visible} surChangement={(visible) => changerGrille({ visible })}>
+                # Grille visible
+              </Bascule>
+            </div>
           </BlocReglages>
         </>
       )}

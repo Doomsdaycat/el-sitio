@@ -94,7 +94,8 @@ function BlocScene({ scene }: { scene: Scene }) {
   );
 }
 
-export function PanneauReglages({ scene, children }: { scene: Scene; children?: ReactNode }) {
+/** Panneau des réglages : `avant` passe avant le bloc « Scène » (personnages et PNJ d'une scène immersive). */
+export function PanneauReglages({ scene, avant, children }: { scene: Scene; avant?: ReactNode; children?: ReactNode }) {
   const [ouvert, setOuvert] = useState<string | null>("Scène");
   // Autre scène : on repart du bloc « Scène ».
   useEffect(() => setOuvert("Scène"), [scene.id]);
@@ -108,6 +109,7 @@ export function PanneauReglages({ scene, children }: { scene: Scene; children?: 
           </button>
         </div>
         <p className="discret petit">Toi seul vois ces réglages.</p>
+        {avant}
         <BlocScene scene={scene} />
         {children}
       </aside>
