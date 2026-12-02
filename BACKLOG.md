@@ -54,6 +54,7 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 
 | Idée | Statut | Notes |
 |---|---|---|
+| Retravailler les formulations des armes et armures | à faire | Demandé le 1er décembre 2026 : revoir les libellés, aides au survol et textes du formulaire de la fiche (onglet « Armes et armure »). |
 | Bustes illustrés pour PNJ et joueurs | à faire | Générés avec un outil externe (Claude ne génère pas d'images), puis déposés comme avatars. |
 | Dés 3D animés lors d'un jet | plus tard | Le tirage reste fait par le serveur, l'animation montre le résultat reçu. Alourdit le chargement : à la fin. |
 | Lecteur de musique synchronisé | plus tard | Antoine utilise Kenku FM pour l'instant. |
