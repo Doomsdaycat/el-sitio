@@ -506,18 +506,6 @@ export function PionCarte(props: {
             {vie > 0 && <Rect width={barre.l * vie} height={barre.h} fill={couleurVie} cornerRadius={barre.h / 2} />}
           </Group>
         )}
-        {props.etats.length > 0 && (
-          // Point d'alerte : le personnage subit au moins un état (détail au survol).
-          <Circle
-            x={cote / 2 + r * 0.78}
-            y={cote / 2 - r * 0.78}
-            radius={Math.max(3 / echelle, cote * 0.08)}
-            fill={VIE_MOYENNE}
-            stroke={FOND}
-            strokeWidth={Math.max(1 / echelle, cote * 0.02)}
-            listening={false}
-          />
-        )}
         {icones !== "" && (
           <Group x={cote / 2 - r * 1.1} y={cote / 2 - r * 1.25} listening={false}>
             <Rect
