@@ -20,13 +20,14 @@ import { ApercuBrouillard, casesDeLImage, CoucheBrouillard } from "./CarteBrouil
 import { Eclat, LignesGrille, Mesure, PionCarte, Signal, Trace, TraitsCarte, useImageChargee } from "./CarteDessins.tsx";
 import {
   ajouterPoint,
+  ActionsSelection,
   annulerTrait,
   BarreDessin,
-  deplacerTrait,
   effacerTrait,
   envoyerTrait,
   epaisseurTrait,
   useReglagesDessin,
+  useSelectionDessin,
 } from "./Dessin.tsx";
 import { ReglagesMj } from "./ReglagesCarte.tsx";
 
@@ -101,6 +102,7 @@ export function Carte(props: {
   const outilRef = useRef<Outil>(outil);
   outilRef.current = outil;
   const survolCarte = useRef(false);
+  const stage = useRef<Konva.Stage>(null);
 
   /** Annule mon dernier déplacement de pion (le serveur sait lequel). */
   function annulerDeplacement() {
@@ -268,6 +270,17 @@ export function Carte(props: {
   const curseur = outil === "regle" || outil === "brouillard" || crayon ? "crosshair" : outil === "pointeur" ? "pointer" : "";
   const epaisseurDessin = image ? epaisseurTrait(reglagesDessin, image.width, image.height) : 1;
   const repondreDessin = (r: Reponse) => setErreur(r.ok ? null : r.erreur);
+  const modeSelection = outil === "dessin" && reglagesDessin.mode === "selection";
+  const selection = useSelectionDessin({
+    sceneId: scene.id,
+    traits: scene.dessins,
+    moi: { id: moiId, role: estMj ? "mj" : "joueur" },
+    actif: modeSelection,
+    // « Dupliquer » : copie décalée d'une case.
+    pas: grille.taille,
+    survol: survolCarte,
+    repondre: repondreDessin,
+  });
   const casesSaisies = saisie
     ? brouillardPinceau
       ? [...saisie.peintes.values()]
@@ -399,9 +412,15 @@ export function Carte(props: {
         >
           {l > 0 && h > 0 && (
             <Stage
+              ref={stage}
               width={l}
               height={h}
               onMouseDown={(e) => {
+                if (modeSelection) {
+                  const p = pointImage(e.target.getStage());
+                  if (p && e.evt.button === 0) selection.presserVide(p, e.evt.shiftKey);
+                  return;
+                }
                 if (crayon) {
                   const p = pointImage(e.target.getStage());
                   if (p) setTraitEnCours([Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]);
@@ -422,6 +441,11 @@ export function Carte(props: {
                 envoyerRegle({ de: c, a: c }, true);
               }}
               onMouseMove={(e) => {
+                if (selection.suit()) {
+                  const p = pointImage(e.target.getStage());
+                  if (p) selection.bouger(p);
+                  return;
+                }
                 if (crayon && traitEnCours) {
                   const p = pointImage(e.target.getStage());
                   // Un point tous les 3 pixels d'écran environ.
@@ -447,6 +471,10 @@ export function Carte(props: {
                 envoyerRegle(mesure);
               }}
               onMouseUp={() => {
+                if (selection.suit()) {
+                  selection.relacher();
+                  return;
+                }
                 if (traitEnCours) {
                   envoyerTrait(scene.id, reglagesDessin, epaisseurDessin, traitEnCours, (r) => {
                     repondreDessin(r);
@@ -464,6 +492,7 @@ export function Carte(props: {
                 envoyerRegle(null, true);
               }}
               onMouseLeave={() => {
+                if (selection.suit()) selection.relacher();
                 if (traitEnCours) {
                   envoyerTrait(scene.id, reglagesDessin, epaisseurDessin, traitEnCours, (r) => {
                     repondreDessin(r);
@@ -509,12 +538,11 @@ export function Carte(props: {
                     echelle={echelle}
                     mode={outil === "dessin" ? reglagesDessin.mode : null}
                     moi={{ id: moiId, role: estMj ? "mj" : "joueur" }}
-                    surDeplacer={(t, dx, dy, fin) =>
-                      deplacerTrait(scene.id, t.id, dx, dy, (r) => {
-                        repondreDessin(r);
-                        fin();
-                      })
-                    }
+                    selection={selection}
+                    surPresser={(t, maj, alt) => {
+                      const p = pointImage(stage.current);
+                      if (p) selection.presserTrait(t, p, maj, alt);
+                    }}
                     surEffacer={(t) => effacerTrait(scene.id, t.id, repondreDessin)}
                   />
                   {image && scene.brouillard.actif && (
@@ -576,6 +604,9 @@ export function Carte(props: {
             </Stage>
           )}
           {!image && <p className="chargement-scene discret">Chargement de la carte…</p>}
+          {modeSelection && selection.boite && (
+            <ActionsSelection selection={selection} x={vue.x + selection.boite.x1 * echelle} y={vue.y + selection.boite.y1 * echelle} />
+          )}
         </div>
       </figure>
       {estMj && reglagesOuverts && (

@@ -57,7 +57,7 @@ export interface Present {
 
 /** Réponse du serveur à une demande : soit c'est bon, soit un message d'erreur en français. */
 /** Réponse du serveur : c'est bon (avec parfois l'identifiant créé), ou un message d'erreur. */
-export type Reponse = { ok: true; id?: string } | { ok: false; erreur: string };
+export type Reponse = { ok: true; id?: string; ids?: string[] } | { ok: false; erreur: string };
 
 /** Longueur maximale de l'étiquette d'une invitation. */
 export const ETIQUETTE_MAX = 40;
@@ -224,8 +224,10 @@ export interface MessagesClient {
   "mj:brouillard:peindre": (d: { sceneId: string; traits: TraitBrouillard[] }, reponse: (r: Reponse) => void) => void;
   /** Dessin à main levée (tout le monde sur la scène montrée ; le MJ partout). */
   "dessin:ajouter": (d: { sceneId: string; trait: Omit<TraitDessin, "id" | "auteurId"> }, reponse: (r: Reponse) => void) => void;
-  "dessin:deplacer": (d: { sceneId: string; id: string; dx: number; dy: number }, reponse: (r: Reponse) => void) => void;
-  "dessin:effacer": (d: { sceneId: string; id: string }, reponse: (r: Reponse) => void) => void;
+  "dessin:deplacer": (d: { sceneId: string; ids: string[]; dx: number; dy: number }, reponse: (r: Reponse) => void) => void;
+  "dessin:dupliquer": (d: { sceneId: string; ids: string[]; dx: number; dy: number }, reponse: (r: Reponse) => void) => void;
+  "dessin:couleur": (d: { sceneId: string; ids: string[]; couleur: string }, reponse: (r: Reponse) => void) => void;
+  "dessin:effacer": (d: { sceneId: string; ids: string[] }, reponse: (r: Reponse) => void) => void;
   "dessin:annuler": (d: { sceneId: string }, reponse: (r: Reponse) => void) => void;
   "mj:dessin:toutEffacer": (d: { sceneId: string }, reponse: (r: Reponse) => void) => void;
   /** Annuler son dernier déplacement de pion (puis le précédent…). */

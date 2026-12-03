@@ -6,6 +6,8 @@ import {
   ajouterTrait,
   deplacerTrait,
   dernierTraitDe,
+  dupliquerTraits,
+  lireIds,
   ErreurDessin,
   lireTrait,
   peutModifierTrait,
@@ -22,7 +24,10 @@ describe("dessin sur les scènes", () => {
       epaisseur: 3.3,
       points: [1.3, 2, 3, 4],
     });
-    assert.throws(() => lireTrait({ couleur: "#123456", epaisseur: 3, points: [0, 0] }), ErreurDessin);
+    // Couleur libre au format #rrggbb, ramenée en minuscules.
+    assert.equal(lireTrait({ couleur: "#C2410C", epaisseur: 3, points: [0, 0] }).couleur, "#c2410c");
+    assert.throws(() => lireTrait({ couleur: "rouge", epaisseur: 3, points: [0, 0] }), ErreurDessin);
+    assert.throws(() => lireTrait({ couleur: "#12345", epaisseur: 3, points: [0, 0] }), ErreurDessin);
     assert.throws(() => lireTrait({ couleur: "#ff6b5e", epaisseur: 0, points: [0, 0] }), ErreurDessin);
     assert.throws(() => lireTrait({ couleur: "#ff6b5e", epaisseur: 3, points: [0, 0, 1] }), ErreurDessin);
     assert.throws(() => lireTrait({ couleur: "#ff6b5e", epaisseur: 3, points: [0, Number.NaN] }), ErreurDessin);
@@ -42,6 +47,21 @@ describe("dessin sur les scènes", () => {
     assert.equal(peutModifierTrait(t, { id: 1, role: "mj" }), true);
     assert.equal(dernierTraitDe([trait("a", 5), trait("b", 6), trait("c", 5), trait("d", 6)], 5)?.id, "c");
     assert.equal(dernierTraitDe([trait("b", 6)], 5), undefined);
+  });
+
+  it("dupliquer : copies décalées, à celui qui duplique, dans la limite de la scène", () => {
+    let n = 0;
+    const r = dupliquerTraits([trait("a", 5), trait("b", 6)], ["a", "b"], 2, 3, 9, () => `n${++n}`);
+    assert.equal(r.traits.length, 4);
+    assert.deepEqual(r.copies.map((t) => [t.id, t.auteurId, t.points]), [
+      ["n1", 9, [2, 3, 12, 13]],
+      ["n2", 9, [2, 3, 12, 13]],
+    ]);
+    const pleins = Array.from({ length: TRAITS_DESSIN_MAX }, (_, i) => trait(`t${i}`, 1));
+    assert.throws(() => dupliquerTraits(pleins, ["t0"], 1, 1, 1, () => "x"), /au plus/);
+    assert.deepEqual(lireIds(["a", "a", "b"]), ["a", "b"]);
+    assert.throws(() => lireIds([]), ErreurDessin);
+    assert.throws(() => lireIds("a"), ErreurDessin);
   });
 
   it("déplacer un trait décale tous ses points", () => {

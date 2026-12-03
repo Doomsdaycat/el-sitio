@@ -8,7 +8,7 @@ import { caseSous, coinCase, distanceCases, MARQUEURS, METRES_PAR_CASE, type Cas
 import { decouperTrace, type EtapeTrace } from "../../shared/combat.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { peutModifierTrait, type TraitDessin } from "../../shared/dessin.ts";
-import type { ModeDessin } from "./Dessin.tsx";
+import type { ModeDessin, SelectionDessin } from "./Dessin.tsx";
 import { socket } from "./connexion.ts";
 import {
   BLANC,
@@ -32,6 +32,8 @@ import {
   VIE_FOND_OPAQUE,
   VIE_HAUTE,
   VIE_MOYENNE,
+  VERT_SELECTION,
+  VERT_SELECTION_VOILE,
 } from "./couleurs.ts";
 
 /** Charge une image pour Konva. */
@@ -561,7 +563,7 @@ export function PionCarte(props: {
 
 /**
  * Dessins à main levée sur la carte (en pixels de l'image), sous le brouillard et les pions.
- * En mode Déplacer ou Gomme, les traits qu'on peut modifier réagissent à la souris.
+ * En mode Sélectionner ou Gomme, les traits qu'on peut modifier réagissent à la souris.
  */
 export function TraitsCarte(props: {
   traits: TraitDessin[];
@@ -569,18 +571,20 @@ export function TraitsCarte(props: {
   echelle: number;
   mode: ModeDessin | null;
   moi: { id: number; role: "mj" | "joueur" };
-  surDeplacer: (t: TraitDessin, dx: number, dy: number, fin: () => void) => void;
+  selection: SelectionDessin;
+  /** Clic sur un trait en mode Sélectionner (Maj, Alt). */
+  surPresser: (t: TraitDessin, maj: boolean, alt: boolean) => void;
   surEffacer: (t: TraitDessin) => void;
 }) {
-  // Trait en cours de glissement : son décalage, gardé jusqu'à la réponse du serveur.
-  const [glisse, setGlisse] = useState<{ id: string; dx: number; dy: number } | null>(null);
-  const actifs = props.mode === "deplacer" || props.mode === "gomme";
+  const s = props.selection;
+  const actifs = props.mode === "selection" || props.mode === "gomme";
   const ligne = (points: number[]) => (points.length === 2 ? [...points, ...points] : points);
+  const trait = 1.5 / props.echelle;
   return (
     <>
       {props.traits.map((t) => {
         const modifiable = actifs && peutModifierTrait(t, props.moi);
-        const g = glisse?.id === t.id ? glisse : null;
+        const d = s.decalage(t);
         return (
           <Line
             key={t.id}
@@ -589,11 +593,10 @@ export function TraitsCarte(props: {
             strokeWidth={t.epaisseur}
             lineCap="round"
             lineJoin="round"
-            x={g?.dx ?? 0}
-            y={g?.dy ?? 0}
+            x={d?.x ?? 0}
+            y={d?.y ?? 0}
             listening={modifiable}
             hitStrokeWidth={Math.max(t.epaisseur, 14 / props.echelle)}
-            draggable={modifiable && props.mode === "deplacer"}
             onMouseEnter={(e) => {
               const c = e.target.getStage()?.container();
               if (c && modifiable) c.style.cursor = props.mode === "gomme" ? "not-allowed" : "move";
@@ -602,12 +605,10 @@ export function TraitsCarte(props: {
               const c = e.target.getStage()?.container();
               if (c) c.style.cursor = "";
             }}
-            onDragMove={(e) => setGlisse({ id: t.id, dx: e.target.x(), dy: e.target.y() })}
-            onDragEnd={(e) => {
-              const dx = e.target.x();
-              const dy = e.target.y();
-              setGlisse({ id: t.id, dx, dy });
-              props.surDeplacer(t, dx, dy, () => setGlisse(null));
+            onMouseDown={(e) => {
+              if (props.mode !== "selection" || !modifiable || e.evt.button !== 0) return;
+              e.cancelBubble = true;
+              props.surPresser(t, e.evt.shiftKey, e.evt.altKey);
             }}
             onClick={(e) => {
               if (props.mode !== "gomme" || !modifiable) return;
@@ -617,6 +618,20 @@ export function TraitsCarte(props: {
           />
         );
       })}
+      {s.fantomes.map((f) => (
+        <Line
+          key={`copie-${f.trait.id}`}
+          points={ligne(f.trait.points)}
+          stroke={f.trait.couleur}
+          strokeWidth={f.trait.epaisseur}
+          lineCap="round"
+          lineJoin="round"
+          x={f.dx}
+          y={f.dy}
+          opacity={0.6}
+          listening={false}
+        />
+      ))}
       {props.enCours && props.enCours.points.length >= 2 && (
         <Line
           points={ligne(props.enCours.points)}
@@ -624,6 +639,30 @@ export function TraitsCarte(props: {
           strokeWidth={props.enCours.epaisseur}
           lineCap="round"
           lineJoin="round"
+          listening={false}
+        />
+      )}
+      {s.boite && (
+        <Rect
+          x={s.boite.x1}
+          y={s.boite.y1}
+          width={s.boite.x2 - s.boite.x1}
+          height={s.boite.y2 - s.boite.y1}
+          stroke={VERT_SELECTION}
+          strokeWidth={trait}
+          dash={[6 / props.echelle, 5 / props.echelle]}
+          listening={false}
+        />
+      )}
+      {s.cadre && (
+        <Rect
+          x={s.cadre.x1}
+          y={s.cadre.y1}
+          width={s.cadre.x2 - s.cadre.x1}
+          height={s.cadre.y2 - s.cadre.y1}
+          stroke={VERT_SELECTION}
+          strokeWidth={trait}
+          fill={VERT_SELECTION_VOILE}
           listening={false}
         />
       )}

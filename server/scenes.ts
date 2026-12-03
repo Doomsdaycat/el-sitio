@@ -37,7 +37,10 @@ import {
   ajouterTrait,
   deplacerTrait,
   dernierTraitDe,
+  dupliquerTraits,
   ErreurDessin,
+  lireCouleur,
+  lireIds,
   lireTrait,
   peutModifierTrait,
   type TraitDessin,
@@ -690,12 +693,15 @@ export function brancherScenes(io: Io, socket: SocketBrumeland, partieId: number
     diffuserScenes(io, partieId);
   }
 
-  /** Trait existant qu'on a le droit d'effacer ou de déplacer, ou message d'erreur. */
-  function traitAModifier(scene: Scene, id: unknown): TraitDessin | string {
-    const t = scene.dessins.find((x) => x.id === id);
-    if (!t) return "Ce dessin n'existe plus.";
-    if (!peutModifierTrait(t, moi())) return "Tu ne peux effacer ou déplacer que tes propres dessins.";
-    return t;
+  /** Traits existants qu'on a le droit de modifier (sélection), ou message d'erreur. */
+  function traitsAModifier(scene: Scene, brut: unknown): string[] | string {
+    const ids = lireIds(brut);
+    for (const id of ids) {
+      const t = scene.dessins.find((x) => x.id === id);
+      if (!t) return "Ce dessin n'existe plus.";
+      if (!peutModifierTrait(t, moi())) return "Tu ne peux modifier que tes propres dessins.";
+    }
+    return ids;
   }
 
   socket.on(
@@ -711,25 +717,51 @@ export function brancherScenes(io: Io, socket: SocketBrumeland, partieId: number
 
   socket.on(
     "dessin:deplacer",
-    protegerDessin((d: { sceneId: string; id: string; dx: number; dy: number }) => {
+    protegerDessin((d: { sceneId: string; ids: string[]; dx: number; dy: number }) => {
       const scene = sceneDessin(d?.sceneId);
       if (typeof scene === "string") return { ok: false, erreur: scene };
-      const t = traitAModifier(scene, d.id);
-      if (typeof t === "string") return { ok: false, erreur: t };
-      const deplace = deplacerTrait(t, d.dx, d.dy);
-      ecrireDessins(scene.id, scene.dessins.map((x) => (x.id === t.id ? deplace : x)));
+      const ids = traitsAModifier(scene, d.ids);
+      if (typeof ids === "string") return { ok: false, erreur: ids };
+      ecrireDessins(scene.id, scene.dessins.map((x) => (ids.includes(x.id) ? deplacerTrait(x, d.dx, d.dy) : x)));
+      return { ok: true };
+    }),
+  );
+
+  // Dupliquer : copies décalées, qui appartiennent à celui qui duplique ; renvoie leurs identifiants.
+  socket.on(
+    "dessin:dupliquer",
+    protegerDessin((d: { sceneId: string; ids: string[]; dx: number; dy: number }) => {
+      const scene = sceneDessin(d?.sceneId);
+      if (typeof scene === "string") return { ok: false, erreur: scene };
+      const ids = traitsAModifier(scene, d.ids);
+      if (typeof ids === "string") return { ok: false, erreur: ids };
+      const r = dupliquerTraits(scene.dessins, ids, d.dx, d.dy, moi().id, () => randomBytes(8).toString("hex"));
+      ecrireDessins(scene.id, r.traits);
+      return { ok: true, ids: r.copies.map((t) => t.id) };
+    }),
+  );
+
+  socket.on(
+    "dessin:couleur",
+    protegerDessin((d: { sceneId: string; ids: string[]; couleur: string }) => {
+      const scene = sceneDessin(d?.sceneId);
+      if (typeof scene === "string") return { ok: false, erreur: scene };
+      const ids = traitsAModifier(scene, d.ids);
+      if (typeof ids === "string") return { ok: false, erreur: ids };
+      const couleur = lireCouleur(d.couleur);
+      ecrireDessins(scene.id, scene.dessins.map((x) => (ids.includes(x.id) ? { ...x, couleur } : x)));
       return { ok: true };
     }),
   );
 
   socket.on(
     "dessin:effacer",
-    protegerDessin((d: { sceneId: string; id: string }) => {
+    protegerDessin((d: { sceneId: string; ids: string[] }) => {
       const scene = sceneDessin(d?.sceneId);
       if (typeof scene === "string") return { ok: false, erreur: scene };
-      const t = traitAModifier(scene, d.id);
-      if (typeof t === "string") return { ok: false, erreur: t };
-      ecrireDessins(scene.id, scene.dessins.filter((x) => x.id !== t.id));
+      const ids = traitsAModifier(scene, d.ids);
+      if (typeof ids === "string") return { ok: false, erreur: ids };
+      ecrireDessins(scene.id, scene.dessins.filter((x) => !ids.includes(x.id)));
       return { ok: true };
     }),
   );

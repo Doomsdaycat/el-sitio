@@ -23,6 +23,10 @@ export const VIE_MOYENNE = "#e0b84a";
 export const VIE_BASSE = "#ff6b5e";
 export const VIE_FOND_OPAQUE = "#2a2a2a";
 
+/** Sélection de dessins : cadre de la sélection (accent vert mousse) et cadre qu'on trace. */
+export const VERT_SELECTION = "#a4b866";
+export const VERT_SELECTION_VOILE = "rgba(164, 184, 102, 0.12)";
+
 /** « Pointer du doigt » : vert mousse clair et vif, cerclé de sombre. */
 export const SIGNAL = "#cdee55";
 

@@ -13,14 +13,15 @@ import { BROUILLARD, BROUILLARD_OPAQUE, BROUILLARD_TRANSPARENT } from "./couleur
 import type { TraitDessin } from "../../shared/dessin.ts";
 import {
   ajouterPoint,
+  ActionsSelection,
   annulerTrait,
   BarreDessin,
-  deplacerTrait,
   effacerTrait,
   envoyerTrait,
   epaisseurTrait,
   TraitsIllustration,
   useReglagesDessin,
+  useSelectionDessin,
 } from "./Dessin.tsx";
 
 const ZOOM_MIN = 1;
@@ -130,7 +131,6 @@ export function Affichage(props: {
   // Outil dessin (tout le monde) : trait en cours, trait qu'on glisse.
   const [reglagesDessin, setReglagesDessin] = useReglagesDessin();
   const [traitEnCours, setTraitEnCours] = useState<number[] | null>(null);
-  const [glisseTrait, setGlisseTrait] = useState<{ id: string; dx: number; dy: number; depart: { x: number; y: number } } | null>(null);
   const survol = useRef(false);
   const [reveler, setReveler] = useState(true);
   const [taillePinceau, setTaillePinceau] = useState(0.05);
@@ -285,6 +285,20 @@ export function Affichage(props: {
   if (crayon) classesZone.push("crayon");
   const epaisseurDessin = tailleImage ? epaisseurTrait(reglagesDessin, tailleImage.l, tailleImage.h) : 1;
   const repondreDessin = (r: Reponse) => setErreur(r.ok ? null : r.erreur);
+  const modeSelection = outilDessinActif && reglagesDessin.mode === "selection";
+  const selection = useSelectionDessin({
+    sceneId: sceneId ?? null,
+    traits: dessins,
+    moi: { id: moiId, role: estMj ? "mj" : "joueur" },
+    actif: modeSelection,
+    // « Dupliquer » : copie décalée de 2 % de l'image.
+    pas: tailleImage ? Math.round(Math.max(tailleImage.l, tailleImage.h) * 0.02) : 20,
+    survol,
+    repondre: repondreDessin,
+  });
+  /** Point de l'image → position dans la zone (pour la barre de la sélection). */
+  const versZone = (x: number, y: number) =>
+    rectImage ? { x: vue.x + (rectImage.left + x * ajuste) * vue.zoom, y: vue.y + (rectImage.top + y * ajuste) * vue.zoom } : { x: 0, y: 0 };
 
   /** Trait terminé : envoyé au serveur ; l'aperçu reste jusqu'au retour de la scène. */
   function finirTrait() {
@@ -297,20 +311,6 @@ export function Affichage(props: {
     envoyerTrait(sceneId, reglagesDessin, epaisseurDessin, points, (r) => {
       repondreDessin(r);
       setTraitEnCours(null);
-    });
-  }
-
-  /** Trait lâché après glissement : déplacé sur le serveur. */
-  function finirGlisse() {
-    const g = glisseTrait;
-    if (!g || !sceneId) return;
-    if (Math.abs(g.dx) < 0.5 && Math.abs(g.dy) < 0.5) {
-      setGlisseTrait(null);
-      return;
-    }
-    deplacerTrait(sceneId, g.id, g.dx, g.dy, (r) => {
-      repondreDessin(r);
-      setGlisseTrait(null);
     });
   }
 
@@ -422,6 +422,13 @@ export function Affichage(props: {
             setTraitEnCours([Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]);
             return;
           }
+          if (modeSelection) {
+            const p = pointImage(e.clientX, e.clientY);
+            if (!p) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            selection.presserVide(p, e.shiftKey);
+            return;
+          }
           if (outilBrouillard) {
             e.currentTarget.setPointerCapture(e.pointerId);
             peint.current = true;
@@ -439,9 +446,9 @@ export function Affichage(props: {
             if (p) setTraitEnCours((l) => (l ? ajouterPoint(l, p.x, p.y, 3 / (ajuste * vue.zoom || 1)) : l));
             return;
           }
-          if (glisseTrait) {
+          if (selection.suit()) {
             const p = pointImage(e.clientX, e.clientY);
-            if (p) setGlisseTrait({ ...glisseTrait, dx: p.x - glisseTrait.depart.x, dy: p.y - glisseTrait.depart.y });
+            if (p) selection.bouger(p);
             return;
           }
           if (outilBrouillard) {
@@ -462,13 +469,13 @@ export function Affichage(props: {
           glisse.current = null;
           terminerCoup();
           finirTrait();
-          finirGlisse();
+          selection.relacher();
         }}
         onPointerCancel={() => {
           glisse.current = null;
           terminerCoup();
           finirTrait();
-          finirGlisse();
+          selection.relacher();
         }}
         onPointerLeave={() => {
           setCurseur(null);
@@ -503,7 +510,7 @@ export function Affichage(props: {
               rect={rectImage}
               mode={outilDessinActif ? reglagesDessin.mode : null}
               moi={{ id: moiId, role: estMj ? "mj" : "joueur" }}
-              glisse={glisseTrait}
+              selection={selection}
               surTraitPresse={(t, e) => {
                 if (e.button !== 0 || !sceneId) return;
                 e.stopPropagation();
@@ -514,7 +521,7 @@ export function Affichage(props: {
                 const p = pointImage(e.clientX, e.clientY);
                 if (!p) return;
                 zone.current?.setPointerCapture(e.pointerId);
-                setGlisseTrait({ id: t.id, dx: 0, dy: 0, depart: p });
+                selection.presserTrait(t, p, e.shiftKey, e.altKey);
               }}
             />
           )}
@@ -527,6 +534,7 @@ export function Affichage(props: {
           )}
         </div>
         {!pret && <p className="chargement-scene discret">Chargement…</p>}
+        {modeSelection && selection.boite && <ActionsSelection selection={selection} {...versZone(selection.boite.x1, selection.boite.y1)} />}
         {outilBrouillard && curseur && (
           // Aperçu du pinceau sous la souris.
           <div

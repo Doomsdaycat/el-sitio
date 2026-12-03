@@ -2478,13 +2478,13 @@ button.nom-depliable {
   stroke-linejoin: round;
 }
 
-/* Modes Déplacer et Gomme : seuls les traits qu'on peut modifier réagissent à la souris. */
-.calque-dessin.actif .trait-dessin.deplacer,
+/* Modes Sélectionner et Gomme : seuls les traits qu'on peut modifier réagissent à la souris. */
+.calque-dessin.actif .trait-dessin.selection,
 .calque-dessin.actif .trait-dessin.gomme {
   pointer-events: stroke;
 }
 
-.trait-dessin.deplacer {
+.trait-dessin.selection {
   cursor: move;
 }
 
@@ -2492,9 +2492,30 @@ button.nom-depliable {
   cursor: not-allowed;
 }
 
-.trait-dessin.deplacer:hover,
+.trait-dessin.selection:hover,
 .trait-dessin.gomme:hover {
   filter: drop-shadow(0 0 3px var(--texte));
+}
+
+/* Copie en cours (Alt + glisser). */
+.trait-dessin.fantome {
+  opacity: 0.6;
+}
+
+/* Cadre autour de la sélection, et cadre qu'on trace dans le vide. */
+.boite-selection,
+.cadre-selection {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.boite-selection {
+  stroke-dasharray: 6 5;
+}
+
+.cadre-selection {
+  fill: var(--accent-voile);
 }
 
 .scene-zone.crayon {
@@ -2502,40 +2523,257 @@ button.nom-depliable {
 }
 
 /* Barre du crayon : modes, couleurs, épaisseurs, annuler. */
-.barre-dessin .choix-couleurs {
+/* Barre du crayon : icônes groupées (segments), pastille de couleur, épaisseurs en aperçu. */
+.barre-dessin {
+  gap: var(--esp-3);
+}
+
+.segments {
   display: inline-flex;
-  gap: var(--esp-2);
+  gap: 2px;
+  padding: 3px;
+  background: var(--fond);
+  border-radius: var(--arrondi-l);
 }
 
-.couleur-dessin {
-  width: 1.5rem;
-  height: 1.5rem;
-  padding: 0;
-  border-radius: 50%;
-  border: 2px solid var(--bordure);
-}
-
-.couleur-dessin.actif {
-  border-color: var(--texte);
-  box-shadow: 0 0 0 2px var(--accent);
-}
-
-.epaisseur-dessin {
-  width: 2.4rem;
+button.segment {
   display: inline-grid;
   place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
+  color: var(--texte);
+  background: transparent;
+  border: none;
+  border-radius: var(--arrondi-m);
 }
 
-.epaisseur-dessin span {
+button.segment.petit {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+button.segment:hover:not(:disabled) {
+  background: var(--accent-voile);
+}
+
+button.segment.actif {
+  color: var(--accent-texte);
+  background: var(--accent);
+}
+
+button.segment.petit.actif {
+  background: var(--bordure);
+}
+
+.apercu-epaisseur {
   display: block;
-  width: 1.4rem;
+  width: 0.9rem;
+  border-radius: var(--arrondi-pilule);
+}
+
+.separateur-barre {
+  flex-shrink: 0;
+  width: 1px;
+  height: 1.6rem;
+  background: var(--bordure);
+}
+
+button.bouton-icone {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.1rem;
+  height: 2.1rem;
+  padding: 0 var(--esp-3);
+}
+
+button.bouton-icone.sans-cadre {
+  color: var(--texte);
+  background: transparent;
+  border-color: transparent;
+}
+
+button.danger-discret:not(.danger) {
+  color: var(--erreur);
+}
+
+.choix-couleur {
+  display: inline-flex;
+}
+
+button.bouton-couleur {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  height: 2.1rem;
+  padding: 0 var(--esp-3) 0 var(--esp-4);
+  color: var(--discret);
+  background: transparent;
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-m);
+}
+
+button.bouton-couleur.petit {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  justify-content: center;
+  border: none;
+}
+
+button.bouton-couleur.actif {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-voile);
+}
+
+.pastille-couleur-dessin {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 35%), 0 0 0 1px var(--bordure);
+}
+
+/* Sélecteur de couleur : flotte au-dessus de tout, sous la pastille. */
+.selecteur-couleur {
+  position: fixed;
+  z-index: var(--plan-menu);
+  width: 16rem;
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--esp-5);
+  padding: var(--esp-5);
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-l);
+  box-shadow: var(--ombre-flottante);
+  font-size: var(--texte-s);
+}
+
+.carre-couleur {
+  position: relative;
+  height: 9.5rem;
+  border-radius: var(--arrondi-m);
+  background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.curseur-couleur,
+.curseur-teinte {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 50%);
+}
+
+.curseur-couleur {
+  width: 0.9rem;
+  height: 0.9rem;
+  margin: -0.45rem 0 0 -0.45rem;
+  border-radius: 50%;
+}
+
+.barre-teinte {
+  position: relative;
+  height: 0.75rem;
+  border-radius: var(--arrondi-pilule);
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.curseur-teinte {
+  top: -0.2rem;
+  width: 0.5rem;
+  height: 1.15rem;
+  margin-left: -0.25rem;
+  box-sizing: border-box;
   border-radius: var(--arrondi-s);
 }
 
-.barre-dessin .actions-dessin {
-  display: inline-flex;
+.ligne-code-couleur {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-4);
+}
+
+.apercu-couleur {
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--arrondi-m);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 35%);
+}
+
+.ligne-code-couleur label {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
   gap: var(--esp-3);
-  margin-left: auto;
+  color: var(--discret);
+}
+
+.ligne-code-couleur input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+.couleurs-recentes {
+  display: grid;
+  gap: var(--esp-3);
+  color: var(--discret);
+  font-size: var(--texte-xs);
+}
+
+.couleurs-recentes > div {
+  display: flex;
+  gap: var(--esp-4);
+}
+
+button.pastille-recente {
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 35%);
+}
+
+button.pastille-recente.actif {
+  outline: 2px solid var(--texte);
+  outline-offset: 2px;
+}
+
+/* Petite barre au-dessus de la sélection : dupliquer, couleur, effacer. */
+.actions-selection {
+  position: absolute;
+  z-index: var(--plan-panneau);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-l);
+  box-shadow: var(--ombre-flottante);
+}
+
+button.segment.avec-texte {
+  display: inline-flex;
+  width: auto;
+  gap: var(--esp-3);
+  padding: 0 var(--esp-4);
+  font-size: var(--texte-s);
+}
+
+.nombre-selection {
+  padding: 0 var(--esp-4);
+  font-size: var(--texte-xs);
+  color: var(--discret);
 }
 
 .curseur-pinceau {
