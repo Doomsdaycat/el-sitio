@@ -32,6 +32,7 @@ import {
   VIE_FOND_OPAQUE,
   VIE_HAUTE,
   VIE_MOYENNE,
+  TRACE_NEUTRE,
   VERT_SELECTION,
   VERT_SELECTION_VOILE,
 } from "./couleurs.ts";
@@ -161,10 +162,19 @@ export function Mesure(props: { de: Case; a: Case; grille: Grille; echelle: numb
   );
 }
 
+/** Couleur de la trace d'un pion : la sienne pour un personnage joueur, gris clair pour un PNJ ou un pion sombre. */
+export function couleurTrace(p: Pion): string {
+  if (p.type === "pnj") return TRACE_NEUTRE;
+  const r = parseInt(p.couleur.slice(1, 3), 16);
+  const g = parseInt(p.couleur.slice(3, 5), 16);
+  const b = parseInt(p.couleur.slice(5, 7), 16);
+  return 0.299 * r + 0.587 * g + 0.114 * b < 90 ? TRACE_NEUTRE : p.couleur;
+}
+
 /**
- * Chemin d'un pion pendant le round de combat : pointillés dorés de case en case, un point à
- * chaque étape, et la distance totale près du départ. Pour un personnage joueur, la partie qui
- * dépasse son déplacement autorisé du round est en rouge.
+ * Trace du chemin d'un pion pendant le round, dans la couleur du pion : pâle et fine au départ
+ * (marqué d'un rond creux), pleine en arrivant au pion ; en rouge, la partie au-delà du
+ * déplacement autorisé.
  */
 export function Trace(props: {
   points: EtapeTrace[];
@@ -172,10 +182,12 @@ export function Trace(props: {
   grille: Grille;
   echelle: number;
   actif: boolean;
+  /** Couleur de la trace (couleurTrace). */
+  couleur: string;
   /** Déplacement autorisé du round, en mètres (null : pas de limite). */
   limite: number | null;
 }) {
-  const { points, taille, grille, echelle, actif, limite } = props;
+  const { points, taille, grille, echelle, actif, limite, couleur } = props;
   if (points.length < 2) return null;
   const demi = (taille * grille.taille) / 2;
   // Centre d'une case (les coordonnées peuvent tomber entre deux cases, à la limite).
@@ -184,37 +196,54 @@ export function Trace(props: {
     y: grille.decalageY + c.lig * grille.taille + demi,
   });
   const { morceaux, metres, depassement } = decouperTrace(points, limite);
-  const dore = actif ? OR_CLAIR : OR;
-  const rouge = ROUGE_VIF;
-  const etapes = points.slice(0, -1).map(centre);
+
+  // Petits bouts d'une demi-case au plus, pour que la trace s'affirme peu à peu vers le pion.
+  const segments = morceaux.map((m) => ({ a: centre(m.de), b: centre(m.a), depasse: m.depasse }));
+  const longueur = segments.reduce((n, s) => n + Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y), 0) || 1;
+  const bouts: { x1: number; y1: number; x2: number; y2: number; t: number; depasse: boolean }[] = [];
+  let parcouru = 0;
+  for (const s of segments) {
+    const l = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y);
+    const n = Math.max(1, Math.ceil(l / (grille.taille / 2)));
+    for (let k = 0; k < n; k++) {
+      const u1 = k / n;
+      const u2 = (k + 1) / n;
+      bouts.push({
+        x1: s.a.x + (s.b.x - s.a.x) * u1,
+        y1: s.a.y + (s.b.y - s.a.y) * u1,
+        x2: s.a.x + (s.b.x - s.a.x) * u2,
+        y2: s.a.y + (s.b.y - s.a.y) * u2,
+        t: (parcouru + l * ((u1 + u2) / 2)) / longueur,
+        depasse: s.depasse,
+      });
+    }
+    parcouru += l;
+  }
+  const epaisseur = (t: number, depasse: boolean) => (depasse ? 5 : 2 + 2.5 * t) / echelle;
+  const opacite = (t: number, depasse: boolean) => (depasse ? 1 : 0.3 + 0.7 * t);
+  const etapes = points.slice(1, -1).map(centre);
   const depart = centre(points[0]);
+
   return (
-    <Group listening={false} opacity={actif ? 1 : 0.8}>
-      {morceaux.map((m, i) => {
-        const a = centre(m.de);
-        const b = centre(m.a);
-        return (
-          <Group key={i}>
-            <Line points={[a.x, a.y, b.x, b.y]} stroke={OMBRE_FORTE} strokeWidth={7 / echelle} lineCap="round" />
-            <Line
-              points={[a.x, a.y, b.x, b.y]}
-              stroke={m.depasse ? rouge : dore}
-              strokeWidth={(m.depasse ? 5 : 4) / echelle}
-              dash={m.depasse ? undefined : [12 / echelle, 7 / echelle]}
-              lineCap="round"
-            />
-          </Group>
-        );
-      })}
-      {etapes.map((p, i) => (
-        <Circle key={i} x={p.x} y={p.y} radius={(i === 0 ? 6 : 4) / echelle} fill={dore} stroke={FOND} strokeWidth={1.5 / echelle} />
+    <Group listening={false} opacity={actif ? 1 : 0.85}>
+      {bouts.map((b, i) => (
+        <Line key={`o${i}`} points={[b.x1, b.y1, b.x2, b.y2]} stroke={OMBRE_FORTE} strokeWidth={epaisseur(b.t, b.depasse) + 3 / echelle} opacity={opacite(b.t, b.depasse) * 0.7} lineCap="butt" />
       ))}
+      {bouts.map((b, i) => (
+        <Line key={`c${i}`} points={[b.x1, b.y1, b.x2, b.y2]} stroke={b.depasse ? ROUGE_VIF : couleur} strokeWidth={epaisseur(b.t, b.depasse)} opacity={opacite(b.t, b.depasse)} lineCap="butt" />
+      ))}
+      {etapes.map((p, i) => (
+        <Circle key={i} x={p.x} y={p.y} radius={3 / echelle} fill={couleur} stroke={FOND} strokeWidth={1 / echelle} />
+      ))}
+      {/* Départ du mouvement : rond creux. */}
+      <Circle x={depart.x} y={depart.y} radius={7 / echelle} stroke={OMBRE_FORTE} strokeWidth={4.5 / echelle} />
+      <Circle x={depart.x} y={depart.y} radius={7 / echelle} stroke={couleur} strokeWidth={2.5 / echelle} />
       <Etiquette
         x={depart.x}
-        y={depart.y + 8 / echelle}
+        y={depart.y + 10 / echelle}
         texte={depassement > 0 ? `${metres} m parcourus (${depassement} m de trop)` : `${metres} m parcourus`}
         echelle={echelle}
-        couleur={depassement > 0 ? rouge : OR_CLAIR}
+        couleur={depassement > 0 ? ROUGE_VIF : couleur}
       />
     </Group>
   );

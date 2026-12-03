@@ -17,7 +17,7 @@ import { ajouterPointeur, useEtat } from "./etat.ts";
 import { nomPersonnage } from "./noms.ts";
 
 import { ApercuBrouillard, casesDeLImage, CoucheBrouillard } from "./CarteBrouillard.tsx";
-import { Eclat, LignesGrille, Mesure, PionCarte, Signal, Trace, TraitsCarte, useImageChargee } from "./CarteDessins.tsx";
+import { couleurTrace, Eclat, LignesGrille, Mesure, PionCarte, Signal, Trace, TraitsCarte, useImageChargee } from "./CarteDessins.tsx";
 import {
   ajouterPoint,
   ActionsSelection,
@@ -561,6 +561,7 @@ export function Carte(props: {
                           grille={grille}
                           echelle={echelle}
                           actif={pionActif(p)}
+                          couleur={couleurTrace(p)}
                           limite={limiteTrace(p)}
                         />
                       ) : null,

@@ -27,6 +27,9 @@ export const VIE_FOND_OPAQUE = "#2a2a2a";
 export const VERT_SELECTION = "#a4b866";
 export const VERT_SELECTION_VOILE = "rgba(164, 184, 102, 0.12)";
 
+/** Trace d'un PNJ (ou d'un pion trop sombre) : gris clair, pour ne pas se confondre avec le rouge du dépassement. */
+export const TRACE_NEUTRE = "#d6ddd7";
+
 /** « Pointer du doigt » : vert mousse clair et vif, cerclé de sombre. */
 export const SIGNAL = "#cdee55";
 
