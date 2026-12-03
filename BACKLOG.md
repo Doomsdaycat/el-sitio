@@ -7,7 +7,7 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 
 ## Ordre proposé (mis à jour le 29 novembre 2026)
 
-1. **Prochain** : séance test avec un cobaye, retrait de la protection Cloudflare Access, puis finitions de l'interface (R3) et « Voir en joueur ». → **v1**
+1. **Prochain** : séance test avec un cobaye, puis finitions de l'interface (R3) et « Voir en joueur ». → **v1**
 2. Création de personnage.
 3. Monstres et PNJ avec leur fiche, bibliothèque, puis présentation d'un PNJ aux joueurs.
 4. Carte : horloge.
@@ -20,7 +20,6 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 |---|---|---|
 | Récupérer les données du module Dragonbane de The Forge (Foundry) | à faire | Contenu sous licence Free League : usage personnel, en local, dans `regles/`. À examiner avec les monstres (voir d'abord le format des fichiers). |
 | Fiches d'aide (repos, survie…) pour Notion | à faire | Hors de l'outil. Claude les rédige en markdown, Antoine les colle dans Notion. |
-| Retirer la protection Cloudflare Access (Hoomy) sur antoine.vanyda.cloud | à faire | À demander à l'ami hébergeur, une fois le test avec un joueur fait : les joueurs doivent entrer sans compte. |
 
 ## Tester et accueillir
 
