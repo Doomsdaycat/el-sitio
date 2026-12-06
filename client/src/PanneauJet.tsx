@@ -1,4 +1,5 @@
-// Barre pour lancer les dés, en bas de la colonne de droite : jet de compétence ou jet libre, sur une ligne.
+// Barre pour lancer les dés, en bas de la colonne de droite : jet de compétence, jet libre ou
+// table aléatoire (terreur, incidents…), sur une ligne.
 // Les options (pour qui, faveurs et fléaux, jet secret) se déplient au besoin ;
 // repliées, celles qui sont actives restent rappelées en bref.
 // Le navigateur n'invente aucun résultat : il envoie la demande, le serveur lance.
@@ -17,7 +18,7 @@ import { socket } from "./connexion.ts";
 import { nomCampAffiche } from "./noms.ts";
 import { apresJet, changerReglages, choisirCibleOpposition, useEtat } from "./etat.ts";
 
-type Mode = "competence" | "libre";
+type Mode = "competence" | "libre" | "table";
 
 /** Valeur proposée au départ : une compétence moyenne. */
 const VALEUR_DEFAUT = 10;
@@ -74,6 +75,11 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
   const setFleaux = (n: number) => changerReglages({ fleaux: n });
   const setSecret = (s: boolean) => changerReglages({ secret: s });
   const [formule, setFormule] = useState("");
+  // Mode Table : la table choisie (par défaut, la première remplie).
+  const tables = useEtat("tables");
+  const [tableChoisie, setTable] = useState("");
+  const remplies = tables.filter((t) => t.lignes.length > 0);
+  const table = remplies.find((t) => t.cle === tableChoisie) ?? remplies[0];
   // MJ : pour qui lance-t-il ? "" = PNJ ou monstre, sinon l'id du joueur.
   const [pour, setPour] = useState("");
   const presents = useEtat("presents");
@@ -116,6 +122,8 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
         },
         terminer,
       );
+    } else if (mode === "table") {
+      if (table) socket.emit("jet:table", { cle: table.cle, secret: estMj && secret, pourId }, terminer);
     } else {
       socket.emit("jet:libre", { libelle, formule, secret: estMj && secret, pourId }, terminer);
     }
@@ -123,7 +131,7 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
 
   const valeurOk =
     /^\d+$/.test(valeur) && Number(valeur) >= VALEUR_MIN && Number(valeur) <= VALEUR_MAX;
-  const pret = mode === "competence" ? valeurOk : formule.trim() !== "";
+  const pret = mode === "competence" ? valeurOk : mode === "table" ? table !== undefined : formule.trim() !== "";
 
   // Rappel des options actives quand elles sont repliées (faveurs posées depuis une fiche…).
   const pourNom = pourId !== null ? joueurs.find((j) => j.id === pourId)?.nom : null;
@@ -156,6 +164,15 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
               onClick={() => setMode("libre")}
             >
               Jet libre
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "table"}
+              className={mode === "table" ? "mode actif" : "mode"}
+              onClick={() => setMode("table")}
+            >
+              Table
             </button>
           </span>
         )}
@@ -228,6 +245,22 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
           </div>
         )}
         <div className="ligne-jet">
+          {mode === "table" ? (
+            <select
+              className="champ-libelle"
+              value={table?.cle ?? ""}
+              onChange={(e) => setTable(e.target.value)}
+              aria-label="Table à lancer"
+              disabled={remplies.length === 0}
+            >
+              {remplies.length === 0 && <option value="">{estMj ? "Aucune table remplie (Gestion › Tables)" : "Aucune table remplie"}</option>}
+              {tables.map((t) => (
+                <option key={t.cle} value={t.cle} disabled={t.lignes.length === 0}>
+                  {t.nom} (D{t.faces}){t.lignes.length === 0 ? " · vide" : ""}
+                </option>
+              ))}
+            </select>
+          ) : (
           <input
             className="champ-libelle"
             value={libelle}
@@ -236,7 +269,8 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
             aria-label={mode === "competence" ? "Préciser l'action (facultatif)" : "Action (facultatif)"}
             placeholder={mode === "competence" ? "Préciser l'action (facultatif)" : "Action (facultatif)"}
           />
-          {mode === "competence" ? (
+          )}
+          {mode === "table" ? null : mode === "competence" ? (
             <span className="valeur-jet" title={`Valeur de la compétence ou de la caractéristique (de ${VALEUR_MIN} à ${VALEUR_MAX})`}>
               <button
                 type="button"

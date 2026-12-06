@@ -233,6 +233,15 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   `
   ALTER TABLE pion ADD COLUMN marqueurs TEXT;
   `,
+  // Tables aléatoires (terreur, incidents…) remplies par le MJ, communes à toutes les parties.
+  // Leur texte vient du livre : il reste dans la base, jamais dans le dépôt.
+  `
+  CREATE TABLE table_aleatoire (
+    cle        TEXT PRIMARY KEY,
+    lignes     TEXT NOT NULL,
+    modifie_le TEXT NOT NULL
+  );
+  `,
 ];
 
 /** Nombre de migrations : la version du schéma d'une base à jour. */

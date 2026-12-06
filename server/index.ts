@@ -32,6 +32,7 @@ import { brancherImages, brancherRoutesImages, diffuserImages, envoyerImages } f
 import { brancherRoutesAvatars, nettoyerAvatars } from "./avatars.ts";
 import { apresNouveauJoueur, brancherScenes, diffuserScenes, envoyerScenes } from "./scenes.ts";
 import { brancherJets, envoyerJournal } from "./jets-socket.ts";
+import { brancherTables, envoyerTables } from "./tables.ts";
 import { salleJoueurs, salleMj, salleParticipant, sallePartie } from "./salles.ts";
 import { nettoyerTexte, proteger, type DonneesSocket, type SocketBrumeland } from "./socket.ts";
 import { lienInvitation, MODE_PARTIE } from "./liens.ts";
@@ -244,7 +245,9 @@ io.on("connection", (socket) => {
   envoyerImages(socket, partieId);
   envoyerScenes(socket, partieId);
   envoyerCombat(socket, partieId);
+  envoyerTables(socket);
   brancherJets(io, socket, partieId);
+  brancherTables(io, socket);
   brancherFiches(io, socket, partieId);
   brancherImages(io, socket, partieId);
   brancherScenes(io, socket, partieId);

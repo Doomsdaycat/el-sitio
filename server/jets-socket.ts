@@ -25,7 +25,9 @@ import {
   type EntreeJournal,
 } from "../shared/jets.ts";
 import type { MessagesClient, Reponse } from "../shared/messages.ts";
-import { ErreurJet, jetCompetence, jetLibre } from "./des.ts";
+import { ErreurJet, jetCompetence, jetLibre, tirageSur } from "./des.ts";
+import { estCleTable, ligneDuDe, tableProposee, type ResultatTable } from "../shared/tables.ts";
+import { lireUneTable } from "./tables.ts";
 import {
   derniersJets,
   enregistrerJet,
@@ -396,6 +398,65 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
         pourNom: attaque.pourNom,
       });
       diffuserEntree(io, partieId, entree);
+      return { ok: true };
+    }),
+  );
+
+  socket.on(
+    "jet:table",
+    proteger((d: Parameters<MessagesClient["jet:table"]>[0]) => {
+      const refus = refusJet(d?.secret);
+      if (refus) return { ok: false, erreur: refus };
+      if (!estCleTable(d?.cle)) return { ok: false, erreur: "Table inconnue." };
+      const table = lireUneTable(d.cle);
+      /** Tirage (après les vérifications) ; une table vide ne se lance pas. */
+      const tirer = (): ResultatTable | string => {
+        if (table.lignes.length === 0) return `La table « ${table.nom} » n'est pas encore remplie (Gestion › Tables).`;
+        const de = tirageSur(table.faces);
+        const ligne = ligneDuDe(table.lignes, de)!;
+        return { type: "table", cle: table.cle, nom: table.nom, faces: table.faces, de, titre: ligne.titre, texte: ligne.texte };
+      };
+
+      // Proposée sous un jet du journal (incident, terreur) : une seule fois, par le joueur
+      // concerné ou le MJ, et le tirage prend le camp et le secret de ce jet.
+      if (d?.depuis !== null && d?.depuis !== undefined) {
+        const id = Number(d.depuis);
+        const origine = Number.isInteger(id) ? trouverJet(partieId, id) : undefined;
+        const r = origine?.resultat;
+        if (!origine || r?.type !== "competence") return { ok: false, erreur: "Ce jet n'existe plus." };
+        if (tableProposee({ libelle: origine.libelle, reussi: r.reussi, demon: r.demon, arme: r.arme }) !== table.cle) {
+          return { ok: false, erreur: "Cette table ne suit pas ce jet." };
+        }
+        if (r.tableLancee) return { ok: false, erreur: "Cette table est déjà lancée pour ce jet." };
+        if (!estMj() && joueurConcerne(origine) !== moi().id) {
+          return { ok: false, erreur: "Seuls le joueur concerné et le MJ lancent cette table." };
+        }
+        if (origine.secret && !origine.revele && !estMj()) return { ok: false, erreur: "Ce jet est secret." };
+        const resultat = tirer();
+        if (typeof resultat === "string") return { ok: false, erreur: resultat };
+        majResultat(partieId, id, { ...r, tableLancee: table.cle });
+        const maj = trouverJet(partieId, id);
+        if (maj) diffuserEntree(io, partieId, maj);
+        const entree = enregistrerJet({
+          partieId,
+          auteurId: origine.auteurId,
+          auteurNom: origine.auteurNom,
+          auteurRole: origine.auteurRole,
+          libelle: nettoyerLibelle(table.nom),
+          secret: origine.secret && !origine.revele,
+          resultat,
+          pourId: origine.pourId,
+          pourNom: origine.pourNom,
+        });
+        diffuserEntree(io, partieId, entree);
+        return { ok: true };
+      }
+
+      const pour = lirePour(d?.pourId);
+      if (typeof pour === "string") return { ok: false, erreur: pour };
+      const resultat = tirer();
+      if (typeof resultat === "string") return { ok: false, erreur: resultat };
+      enregistrerEtDiffuser(table.nom, d?.secret === true, resultat, pour);
       return { ok: true };
     }),
   );

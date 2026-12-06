@@ -799,6 +799,18 @@ button.onglet-droite.mon-tour .etiquette {
   font-style: italic;
 }
 
+/* Tirage sur une table aléatoire : le dé et le titre, puis l'effet en entier. */
+.detail-table {
+  display: grid;
+  gap: var(--esp-2);
+}
+
+.texte-table-tiree {
+  margin: 0;
+  font-size: var(--texte-s);
+  line-height: 1.4;
+}
+
 /* Flèche dessinée par l'outil (celle du navigateur collait à la bordure) : chevron discret,
    à --esp-5 du bord droit, avec la place qu'il faut dans la marge intérieure. */
 select {
@@ -4226,4 +4238,52 @@ button.bascule.danger.allume {
     z-index: var(--plan-panneau);
     box-shadow: var(--ombre-flottante);
   }
+}
+
+/* Onglet « Tables » de Gestion : une table par bloc repliable, texte modifiable. */
+.gestion-tables {
+  display: grid;
+  gap: var(--esp-4);
+}
+
+.gestion-tables > p {
+  margin: 0;
+}
+
+.import-tables {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-4);
+}
+
+.table-aleatoire {
+  padding: var(--esp-3) var(--esp-5);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-m);
+  background: var(--fond-carte);
+}
+
+.table-aleatoire > summary {
+  display: flex;
+  align-items: baseline;
+  gap: var(--esp-3);
+  cursor: pointer;
+}
+
+.texte-table {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: var(--esp-4);
+  font-size: var(--texte-s);
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.actions-table {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--esp-5);
+  margin-top: var(--esp-3);
 }

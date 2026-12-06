@@ -1,6 +1,6 @@
 // Panneau Gestion du MJ : glisse par-dessus la droite de l'écran, la table reste visible.
 // Onglets : invitations des joueurs, scènes de la partie, images (bibliothèque commune),
-// mes parties, export et import. Son ouverture et son onglet sont dans etat.ts (on peut l'ouvrir
+// tables aléatoires (communes), mes parties, export et import. Son ouverture et son onglet sont dans etat.ts (on peut l'ouvrir
 // depuis ailleurs, par exemple le menu des scènes).
 
 import { useEffect, useRef } from "react";
@@ -10,11 +10,13 @@ import { Invitations } from "./Invitations.tsx";
 import { Parties } from "./Parties.tsx";
 import { Bibliotheque } from "./Bibliotheque.tsx";
 import { GestionScenes } from "./GestionScenes.tsx";
+import { GestionTables } from "./GestionTables.tsx";
 
 const ONGLETS: { id: OngletGestion; libelle: string }[] = [
   { id: "invitations", libelle: "Invitations" },
   { id: "scenes", libelle: "Scènes" },
   { id: "images", libelle: "Images" },
+  { id: "tables", libelle: "Tables" },
   { id: "parties", libelle: "Mes parties" },
   { id: "export", libelle: "Export et import" },
 ];
@@ -77,6 +79,7 @@ export function Gestion() {
             }}
           />
         )}
+        {onglet === "tables" && <GestionTables />}
         {onglet === "parties" && <Parties />}
         {onglet === "export" && <Export />}
       </div>

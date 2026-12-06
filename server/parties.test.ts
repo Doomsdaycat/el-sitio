@@ -402,6 +402,49 @@ describe("plusieurs parties sur un même serveur", () => {
       { ok: true },
     );
   });
+  it("tables aléatoires : remplies par le MJ, lancées par tous, proposées sous un jet de VOL raté", async () => {
+    const mj = await ouvrir(jetons.mj1);
+    const j1 = await ouvrir(jetons.joueur1);
+    await demander(j1.socket, "joueur:choisirNom", { nom: "Testeur" });
+    type R = { ok: boolean; erreur?: string; ids?: string[] };
+    const terreur = Array.from({ length: 8 }, (_, i) => `${i + 1} Effet ${i + 1} : texte inventé ${i + 1}.`).join("\n");
+    // Réservé au MJ ; une table vide ne se lance pas ; un fichier incomplet est refusé en entier.
+    assert.deepEqual(await demander(j1.socket, "mj:table", { cle: "terreur", texte: terreur }), { ok: false, erreur: "Action réservée au Meneur de jeu." });
+    assert.match((await demander<R>(j1.socket, "jet:table", { cle: "terreur" })).erreur ?? "", /pas encore remplie/);
+    const incomplet = JSON.stringify([{ cle: "terreur", texte: terreur }, { cle: "incident-melee", texte: "1 a\n2 b" }]);
+    assert.match((await demander<R>(mj.socket, "mj:importerTables", { contenu: incomplet })).erreur ?? "", /Incident en mêlée : Il manque le résultat 3/);
+    const fichier = JSON.stringify({ tables: [{ cle: "terreur", texte: terreur }] });
+    assert.deepEqual(await demander<R>(mj.socket, "mj:importerTables", { contenu: fichier }), { ok: true, ids: ["terreur"] });
+    await attendre(100);
+    const tables = j1.recu.filter((x) => x.evenement === "tables").at(-1)!.donnees as { cle: string; lignes: unknown[] }[];
+    assert.equal(tables.find((t) => t.cle === "terreur")!.lignes.length, 8, "les joueurs reçoivent les tables");
+    // Un joueur lance la table : le résultat arrive dans le journal.
+    type Entree = { id: number; libelle: string; resultat: { type: string; de?: number; titre?: string; reussi?: boolean; tableLancee?: string } };
+    let avant = j1.recu.length;
+    assert.deepEqual(await demander(j1.socket, "jet:table", { cle: "terreur" }), { ok: true });
+    await attendre(100);
+    const tirage = j1.recu.slice(avant).find((x) => x.evenement === "journal:entree")!.donnees as Entree;
+    assert.equal(tirage.resultat.type, "table");
+    assert.equal(tirage.resultat.titre, `Effet ${tirage.resultat.de}`);
+    // Jet de VOL raté : la terreur se lance depuis ce jet, une seule fois ; pas une autre table.
+    let rate: Entree | undefined;
+    for (let essai = 0; essai < 30 && !rate; essai++) {
+      avant = j1.recu.length;
+      await demander(j1.socket, "jet:competence", { libelle: "Volonté (VOL)", valeur: 1, faveurs: 0, fleaux: 0, secret: false });
+      await attendre(30);
+      const e = j1.recu.slice(avant).find((x) => x.evenement === "journal:entree")?.donnees as Entree | undefined;
+      if (e && e.resultat.reussi === false) rate = e;
+    }
+    assert.match((await demander<R>(j1.socket, "jet:table", { cle: "incident-melee", depuis: rate!.id })).erreur ?? "", /ne suit pas/);
+    assert.deepEqual(await demander(j1.socket, "jet:table", { cle: "terreur", depuis: rate!.id }), { ok: true });
+    await attendre(100);
+    const marque = j1.recu.filter((x) => x.evenement === "journal:entree").map((x) => x.donnees as Entree).filter((e) => e.id === rate!.id).at(-1)!;
+    assert.equal(marque.resultat.tableLancee, "terreur");
+    assert.match((await demander<R>(j1.socket, "jet:table", { cle: "terreur", depuis: rate!.id })).erreur ?? "", /déjà lancée/);
+    // Vider une table : texte vide.
+    assert.deepEqual(await demander(mj.socket, "mj:table", { cle: "terreur", texte: "" }), { ok: true });
+  });
+
   it("portrait d'un pion de PNJ : à part de la bibliothèque, réservé au MJ", async () => {
     const mj = await ouvrir(jetons.mj1);
     const j1 = await ouvrir(jetons.joueur1);

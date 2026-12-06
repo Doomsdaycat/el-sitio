@@ -1,6 +1,7 @@
 // Messages échangés entre le serveur et l'interface.
 // Ce fichier est partagé : le serveur et l'interface utilisent les mêmes définitions.
 
+import type { TableAleatoire } from "./tables.ts";
 import type { TraitDessin } from "./dessin.ts";
 import type { TraitBrouillard } from "./brouillard.ts";
 import type { Case, EtatPion, Grille } from "./carte.ts";
@@ -88,6 +89,8 @@ export interface MessagesServeur {
   images: (images: ImageBibliotheque[]) => void;
   /** Portraits de PNJ (MJ seulement), à part de la bibliothèque. */
   portraits: (portraits: PortraitPnj[]) => void;
+  /** Tables aléatoires (communes à toutes les parties), envoyées à tous à l'arrivée et à chaque changement. */
+  tables: (tables: TableAleatoire[]) => void;
   /** Scène montrée à tous (ou aucune). */
   scene: (scene: Scene | null) => void;
   /** Toutes les scènes (MJ seulement). */
@@ -261,6 +264,18 @@ export interface MessagesClient {
   "combat:reaction": (d: { combattantId: string }, reponse: (r: Reponse) => void) => void;
   "combat:course": (d: { combattantId: string; course: boolean }, reponse: (r: Reponse) => void) => void;
   "mj:revelerJet": (demande: { id: number }, reponse: (r: Reponse) => void) => void;
+  /** Le MJ remplace le texte d'une table aléatoire (vide = table vidée). */
+  "mj:table": (demande: { cle: string; texte: string }, reponse: (r: Reponse) => void) => void;
+  /** Le MJ importe un fichier de tables (JSON : liste de { cle, texte }). */
+  "mj:importerTables": (demande: { contenu: string }, reponse: (r: Reponse) => void) => void;
+  /**
+   * Tirage sur une table aléatoire. `depuis` : le jet du journal dont on suit la proposition
+   * (incident après un Démon, terreur après un jet de VOL raté) ; le tirage prend alors son camp.
+   */
+  "jet:table": (
+    demande: { cle: string; secret?: boolean; pourId?: number | null; depuis?: number | null },
+    reponse: (r: Reponse) => void,
+  ) => void;
   "mj:viderJournal": (demande: Record<string, never>, reponse: (r: Reponse) => void) => void;
   /** Le joueur choisit (ou change) son nom. */
   "joueur:choisirNom": (demande: { nom: string }, reponse: (r: Reponse) => void) => void;

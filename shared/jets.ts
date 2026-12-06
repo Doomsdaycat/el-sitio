@@ -1,6 +1,8 @@
 // Jets de dés : définitions partagées entre le serveur et l'interface.
 // Les tirages eux-mêmes sont toujours faits par le serveur.
 
+import type { CleTable, ResultatTable } from "./tables.ts";
+
 /** Les six états de Dragonbane, chacun lié à une caractéristique. */
 export const ETATS = [
   { id: "epuise", nom: "Épuisé", carac: "FOR" },
@@ -44,6 +46,8 @@ export interface ResultatCompetence {
   contreLaMort?: { reussites: number; echecs: number; issue: "sauve" | "mort" | null; psRendus: number | null } | null;
   /** Attaque ou parade lancée depuis une arme de la fiche. */
   arme?: ArmeDuJet | null;
+  /** Table déjà lancée depuis ce jet (incident, terreur) : le bouton ne sert qu'une fois. */
+  tableLancee?: CleTable | null;
 }
 
 /** L'arme d'une attaque ou d'une parade lancée depuis la fiche, de quoi lancer ensuite ses dégâts. */
@@ -92,7 +96,7 @@ export interface ResultatLibre {
   total: number;
 }
 
-export type Resultat = ResultatCompetence | ResultatLibre;
+export type Resultat = ResultatCompetence | ResultatLibre | ResultatTable;
 
 /** Une ligne du journal, telle que le serveur l'envoie. */
 export interface EntreeJournal {

@@ -2,6 +2,7 @@
 // Elle écoute le serveur dès le chargement de la page, pour ne rien perdre
 // même si un message arrive avant que l'écran correspondant soit affiché.
 
+import type { TableAleatoire } from "../../shared/tables.ts";
 import { useSyncExternalStore } from "react";
 import type { Case } from "../../shared/carte.ts";
 import type { Combat } from "../../shared/combat.ts";
@@ -12,8 +13,8 @@ import type { ImageBibliotheque, PortraitPnj, Scene } from "../../shared/scenes.
 import { socket } from "./connexion.ts";
 
 /** Onglets du panneau Gestion (MJ). */
-export type OngletGestion = "invitations" | "scenes" | "images" | "parties" | "export";
-const ONGLETS_GESTION: OngletGestion[] = ["invitations", "scenes", "images", "parties", "export"];
+export type OngletGestion = "invitations" | "scenes" | "images" | "tables" | "parties" | "export";
+const ONGLETS_GESTION: OngletGestion[] = ["invitations", "scenes", "images", "tables", "parties", "export"];
 const CLE_ONGLET_GESTION = "brumeland.gestion.onglet";
 
 function ongletGestionMemorise(): OngletGestion {
@@ -80,6 +81,8 @@ interface Etat {
   images: ImageBibliotheque[] | null;
   /** Portraits de PNJ (MJ seulement), à part de la bibliothèque. */
   portraits: PortraitPnj[];
+  /** Tables aléatoires (communes à toutes les parties). */
+  tables: TableAleatoire[];
   reglages: ReglagesJet;
   /** Une fiche par joueur, dans l'ordre des invitations. */
   fiches: Fiche[] | null;
@@ -108,6 +111,7 @@ let etat: Etat = {
   scene: null,
   images: null,
   portraits: [],
+  tables: [],
   reglages: { faveurs: 0, fleaux: 0, secret: false, ouverte: false },
   fiches: null,
   cibleOpposition: null,
@@ -141,6 +145,7 @@ socket.on("carte:revelation", ({ sceneId, pionId }) => {
 });
 socket.on("images", (images) => modifier({ images }));
 socket.on("portraits", (portraits) => modifier({ portraits }));
+socket.on("tables", (tables) => modifier({ tables }));
 socket.on("scenes", (scenes) => {
   // Si la scène en préparation a été supprimée, on la ferme.
   const preparee = etat.scenePreparee && scenes.some((s) => s.id === etat.scenePreparee) ? etat.scenePreparee : null;

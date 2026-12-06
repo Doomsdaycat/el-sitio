@@ -18,6 +18,7 @@ import {
   type ResultatLibre,
 } from "../../shared/jets.ts";
 import type { Reponse } from "../../shared/messages.ts";
+import { infosTable, tableProposee, type ResultatTable } from "../../shared/tables.ts";
 import { socket } from "./connexion.ts";
 import { choisirCibleOpposition, useEtat } from "./etat.ts";
 import { nomAuteur, nomCampAffiche, nomPour } from "./noms.ts";
@@ -73,6 +74,24 @@ function formuleAffichee(r: ResultatLibre): string {
       return signe + (t.nombre === 0 ? String(t.fixe) : `${t.nombre}D${t.faces}`);
     })
     .join("");
+}
+
+/** Tirage sur une table aléatoire : le dé, puis le titre et l'effet de la ligne tirée. */
+function DesTable({ r }: { r: ResultatTable }) {
+  return (
+    <div className="detail-table">
+      <div className="detail-jet">
+        <span className="des">
+          <span className="de garde" title={`D${r.faces}`}>
+            {r.de}
+          </span>
+        </span>
+        <span className="discret">📜 D{r.faces}</span>
+        {r.titre && <strong className="titre-table">{r.titre}</strong>}
+      </div>
+      <p className="texte-table-tiree">{r.texte}</p>
+    </div>
+  );
 }
 
 /** Dés d'un jet libre (formule, puis chaque dé). Le total s'affiche à droite de la carte. */
@@ -202,6 +221,16 @@ export function Entree(props: {
     socket.emit("jet:degats", { id: entree.id, double }, repondre);
   }
 
+  // Table proposée sous ce jet (T3) : incident après un Démon sur une attaque, terreur après un
+  // jet de VOL raté ; une seule fois, par le joueur concerné ou le MJ.
+  const proposee =
+    r?.type === "competence" && !r.tableLancee && !r.contreLaMort && (estMj || concerne === moiId)
+      ? tableProposee({ libelle: entree.libelle, reussi: r.reussi, demon: r.demon, arme: r.arme })
+      : null;
+  function lancerTable() {
+    if (proposee) socket.emit("jet:table", { cle: proposee, depuis: entree.id }, repondre);
+  }
+
   function forcer(id: IdEtat) {
     socket.emit("jet:forcer", { id: entree.id, etat: id }, repondre);
   }
@@ -254,6 +283,16 @@ export function Entree(props: {
           )}
         </>
       )}
+      {proposee && (
+        <button
+          type="button"
+          className="secondaire"
+          title={`Lancer la table « ${infosTable(proposee).nom} » (D${infosTable(proposee).faces})`}
+          onClick={lancerTable}
+        >
+          {proposee === "terreur" ? "Terreur" : "Incident"}
+        </button>
+      )}
       {estMj && entree.secret && !entree.revele && (
         <button type="button" className="secondaire" onClick={() => socket.emit("mj:revelerJet", { id: entree.id }, repondre)}>
           Révéler
@@ -293,6 +332,8 @@ export function Entree(props: {
           <p className="discret jet-cache">Le MJ lance les dés en secret…</p>
         ) : r.type === "competence" ? (
           <DesCompetence r={r} />
+        ) : r.type === "table" ? (
+          <DesTable r={r} />
         ) : (
           <DesLibre r={r} />
         )}
@@ -315,6 +356,10 @@ export function Entree(props: {
           <span className={`verdict ${verdict.classe}`}>{verdict.texte}</span>
         ) : r?.type === "libre" ? (
           <span className="verdict total">= {r.total}</span>
+        ) : r?.type === "table" ? (
+          <span className="verdict total" title={`Résultat du D${r.faces}`}>
+            = {r.de}
+          </span>
         ) : null}
         <div className="entree-actions">{actions}</div>
       </div>

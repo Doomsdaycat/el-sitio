@@ -245,7 +245,7 @@ export interface Protection {
 
 /** Fléau particulier du grand heaume : toutes les attaques à distance. */
 export const FLEAU_DISTANCE = "attaques-distance";
-const COMPETENCES_DISTANCE: readonly string[] = ["arbaletes", "arcs", "fronde"];
+export const COMPETENCES_DISTANCE: readonly string[] = ["arbaletes", "arcs", "fronde"];
 
 export interface Objet {
   id: string;
