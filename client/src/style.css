@@ -4250,6 +4250,17 @@ button.bascule.danger.allume {
   margin: 0;
 }
 
+.groupe-tables {
+  display: grid;
+  gap: var(--esp-3);
+}
+
+.groupe-tables > h3 {
+  margin: var(--esp-3) 0 0;
+  font-size: var(--texte-s);
+  color: var(--discret);
+}
+
 .import-tables {
   display: flex;
   flex-wrap: wrap;

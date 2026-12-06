@@ -6,14 +6,20 @@
 
 import { COMPETENCES_DISTANCE } from "./fiche.ts";
 
+/** Groupes de tables, dans l'ordre d'affichage. */
+export const GROUPES_TABLES = ["Combat", "Voyage"] as const;
+export type GroupeTable = (typeof GROUPES_TABLES)[number];
+
 /** Les tables connues de l'outil, dans l'ordre d'affichage. */
 export const TABLES = [
-  { cle: "terreur", nom: "Terreur", faces: 8 },
-  { cle: "blessure-grave", nom: "Blessure grave", faces: 20 },
-  { cle: "incident-melee", nom: "Incident en mêlée", faces: 6 },
-  { cle: "incident-distance", nom: "Incident à distance", faces: 6 },
-  { cle: "incident-magique", nom: "Incident magique", faces: 20 },
-] as const;
+  { cle: "terreur", nom: "Terreur", faces: 8, groupe: "Combat" },
+  { cle: "blessure-grave", nom: "Blessure grave", faces: 20, groupe: "Combat" },
+  { cle: "incident-melee", nom: "Incident en mêlée", faces: 6, groupe: "Combat" },
+  { cle: "incident-distance", nom: "Incident à distance", faces: 6, groupe: "Combat" },
+  { cle: "incident-magique", nom: "Incident magique", faces: 20, groupe: "Combat" },
+  { cle: "incident-voyage", nom: "Incident de voyage", faces: 12, groupe: "Voyage" },
+  { cle: "chasse", nom: "Chasse", faces: 6, groupe: "Voyage" },
+] as const satisfies readonly { cle: string; nom: string; faces: number; groupe: GroupeTable }[];
 
 export type CleTable = (typeof TABLES)[number]["cle"];
 
@@ -36,6 +42,7 @@ export interface TableAleatoire {
   cle: CleTable;
   nom: string;
   faces: number;
+  groupe: GroupeTable;
   lignes: LigneTable[];
 }
 

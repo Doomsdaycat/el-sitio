@@ -13,6 +13,7 @@ import {
   VALEUR_MIN,
 } from "../../shared/jets.ts";
 import type { Reponse } from "../../shared/messages.ts";
+import { GROUPES_TABLES } from "../../shared/tables.ts";
 import { Bascule } from "./Bascule.tsx";
 import { socket } from "./connexion.ts";
 import { nomCampAffiche } from "./noms.ts";
@@ -63,8 +64,9 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
   const [modeChoisi, setMode] = useState<Mode>("competence");
   // Jet en opposition : choisi avec le bouton « S'opposer » du journal.
   const cible = useEtat("cibleOpposition");
-  // Une opposition se fait toujours avec un jet de compétence ou de caractéristique.
-  const mode: Mode = cible ? "competence" : modeChoisi;
+  // Une opposition se fait toujours avec un jet de compétence ou de caractéristique ;
+  // le mode Table est réservé au MJ.
+  const mode: Mode = cible || (modeChoisi === "table" && !estMj) ? "competence" : modeChoisi;
   const [libelle, setLibelle] = useState("");
   // Valeur moyenne par défaut, ajustable avec − / + ou en tapant le chiffre.
   const [valeur, setValeur] = useState(String(VALEUR_DEFAUT));
@@ -165,15 +167,17 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
             >
               Jet libre
             </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "table"}
-              className={mode === "table" ? "mode actif" : "mode"}
-              onClick={() => setMode("table")}
-            >
-              Table
-            </button>
+            {estMj && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "table"}
+                className={mode === "table" ? "mode actif" : "mode"}
+                onClick={() => setMode("table")}
+              >
+                Table
+              </button>
+            )}
           </span>
         )}
         {/* Un joueur en jet libre n'a pas d'options : pas de bouton. */}
@@ -253,11 +257,17 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
               aria-label="Table à lancer"
               disabled={remplies.length === 0}
             >
-              {remplies.length === 0 && <option value="">{estMj ? "Aucune table remplie (Gestion › Tables)" : "Aucune table remplie"}</option>}
-              {tables.map((t) => (
-                <option key={t.cle} value={t.cle} disabled={t.lignes.length === 0}>
-                  {t.nom} (D{t.faces}){t.lignes.length === 0 ? " · vide" : ""}
-                </option>
+              {remplies.length === 0 && <option value="">Aucune table remplie (Gestion › Tables)</option>}
+              {GROUPES_TABLES.map((g) => (
+                <optgroup key={g} label={g}>
+                  {tables
+                    .filter((t) => t.groupe === g)
+                    .map((t) => (
+                      <option key={t.cle} value={t.cle} disabled={t.lignes.length === 0}>
+                        {t.nom} (D{t.faces}){t.lignes.length === 0 ? " · vide" : ""}
+                      </option>
+                    ))}
+                </optgroup>
               ))}
             </select>
           ) : (

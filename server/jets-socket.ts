@@ -452,6 +452,8 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
         return { ok: true };
       }
 
+      // Lancer une table à la main (mode Table) : réservé au MJ.
+      if (!estMj()) return { ok: false, erreur: "Seul le Meneur de jeu lance une table." };
       const pour = lirePour(d?.pourId);
       if (typeof pour === "string") return { ok: false, erreur: pour };
       const resultat = tirer();

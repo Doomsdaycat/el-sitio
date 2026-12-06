@@ -23,7 +23,7 @@ export function lireTables(): TableAleatoire[] {
       JSON.parse(l.lignes) as LigneTable[],
     ]),
   );
-  return TABLES.map((t) => ({ cle: t.cle, nom: t.nom, faces: t.faces, lignes: lignes.get(t.cle) ?? [] }));
+  return TABLES.map((t) => ({ cle: t.cle, nom: t.nom, faces: t.faces, groupe: t.groupe, lignes: lignes.get(t.cle) ?? [] }));
 }
 
 export function lireUneTable(cle: CleTable): TableAleatoire {

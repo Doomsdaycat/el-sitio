@@ -3,7 +3,7 @@
 
 import { useRef, useState } from "react";
 import type { Reponse } from "../../shared/messages.ts";
-import { ecrireTable, type TableAleatoire } from "../../shared/tables.ts";
+import { ecrireTable, GROUPES_TABLES, type TableAleatoire } from "../../shared/tables.ts";
 import { socket } from "./connexion.ts";
 import { useEtat } from "./etat.ts";
 
@@ -78,7 +78,8 @@ export function GestionTables() {
     <div className="gestion-tables">
       <p className="discret petit">
         Communes à toutes les parties. Une ligne par résultat : son numéro (ou « 3-4 »), puis « Titre : effet ». Une ligne
-        sans numéro continue l'effet de la précédente. Tout le monde peut lancer une table depuis « Lancer les dés ».
+        sans numéro continue l'effet de la précédente. Tu lances une table depuis « Lancer les dés », mode Table ; les joueurs
+        ne lancent que la terreur ou un incident proposés sous leur jet, dans le journal.
       </p>
       <div className="import-tables">
         <button type="button" className="secondaire" onClick={() => fichier.current?.click()}>
@@ -97,8 +98,15 @@ export function GestionTables() {
         />
         {message && <span className={message.ok ? "discret" : "erreur"}>{message.texte}</span>}
       </div>
-      {tables.map((t) => (
-        <Table key={t.cle} table={t} />
+      {GROUPES_TABLES.map((g) => (
+        <section key={g} className="groupe-tables">
+          <h3>{g}</h3>
+          {tables
+            .filter((t) => t.groupe === g)
+            .map((t) => (
+              <Table key={t.cle} table={t} />
+            ))}
+        </section>
       ))}
     </div>
   );
