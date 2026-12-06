@@ -7,11 +7,13 @@ import { ficheVide, objetsDuTexte, protectionVide, type Fiche } from "../shared/
  * Complète une fiche lue en base avec les valeurs par défaut :
  * une fiche enregistrée par une version plus ancienne reste lisible.
  */
-function completer(joueurId: number, brute: Partial<Fiche>): Fiche {
+function completer(joueurId: number, brute: Partial<Fiche> & { souvenir?: unknown }): Fiche {
   const vide = ficheVide(joueurId);
+  // L'ancien champ « souvenir » n'est pas recopié : il rejoint les objets minuscules (plus bas).
+  const { souvenir: _souvenir, ...reste } = brute;
   return {
     ...vide,
-    ...brute,
+    ...reste,
     joueurId,
     caracs: { ...vide.caracs, ...brute.caracs },
     heroiques: Array.isArray(brute.heroiques) ? brute.heroiques : [],
@@ -24,14 +26,24 @@ function completer(joueurId: number, brute: Partial<Fiche>): Fiche {
     pvMaxFixe: typeof brute.pvMaxFixe === "number" ? brute.pvMaxFixe : null,
     progression: Array.isArray(brute.progression) ? brute.progression : [],
     sacADos: brute.sacADos === true,
-    minuscules: typeof brute.minuscules === "string" ? brute.minuscules : "",
-    souvenir: typeof brute.souvenir === "string" ? brute.souvenir : "",
+    minuscules: minuscules(brute),
     armes: Array.isArray(brute.armes) ? brute.armes : [],
     armure: { ...protectionVide(), ...brute.armure },
     heaume: { ...protectionVide(), ...brute.heaume },
     avatar: typeof brute.avatar === "string" ? brute.avatar : null,
     ...inventaire(brute),
   };
+}
+
+/**
+ * Objets minuscules. Le souvenir avait son propre champ jusqu'au 6 décembre 2026 : il est ajouté
+ * aux objets minuscules (« Souvenir : … »), enregistré à la prochaine modification de la fiche.
+ */
+function minuscules(brute: { minuscules?: unknown; souvenir?: unknown }): string {
+  const objets = typeof brute.minuscules === "string" ? brute.minuscules : "";
+  const souvenir = typeof brute.souvenir === "string" ? brute.souvenir.trim() : "";
+  if (!souvenir) return objets;
+  return `${objets}${objets ? "\n" : ""}Souvenir : ${souvenir}`;
 }
 
 /**

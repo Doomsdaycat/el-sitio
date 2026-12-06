@@ -875,56 +875,59 @@ function Inventaire(p: {
           charge ou rester sur place.
         </p>
       )}
-      <ul className="liste-objets">
-        {fiche.inventaire.map((o) => (
-          <li key={o.id} className="ligne-objet">
-            <ChampTexte
-              label="Objet"
-              valeur={o.nom}
-              max={TEXTE_COURT_MAX}
-              desactive={!modifiable}
-              surValider={(v) => modifier({ champ: "objet", id: o.id, nom: v, poids: o.poids })}
-            />
-            <ChampNombre
-              label={`Poids de ${o.nom} (1 = objet ordinaire)`}
-              valeur={o.poids}
-              min={1}
-              max={POIDS_MAX}
-              chiffres={1}
-              desactive={!modifiable}
-              classe={o.poids > 1 ? "poids lourd" : "poids"}
-              surValider={(n) => n !== null && modifier({ champ: "objet", id: o.id, nom: o.nom, poids: n })}
-            />
-            {modifiable && (
-              <button type="button" className="lien" aria-label={`Retirer ${o.nom}`} onClick={() => modifier({ champ: "retirerObjet", id: o.id })}>
-                ✕
-              </button>
-            )}
-          </li>
-        ))}
-        {e.pieces > 0 && (
-          <li className="ligne-objet discret" title="Les pièces comptent pour un objet par centaine">
-            <span className="nom-objet">Pièces de la bourse</span>
-            <span className="poids-fixe">{e.pieces}</span>
-          </li>
+      <div className="champ-fiche">
+        <span>Objets</span>
+        <ul className="liste-objets">
+          {fiche.inventaire.map((o) => (
+            <li key={o.id} className="ligne-objet">
+              <ChampTexte
+                label="Objet"
+                valeur={o.nom}
+                max={TEXTE_COURT_MAX}
+                desactive={!modifiable}
+                surValider={(v) => modifier({ champ: "objet", id: o.id, nom: v, poids: o.poids })}
+              />
+              <ChampNombre
+                label={`Poids de ${o.nom} (1 = objet ordinaire)`}
+                valeur={o.poids}
+                min={1}
+                max={POIDS_MAX}
+                chiffres={1}
+                desactive={!modifiable}
+                classe={o.poids > 1 ? "poids lourd" : "poids"}
+                surValider={(n) => n !== null && modifier({ champ: "objet", id: o.id, nom: o.nom, poids: n })}
+              />
+              {modifiable && (
+                <button type="button" className="lien" aria-label={`Retirer ${o.nom}`} onClick={() => modifier({ champ: "retirerObjet", id: o.id })}>
+                  ✕
+                </button>
+              )}
+            </li>
+          ))}
+          {e.pieces > 0 && (
+            <li className="ligne-objet discret" title="Les pièces comptent pour un objet par centaine">
+              <span className="nom-objet">Pièces de la bourse</span>
+              <span className="poids-fixe">{e.pieces}</span>
+            </li>
+          )}
+        </ul>
+        {fiche.inventaire.length === 0 && e.pieces === 0 && <p className="discret petit">Aucun objet.</p>}
+        {modifiable && fiche.inventaire.length < OBJETS_MAX && (
+          <form className="ajout-objet" onSubmit={ajouter}>
+            <input value={nom} onChange={(ev) => setNom(ev.target.value)} maxLength={TEXTE_COURT_MAX} placeholder="Nouvel objet (ex. : Corde, 10 m)" aria-label="Nouvel objet" />
+            <select value={poids} onChange={(ev) => setPoids(Number(ev.target.value))} aria-label="Poids" title="Poids : 1 pour un objet ordinaire, plus pour un objet lourd">
+              {Array.from({ length: POIDS_MAX }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>
+                  {n === 1 ? "poids 1" : `lourd ${n}`}
+                </option>
+              ))}
+            </select>
+            <button type="submit" className="secondaire" disabled={nom.trim() === ""}>
+              Ajouter
+            </button>
+          </form>
         )}
-      </ul>
-      {fiche.inventaire.length === 0 && e.pieces === 0 && <p className="discret petit">Aucun objet.</p>}
-      {modifiable && fiche.inventaire.length < OBJETS_MAX && (
-        <form className="ajout-objet" onSubmit={ajouter}>
-          <input value={nom} onChange={(ev) => setNom(ev.target.value)} maxLength={TEXTE_COURT_MAX} placeholder="Nouvel objet (ex. : Corde, 10 m)" aria-label="Nouvel objet" />
-          <select value={poids} onChange={(ev) => setPoids(Number(ev.target.value))} aria-label="Poids" title="Poids : 1 pour un objet ordinaire, plus pour un objet lourd">
-            {Array.from({ length: POIDS_MAX }, (_, i) => i + 1).map((n) => (
-              <option key={n} value={n}>
-                {n === 1 ? "poids 1" : `lourd ${n}`}
-              </option>
-            ))}
-          </select>
-          <button type="submit" className="secondaire" disabled={nom.trim() === ""}>
-            Ajouter
-          </button>
-        </form>
-      )}
+      </div>
       <div className="ligne-heroique">
         <Bascule actif={fiche.sacADos} desactive={!modifiable} aide="Un sac à dos augmente de 2 la capacité (il ne compte pas lui-même)" surChangement={(a) => modifier({ champ: "sacADos", actif: a })}>
           Sac à dos (+2)
@@ -932,11 +935,15 @@ function Inventaire(p: {
       </div>
       <label className="champ-fiche">
         <span>Objets minuscules</span>
-        <ChampTexte label="Objets minuscules" valeur={fiche.minuscules} max={PHRASE_MAX} desactive={!modifiable} placeholder={modifiable ? "Ne comptent pas (ex. : clé, dé pipé)" : "—"} surValider={(v) => modifier({ champ: "minuscules", valeur: v })} />
-      </label>
-      <label className="champ-fiche">
-        <span>Souvenir</span>
-        <ChampTexte label="Souvenir" valeur={fiche.souvenir} max={PHRASE_MAX} desactive={!modifiable} placeholder={modifiable ? "Une fois par séance : récupérer d'un état de plus au repos" : "—"} surValider={(v) => modifier({ champ: "souvenir", valeur: v })} />
+        <ChampTexte
+          label="Objets minuscules"
+          valeur={fiche.minuscules}
+          max={TEXTE_LONG_MAX}
+          multiligne
+          desactive={!modifiable}
+          placeholder={modifiable ? "Ne comptent pas dans l'encombrement (ex. : clé, dé pipé, souvenir)" : ""}
+          surValider={(v) => modifier({ champ: "minuscules", valeur: v })}
+        />
       </label>
       <div className="champ-fiche bourse-contenu">
         <span>Bourse</span>
@@ -966,7 +973,6 @@ function Inventaire(p: {
           </span>
         </div>
       </div>
-      <p className="discret petit">Armes à portée de main, armure, heaume et objets minuscules ne comptent pas.</p>
     </section>
   );
 }

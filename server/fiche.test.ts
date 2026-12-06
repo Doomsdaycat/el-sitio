@@ -298,10 +298,10 @@ describe("Fiche F2 : inventaire et encombrement (livre, chapitre 2)", () => {
     assert.throws(() => modifier(f, { champ: "objet", id: "x", nom: "A", poids: 1 }), ErreurFiche);
   });
 
-  it("souvenir et objets minuscules : une phrase", () => {
-    const f = modifier(ficheVide(1), { champ: "souvenir", valeur: "La bague de sa mère" }, { champ: "minuscules", valeur: "Clé, dé pipé" });
-    assert.equal(f.souvenir, "La bague de sa mère");
-    assert.equal(f.minuscules, "Clé, dé pipé");
+  it("objets minuscules : texte libre sur plusieurs lignes", () => {
+    const f = modifier(ficheVide(1), { champ: "minuscules", valeur: "Clé, dé pipé\nSouvenir : la bague de sa mère" });
+    assert.equal(f.minuscules, "Clé, dé pipé\nSouvenir : la bague de sa mère");
+    assert.throws(() => modifier(ficheVide(1), { champ: "minuscules", valeur: "x".repeat(6000) }), ErreurFiche);
   });
 
   it("un ancien inventaire en texte devient une liste d'objets", () => {

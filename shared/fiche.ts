@@ -158,9 +158,8 @@ export interface Fiche {
   inventaire: Objet[];
   /** Un sac à dos augmente de 2 la capacité de transport. */
   sacADos: boolean;
-  /** Objets minuscules (hors encombrement) et souvenir. */
+  /** Objets minuscules (hors encombrement), souvenir compris : texte libre sur plusieurs lignes. */
   minuscules: string;
-  souvenir: string;
   /** Armes (F3) : 3 au plus « en main » (à portée de main, hors encombrement). */
   armes: Arme[];
   armure: Protection;
@@ -247,7 +246,6 @@ export function ficheVide(joueurId: number): Fiche {
     inventaire: [],
     sacADos: false,
     minuscules: "",
-    souvenir: "",
     armes: [],
     armure: protectionVide(),
     heaume: protectionVide(),
@@ -398,7 +396,7 @@ export type ModificationFiche =
   | { champ: "objet"; id: string; nom: string; poids: number }
   | { champ: "retirerObjet"; id: string }
   | { champ: "sacADos"; actif: boolean }
-  | { champ: "minuscules" | "souvenir"; valeur: string }
+  | { champ: "minuscules"; valeur: string }
   /** Ajoute (sans id) ou remplace une arme. */
   | { champ: "arme"; arme: Omit<Arme, "id" | "enMain"> & { id?: string } }
   | { champ: "retirerArme"; id: string }
@@ -567,10 +565,7 @@ export function appliquerModification(
       f.sacADos = m.actif === true;
       break;
     case "minuscules":
-    case "souvenir":
-      f[m.champ] = texte(m.valeur, PHRASE_MAX, m.champ === "souvenir" ? "Souvenir" : "Objets minuscules")
-        .replace(/\s+/g, " ")
-        .trim();
+      f.minuscules = texte(m.valeur, TEXTE_LONG_MAX, "Objets minuscules");
       break;
     case "arme": {
       const a = m.arme ?? ({} as Partial<Arme>);
