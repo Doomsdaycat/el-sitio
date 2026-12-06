@@ -1538,7 +1538,6 @@ button.progression:disabled {
   width: 22px;
   height: 24px;
   color: var(--texte);
-  cursor: help;
 }
 
 .bouclier svg {
