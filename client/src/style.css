@@ -799,16 +799,31 @@ button.onglet-droite.mon-tour .etiquette {
   font-style: italic;
 }
 
-/* Tirage sur une table aléatoire : le dé et le titre, puis l'effet en entier. */
-.detail-table {
+/* Effet tiré sur une table aléatoire : sur toute la largeur de la carte, en texte normal pour
+   être lu facilement ; « Réduire » le ramène à deux lignes. */
+.entree > .effet-table {
+  grid-column: 1 / -1;
   display: grid;
-  gap: var(--esp-2);
+  justify-items: start;
+  gap: var(--esp-1);
 }
 
 .texte-table-tiree {
   margin: 0;
+  font-size: var(--texte-m);
+  line-height: 1.5;
+}
+
+.texte-table-tiree.reduit {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.effet-table > button.lien {
   font-size: var(--texte-s);
-  line-height: 1.4;
 }
 
 /* Flèche dessinée par l'outil (celle du navigateur collait à la bordure) : chevron discret,

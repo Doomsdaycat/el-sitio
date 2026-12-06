@@ -76,20 +76,36 @@ function formuleAffichee(r: ResultatLibre): string {
     .join("");
 }
 
-/** Tirage sur une table aléatoire : le dé, puis le titre et l'effet de la ligne tirée. */
+/** Tirage sur une table aléatoire : le dé et le titre de la ligne tirée (l'effet est dessous). */
 function DesTable({ r }: { r: ResultatTable }) {
   return (
-    <div className="detail-table">
-      <div className="detail-jet">
-        <span className="des">
-          <span className="de garde" title={`D${r.faces}`}>
-            {r.de}
-          </span>
+    <div className="detail-jet">
+      <span className="des">
+        <span className="de garde" title={`D${r.faces}`}>
+          {r.de}
         </span>
-        <span className="discret">📜 D{r.faces}</span>
-        {r.titre && <strong className="titre-table">{r.titre}</strong>}
-      </div>
-      <p className="texte-table-tiree">{r.texte}</p>
+      </span>
+      <span className="discret">📜 D{r.faces}</span>
+      {r.titre && <strong className="titre-table">{r.titre}</strong>}
+    </div>
+  );
+}
+
+/** Au-delà de cette longueur, l'effet peut se réduire à ses deux premières lignes. */
+const EFFET_LONG = 140;
+
+/** Effet tiré sur une table : sur toute la largeur de la carte, en texte normal ; réductible s'il est long. */
+function EffetTable({ texte }: { texte: string }) {
+  const [reduit, setReduit] = useState(false);
+  const long = texte.length > EFFET_LONG;
+  return (
+    <div className="effet-table">
+      <p className={reduit ? "texte-table-tiree reduit" : "texte-table-tiree"}>{texte}</p>
+      {long && (
+        <button type="button" className="lien" aria-expanded={!reduit} onClick={() => setReduit((x) => !x)}>
+          {reduit ? "Lire tout ▾" : "Réduire ▴"}
+        </button>
+      )}
     </div>
   );
 }
@@ -363,6 +379,7 @@ export function Entree(props: {
         ) : null}
         <div className="entree-actions">{actions}</div>
       </div>
+      {r?.type === "table" && <EffetTable texte={r.texte} />}
       {paire && <ResultatOpposition entree={entree} paire={paire} journal={journal} />}
 
       {choixEtat && (
