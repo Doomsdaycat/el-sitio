@@ -315,7 +315,7 @@ describe("Fiche F2 : inventaire et encombrement (livre, chapitre 2)", () => {
 });
 
 describe("Fiche F3 : armes et armures", () => {
-  const dague = { nom: "Dague", competence: "couteaux" as const, degats: "1d8", portee: "FOR", solidite: 9, forRequise: null, traits: "discrète", sansBonus: false };
+  const dague = { nom: "Dague", competence: "couteaux" as const, degats: "1d8", portee: "FOR", solidite: 9, forRequise: null, mains: 1 as const, traits: "discrète", sansBonus: false };
 
   it("ajouter une arme : formule de dégâts vérifiée, 3 au plus à portée de main", () => {
     let f = ficheVide(1);
@@ -334,6 +334,9 @@ describe("Fiche F3 : armes et armures", () => {
     assert.throws(() => appliquerModification(f, { champ: "arme", arme: { ...dague, competence: "discretion" as "couteaux" } }), ErreurFiche);
     f = appliquerModification(f, { champ: "arme", arme: { ...dague, id: "a2", nom: "Dague de maître" } });
     assert.equal(f.armes[1].nom, "Dague de maître");
+    assert.equal(f.armes[1].mains, 1, "sans précision, une arme est à une main");
+    f = appliquerModification(f, { champ: "arme", arme: { ...dague, id: "a2", nom: "Dague de maître", mains: 2 } });
+    assert.equal(f.armes[1].mains, 2);
     f = appliquerModification(f, { champ: "retirerArme", id: "a2" });
     assert.equal(f.armes.length, 3);
   });
@@ -386,7 +389,7 @@ describe("Fiche F3 : armes et armures", () => {
 describe("Fiche F4 : attaques et parades depuis la fiche", () => {
   const arme = (x: Partial<Arme>): Arme => ({
     id: "e", nom: "Épée large", competence: "epees", degats: "2D6", portee: "2", solidite: 15,
-    forRequise: null, traits: "", sansBonus: false, enMain: true, ...x,
+    forRequise: null, mains: 1, traits: "", sansBonus: false, enMain: true, ...x,
   });
 
   it("attaque : niveau de la compétence de l'arme, bonus de la bonne caractéristique", () => {

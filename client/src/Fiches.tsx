@@ -467,6 +467,7 @@ const armeVide = (): BrouillonArme => ({
   portee: "2",
   solidite: null,
   forRequise: null,
+  mains: 1,
   traits: "",
   sansBonus: false,
 });
@@ -501,6 +502,16 @@ function FormulaireArme(p: { depart: BrouillonArme; surEnregistrer: (a: Brouillo
           ))}
         </select>
       </label>
+      <div className="champ-fiche">
+        <span>Prise</span>
+        <div className="choix-segments">
+          {([1, 2] as const).map((n) => (
+            <button key={n} type="button" className={a.mains === n ? "choix actif" : "choix"} aria-pressed={a.mains === n} onClick={() => setA({ ...a, mains: n })}>
+              {n}M
+            </button>
+          ))}
+        </div>
+      </div>
       <label className="champ-fiche">
         <span>Dégâts</span>
         <input value={a.degats} onChange={champ("degats")} maxLength={8} placeholder="2D8" />
@@ -581,6 +592,13 @@ function LigneArme(p: {
           <strong className="arme-nom">{a.nom}</strong>
           <span className="arme-chiffres">
             <Infobulle
+              className="arme-prise"
+              libelle={a.mains === 2 ? "À deux mains" : "À une main"}
+              bulle={<strong>{a.mains === 2 ? "À deux mains (2M)" : "À une main (1M)"}</strong>}
+            >
+              {a.mains}M
+            </Infobulle>
+            <Infobulle
               libelle={`${competence.nom} : ${niveau}`}
               bulle={
                 <>
@@ -608,7 +626,6 @@ function LigneArme(p: {
                     </span>
                   )}
                   {a.sansBonus && <span>Pas de bonus aux dégâts.</span>}
-                  {a.traits && <span>{a.traits}</span>}
                 </>
               }
             >
@@ -681,6 +698,7 @@ function LigneArme(p: {
             </span>
           )}
         </div>
+        {a.traits && <div className="arme-traits discret petit">{a.traits}</div>}
       </div>
       {modifiable && (
         <span className="actions-ligne">

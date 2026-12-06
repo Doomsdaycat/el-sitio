@@ -185,6 +185,8 @@ export interface Arme {
   solidite: number | null;
   /** FOR requise : en dessous, fléau sur les attaques et les parades ; sous la moitié, inutilisable. */
   forRequise: number | null;
+  /** Prise : à une main (1M) ou à deux mains (2M). */
+  mains: 1 | 2;
   /** Traits (discrète, perforante, peut se lancer…), en texte court. */
   traits: string;
   /** Arbalètes : pas de bonus aux dégâts. */
@@ -439,7 +441,7 @@ export type ModificationFiche =
   | { champ: "sacADos"; actif: boolean }
   | { champ: "minuscules"; valeur: string }
   /** Ajoute (sans id) ou remplace une arme. */
-  | { champ: "arme"; arme: Omit<Arme, "id" | "enMain"> & { id?: string } }
+  | { champ: "arme"; arme: Omit<Arme, "id" | "enMain" | "mains"> & { id?: string; mains?: 1 | 2 } }
   | { champ: "retirerArme"; id: string }
   | { champ: "armeEnMain"; id: string; actif: boolean }
   /** Ajoute (sans id) ou remplace une armure ou un heaume. */
@@ -627,6 +629,7 @@ export function appliquerModification(
         portee: ligne(a.portee ?? "", "Portée").slice(0, 10),
         solidite: a.solidite === null || a.solidite === undefined ? null : entier(a.solidite, 0, SOLIDITE_MAX, "Solidité"),
         forRequise: a.forRequise === null || a.forRequise === undefined ? null : entier(a.forRequise, CARAC_MIN, CARAC_MAX, "FOR requise"),
+        mains: a.mains === 2 ? 2 : 1,
         traits: ligne(a.traits ?? "", "Traits"),
         sansBonus: a.sansBonus === true,
       };

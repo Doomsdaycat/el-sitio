@@ -30,7 +30,8 @@ function completer(joueurId: number, brute: FicheBrute): Fiche {
     progression: Array.isArray(brute.progression) ? brute.progression : [],
     sacADos: brute.sacADos === true,
     minuscules: minuscules(brute),
-    armes: Array.isArray(brute.armes) ? brute.armes : [],
+    // Prise ajoutée le 6 décembre 2026 : une arme saisie avant est à une main.
+    armes: Array.isArray(brute.armes) ? brute.armes.map((a) => ({ ...a, mains: a.mains === 2 ? 2 : 1 })) : [],
     protections: protections(brute),
     avatar: typeof brute.avatar === "string" ? brute.avatar : null,
     ...inventaire(brute),

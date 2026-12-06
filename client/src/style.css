@@ -1455,6 +1455,19 @@ button.progression:disabled {
   color: var(--discret);
 }
 
+/* Prise (1M / 2M) : petite étiquette en tête des chiffres. */
+.arme-prise {
+  padding: 0 var(--esp-2);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-s);
+  font-size: var(--texte-s);
+}
+
+/* Traits de l'arme, sous la ligne. */
+.arme-traits {
+  margin-top: var(--esp-1);
+}
+
 .arme-fleaux {
   grid-column: 3;
   justify-self: start;
