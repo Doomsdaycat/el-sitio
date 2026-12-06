@@ -1125,6 +1125,7 @@ function Inventaire(p: {
                 desactive={!modifiable}
                 surValider={(n) => modifier({ champ: "bourse", piece, valeur: n ?? 0 })}
               />
+              <span className={`jeton-piece ${piece}`} aria-hidden="true" />
               <span>{sigle}</span>
             </label>
           ))}

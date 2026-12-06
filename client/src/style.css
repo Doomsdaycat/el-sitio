@@ -1798,7 +1798,7 @@ button.choix.actif {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--esp-6);
+  gap: var(--esp-7);
 }
 
 .bourse .piece {
@@ -1808,7 +1808,31 @@ button.choix.actif {
 }
 
 .bourse .champ-nombre {
-  width: 5.5rem;
+  width: 4.5rem;
+}
+
+/* Petite pièce de couleur entre le montant et son sigle : or jaune, argent gris, cuivre orangé.
+   Couleurs propres aux pièces (aucune échelle du design system ne les couvre). */
+.jeton-piece {
+  --piece: #e2bd45;
+  --piece-bord: #8f6f17;
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.55), transparent 45%), var(--piece);
+  border: 2px solid var(--piece-bord);
+  box-shadow: inset 0 0 0 1.5px rgb(0 0 0 / 0.18);
+}
+
+.jeton-piece.argent {
+  --piece: #c3c7cc;
+  --piece-bord: #70767e;
+}
+
+.jeton-piece.cuivre {
+  --piece: #c8733a;
+  --piece-bord: #74401c;
 }
 
 /* Fiche étroite : en-tête sur deux lignes, jauges en dessous, compétences sur une colonne. */
