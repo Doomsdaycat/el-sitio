@@ -100,6 +100,8 @@ export const POIDS_MAX = 9;
 export const ARMES_MAX = 10;
 export const ARMES_EN_MAIN_MAX = 3;
 export const INDICE_MAX = 10;
+/** Armures et heaumes sur la fiche (portés ou au sac). */
+export const PROTECTIONS_MAX = 6;
 export const SOLIDITE_MAX = 30;
 /** Dégâts d'une arme : « 2D6 », « 1D8+1 »… */
 export const FORMAT_DEGATS = /^\d{1,2}D\d{1,3}([+-]\d{1,2})?$/;
@@ -162,8 +164,8 @@ export interface Fiche {
   minuscules: string;
   /** Armes (F3) : 3 au plus « en main » (à portée de main, hors encombrement). */
   armes: Arme[];
-  armure: Protection;
-  heaume: Protection;
+  /** Armures et heaumes : une armure et un heaume portés au plus, les autres au sac. */
+  protections: Protection[];
   /** Avatar (F5) : identifiant d'une image déposée pour ce personnage, servie par /api/images. */
   avatar: string | null;
 }
@@ -191,9 +193,47 @@ export interface Arme {
   enMain: boolean;
 }
 
-/** Armure ou heaume : nom vide = rien. */
+export type GenreProtection = "armure" | "heaume";
+export type Matiere = "cuir" | "mailles" | "plates";
+
+/**
+ * Matière d'une armure, si elle est connue : rappel des règles au survol, rien n'est calculé.
+ * Règles reformulées d'après le résumé (types de dégâts : règle optionnelle du livre).
+ */
+export const MATIERES: readonly { id: Matiere; nom: string; court: string; regles: string[] }[] = [
+  {
+    id: "cuir",
+    nom: "Cuir",
+    court: "cuir",
+    regles: ["+2 à l'indice contre les dégâts contondants (règle optionnelle des types de dégâts). Vaut aussi pour le cuir clouté."],
+  },
+  {
+    id: "mailles",
+    nom: "Cotte de mailles",
+    court: "mailles",
+    regles: [
+      "+2 à l'indice contre les dégâts tranchants (règle optionnelle des types de dégâts).",
+      "Dans l'eau : fléau en Natation, et un jet de Natation à chaque round pour rester à la surface.",
+    ],
+  },
+  {
+    id: "plates",
+    nom: "Armure de plates",
+    court: "plates",
+    regles: [
+      "Pas de bonus selon le type de dégâts.",
+      "Dans l'eau : fléau en Natation, et un jet de Natation à chaque round pour rester à la surface.",
+    ],
+  },
+];
+
+/** Armure ou heaume, porté ou au sac. */
 export interface Protection {
+  id: string;
+  genre: GenreProtection;
   nom: string;
+  /** Armures seulement : cuir, cotte de mailles ou plates, si on la connaît. */
+  matiere: Matiere | null;
   /** Indice d'armure (le heaume s'ajoute à l'armure). */
   indice: number;
   /** Compétences gênées (fléau) quand on la porte ; « attaques-distance » pour toutes les armes à distance. */
@@ -217,8 +257,6 @@ export interface Bourse {
   argent: number;
   cuivre: number;
 }
-
-export const protectionVide = (): Protection => ({ nom: "", indice: 0, fleaux: [], portee: true });
 
 export function ficheVide(joueurId: number): Fiche {
   return {
@@ -247,8 +285,7 @@ export function ficheVide(joueurId: number): Fiche {
     sacADos: false,
     minuscules: "",
     armes: [],
-    armure: protectionVide(),
-    heaume: protectionVide(),
+    protections: [],
     avatar: null,
   };
 }
@@ -268,26 +305,30 @@ export const valeurBourse = (b: Bourse): number => b.or * 100 + b.argent * 10 + 
 /**
  * Encombrement (livre, chapitre 2) : objets de l'inventaire selon leur poids, plus les pièces
  * (une ligne par centaine de pièces). Limite : moitié de la FOR arrondie au-dessus, +2 avec un sac
- * à dos. Les armes à portée de main, l'armure, le heaume et les objets minuscules ne comptent pas.
+ * à dos, et 1 par arme, armure ou heaume rangé au sac. Les armes à portée de main, l'armure et le
+ * heaume portés et les objets minuscules ne comptent pas.
  */
 export function encombrement(f: Fiche): { porte: number; limite: number; pieces: number; auSac: number; surcharge: boolean } {
   const pieces = Math.floor((f.bourse.or + f.bourse.argent + f.bourse.cuivre) / 100);
-  const auSac =
-    f.armes.filter((a) => !a.enMain).length +
-    [f.armure, f.heaume].filter((p) => p.nom !== "" && !p.portee).length;
+  const auSac = rangesAuSac(f).length;
   const porte = f.inventaire.reduce((total, o) => total + o.poids, 0) + pieces + auSac;
   const limite = Math.ceil(f.caracs.FOR / 2) + (f.sacADos ? 2 : 0);
   return { porte, limite, pieces, auSac, surcharge: porte > limite };
 }
 
+/** Armes et protections rangées au sac : elles comptent pour 1 chacune dans l'encombrement. */
+export const rangesAuSac = (f: Fiche): string[] => [
+  ...f.armes.filter((a) => !a.enMain).map((a) => a.nom),
+  ...f.protections.filter((p) => !p.portee).map((p) => p.nom),
+];
+
 /** Indice d'armure total : armure et heaume portés. */
-export const indiceArmure = (f: Fiche): number =>
-  (f.armure.portee ? f.armure.indice : 0) + (f.heaume.portee ? f.heaume.indice : 0);
+export const indiceArmure = (f: Fiche): number => f.protections.reduce((total, p) => total + (p.portee ? p.indice : 0), 0);
 
 /** Armure et heaume portés qui gênent cette compétence (un fléau chacun). */
 export function fleauxEquipement(f: Fiche, competence: string): string[] {
-  return [f.armure, f.heaume]
-    .filter((p) => p.portee && p.nom !== "")
+  return f.protections
+    .filter((p) => p.portee)
     .filter((p) => p.fleaux.includes(competence) || (p.fleaux.includes(FLEAU_DISTANCE) && COMPETENCES_DISTANCE.includes(competence)))
     .map((p) => p.nom);
 }
@@ -401,7 +442,11 @@ export type ModificationFiche =
   | { champ: "arme"; arme: Omit<Arme, "id" | "enMain"> & { id?: string } }
   | { champ: "retirerArme"; id: string }
   | { champ: "armeEnMain"; id: string; actif: boolean }
-  | { champ: "armure" | "heaume"; protection: Protection }
+  /** Ajoute (sans id) ou remplace une armure ou un heaume. */
+  | { champ: "protection"; protection: Omit<Protection, "id" | "portee"> & { id?: string } }
+  | { champ: "retirerProtection"; id: string }
+  /** Porter une protection range au sac celle du même genre qu'on portait. */
+  | { champ: "protectionPortee"; id: string; actif: boolean }
   /** À 0 PS : un échec automatique (dégâts reçus), ou correction du MJ (remise à zéro, décès annulé). */
   | { champ: "mortDegats" }
   | { champ: "mortRemiseAZero" };
@@ -607,18 +652,44 @@ export function appliquerModification(
       arme.enMain = m.actif === true;
       break;
     }
-    case "armure":
-    case "heaume": {
+    case "protection": {
       const p = m.protection ?? ({} as Partial<Protection>);
+      if (p.genre !== "armure" && p.genre !== "heaume") throw new ErreurFiche("Armure ou heaume ?");
+      const nom = ligne(p.nom ?? "", p.genre === "armure" ? "Armure" : "Heaume");
+      if (nom === "") throw new ErreurFiche(p.genre === "armure" ? "Donne un nom à l'armure." : "Donne un nom au heaume.");
       const connus = [...COMPETENCES.map((c) => c.id as string), FLEAU_DISTANCE];
       const fleaux = Array.isArray(p.fleaux) ? p.fleaux.map(String) : [];
       if (fleaux.some((x) => !connus.includes(x))) throw new ErreurFiche("Compétence inconnue.");
-      f[m.champ] = {
-        nom: ligne(p.nom ?? "", m.champ === "armure" ? "Armure" : "Heaume"),
+      const matiere = p.genre === "armure" && p.matiere ? p.matiere : null;
+      if (matiere !== null && !MATIERES.some((x) => x.id === matiere)) throw new ErreurFiche("Matière inconnue.");
+      const propre: Omit<Protection, "id" | "portee"> = {
+        genre: p.genre,
+        nom,
+        matiere,
         indice: entier(p.indice ?? 0, 0, INDICE_MAX, "Indice d'armure"),
         fleaux: [...new Set(fleaux)],
-        portee: p.portee !== false,
       };
+      const existante = p.id ? f.protections.find((x) => x.id === p.id) : undefined;
+      if (p.id && !existante) throw new ErreurFiche("Cette protection n'est plus sur la fiche.");
+      if (existante) {
+        Object.assign(existante, propre);
+        if (existante.portee) porterSeule(f, existante);
+      } else {
+        if (f.protections.length >= PROTECTIONS_MAX) throw new ErreurFiche(`${PROTECTIONS_MAX} armures et heaumes au plus.`);
+        // Portée d'office si l'on ne porte rien de ce genre, sinon rangée au sac.
+        const portee = !f.protections.some((x) => x.portee && x.genre === propre.genre);
+        f.protections.push({ id: nouvelId(), ...propre, portee });
+      }
+      break;
+    }
+    case "retirerProtection":
+      f.protections = f.protections.filter((p) => p.id !== m.id);
+      break;
+    case "protectionPortee": {
+      const p = f.protections.find((x) => x.id === m.id);
+      if (!p) throw new ErreurFiche("Cette protection n'est plus sur la fiche.");
+      p.portee = m.actif === true;
+      if (p.portee) porterSeule(f, p);
       break;
     }
     case "retirerAvatar":
@@ -767,4 +838,9 @@ export function sauverLaVie(avant: Fiche, d6: () => number): { fiche: Fiche; psR
   f.psActuels = psRendus;
   f.jetsMort = { reussites: 0, echecs: 0 };
   return { fiche: f, psRendus };
+}
+
+/** Une seule armure et un seul heaume portés : les autres du même genre vont au sac. */
+function porterSeule(f: Fiche, portee: Protection): void {
+  for (const x of f.protections) if (x !== portee && x.genre === portee.genre) x.portee = false;
 }

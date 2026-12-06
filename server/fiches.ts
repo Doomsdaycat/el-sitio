@@ -1,16 +1,19 @@
 // Fiches de personnage enregistrées dans la base (une par joueur).
 
 import { base } from "./base.ts";
-import { ficheVide, objetsDuTexte, protectionVide, type Fiche } from "../shared/fiche.ts";
+import { ficheVide, objetsDuTexte, type Fiche, type GenreProtection, type Protection } from "../shared/fiche.ts";
 
 /**
  * Complète une fiche lue en base avec les valeurs par défaut :
  * une fiche enregistrée par une version plus ancienne reste lisible.
  */
-function completer(joueurId: number, brute: Partial<Fiche> & { souvenir?: unknown }): Fiche {
+type FicheBrute = Partial<Fiche> & { souvenir?: unknown; armure?: unknown; heaume?: unknown };
+
+function completer(joueurId: number, brute: FicheBrute): Fiche {
   const vide = ficheVide(joueurId);
-  // L'ancien champ « souvenir » n'est pas recopié : il rejoint les objets minuscules (plus bas).
-  const { souvenir: _souvenir, ...reste } = brute;
+  // Anciens champs non recopiés : le souvenir rejoint les objets minuscules, l'armure et le heaume
+  // la liste des protections (plus bas).
+  const { souvenir: _souvenir, armure: _armure, heaume: _heaume, ...reste } = brute;
   return {
     ...vide,
     ...reste,
@@ -28,8 +31,7 @@ function completer(joueurId: number, brute: Partial<Fiche> & { souvenir?: unknow
     sacADos: brute.sacADos === true,
     minuscules: minuscules(brute),
     armes: Array.isArray(brute.armes) ? brute.armes : [],
-    armure: { ...protectionVide(), ...brute.armure },
-    heaume: { ...protectionVide(), ...brute.heaume },
+    protections: protections(brute),
     avatar: typeof brute.avatar === "string" ? brute.avatar : null,
     ...inventaire(brute),
   };
@@ -44,6 +46,30 @@ function minuscules(brute: { minuscules?: unknown; souvenir?: unknown }): string
   const souvenir = typeof brute.souvenir === "string" ? brute.souvenir.trim() : "";
   if (!souvenir) return objets;
   return `${objets}${objets ? "\n" : ""}Souvenir : ${souvenir}`;
+}
+
+/**
+ * Armures et heaumes : une liste depuis le 6 décembre 2026. Une fiche plus ancienne avait un champ
+ * « armure » et un champ « heaume » (nom vide = rien) : ils deviennent les deux premières lignes, avec
+ * des identifiants fixes pour que la reprise donne toujours le même résultat jusqu'à l'enregistrement.
+ */
+function protections(brute: FicheBrute): Protection[] {
+  if (Array.isArray(brute.protections)) return brute.protections;
+  const anciennes: Protection[] = [];
+  for (const genre of ["armure", "heaume"] as GenreProtection[]) {
+    const p = brute[genre] as Partial<Protection> | undefined;
+    if (!p || typeof p.nom !== "string" || p.nom.trim() === "") continue;
+    anciennes.push({
+      id: genre,
+      genre,
+      nom: p.nom,
+      matiere: null,
+      indice: Number(p.indice ?? 0),
+      fleaux: Array.isArray(p.fleaux) ? p.fleaux : [],
+      portee: p.portee !== false,
+    });
+  }
+  return anciennes;
 }
 
 /**

@@ -1386,25 +1386,18 @@ button.progression:disabled {
   justify-content: center;
 }
 
-.ligne-arme.au-sac .arme-detail strong {
+.ligne-arme.au-sac .protection-ligne strong {
   color: var(--discret);
 }
 
-.arme-detail {
+/* Ligne d'une armure ou d'un heaume : nom, bouclier, matière et fléaux (passe à la ligne si besoin). */
+.protection-detail {
   display: grid;
   gap: var(--esp-2);
   min-width: 0;
 }
 
-/* Boutons « Attaquer » et « Parer » sur la ligne de l'arme. */
-.boutons-arme {
-  display: inline-flex;
-  gap: var(--esp-3);
-  align-self: center;
-}
-
-/* Nom de l'arme, détails, « parer » et fléaux sur la même ligne (qui passe à la ligne si besoin). */
-.arme-ligne {
+.protection-ligne {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -1412,8 +1405,108 @@ button.progression:disabled {
   row-gap: var(--esp-1);
 }
 
-.arme-ligne .etiquette {
+.protection-ligne .etiquette,
+.protection-ligne .bouclier {
   align-self: center;
+}
+
+/* Corps de la ligne d'arme : conteneur pour que la disposition suive sa propre largeur. */
+.arme-corps {
+  container: arme / inline-size;
+  min-width: 0;
+  align-self: center;
+}
+
+/* Une ligne : nom, chiffres, fléaux, puis Attaquer et Parer à droite. */
+.arme-ligne {
+  display: grid;
+  grid-template-columns: 9rem auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-5);
+}
+
+.arme-ligne > * {
+  grid-row: 1;
+}
+
+.arme-nom {
+  grid-column: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.arme-chiffres {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--esp-5);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.arme-chiffres .avec-infobulle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-1);
+}
+
+.ligne-arme.au-sac .arme-nom,
+.ligne-arme.au-sac .arme-chiffres {
+  color: var(--discret);
+}
+
+.arme-fleaux {
+  grid-column: 3;
+  justify-self: start;
+  white-space: nowrap;
+}
+
+.boutons-arme {
+  grid-column: 5;
+  display: inline-flex;
+  gap: var(--esp-3);
+}
+
+/* Pas assez de place : les fléaux passent seuls à la ligne, sous les chiffres. */
+@container arme (max-width: 40rem) {
+  .arme-ligne {
+    grid-template-columns: 9rem auto minmax(0, 1fr) auto;
+  }
+
+  .boutons-arme {
+    grid-column: 4;
+  }
+
+  .arme-fleaux {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+}
+
+/* Très étroit : le nom seul, puis chiffres et boutons, puis les fléaux. */
+@container arme (max-width: 26rem) {
+  .arme-ligne {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .arme-nom {
+    grid-column: 1 / -1;
+  }
+
+  .arme-chiffres {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .boutons-arme {
+    grid-column: 3;
+    grid-row: 2;
+  }
+
+  .arme-fleaux {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
 }
 
 .actions-ligne {
@@ -1428,8 +1521,118 @@ button.progression:disabled {
 
 .titre-protection {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+/* En-tête « Armure » : même titre que « Armes », séparé de la liste des armes. */
+.titre-armure {
+  margin-top: var(--esp-7);
+}
+
+/* Indice d'armure : chiffre dans un bouclier (Bouclier.tsx), le même partout. */
+.bouclier {
+  display: inline-block;
+  flex-shrink: 0;
+  align-self: center;
+  width: 22px;
+  height: 24px;
+  color: var(--texte);
+  cursor: help;
+}
+
+.bouclier svg {
+  display: block;
+}
+
+.bouclier path {
+  fill: var(--accent-voile);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.bouclier text {
+  fill: currentColor;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bouclier.eteint {
+  color: var(--discret);
+}
+
+.bouclier.eteint path {
+  fill: var(--accent-voile-leger);
+  stroke: var(--bordure);
+}
+
+/* Matière d'une armure : étiquette en pointillés, règles dans une bulle au survol ou au clavier. */
+.etiquette.matiere {
+  position: relative;
+  border-style: dashed;
+  border-color: var(--accent);
+  color: var(--accent);
+  cursor: help;
+}
+
+.ligne-arme.au-sac .etiquette.matiere {
+  border-color: var(--bordure);
+  color: var(--discret);
+}
+
+/* Infobulle maison (Infobulle.tsx) : tout de suite, au-dessus du pointeur, posée sur la page
+   entière (portail) pour n'être jamais coupée. */
+.avec-infobulle {
+  cursor: help;
+}
+
+.infobulle {
+  display: grid;
+  position: fixed;
+  z-index: var(--plan-detail);
+  transform: translate(-50%, calc(-100% - var(--esp-4)));
+  pointer-events: none;
+  width: max-content;
+  max-width: 20rem;
+  padding: var(--esp-4) var(--esp-5);
   gap: var(--esp-2);
+  color: var(--texte);
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-m);
+  box-shadow: var(--ombre-flottante);
+  font-size: var(--texte-s);
+  font-weight: normal;
+  line-height: 1.4;
+  white-space: normal;
+  text-align: left;
+}
+
+/* Choix exclusif dans un formulaire (armure ou heaume, matière) : le choix actif est plein. */
+.choix-segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+button.choix {
+  padding: var(--esp-1) var(--esp-4);
+  font-size: var(--texte-s);
+  color: var(--texte);
+  background: transparent;
+  border-color: var(--bordure);
+}
+
+button.choix.actif {
+  color: var(--accent-texte);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.formulaire-arme .champ-fiche.double {
+  grid-column: span 2;
 }
 
 .titre-protection strong {
@@ -1506,7 +1709,9 @@ button.progression:disabled {
 }
 
 .ligne-objet {
-  display: flex;
+  /* Trois colonnes fixes : les poids restent alignés, ligne grisée ou non. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 2.2rem 2rem;
   align-items: center;
   gap: var(--esp-3);
   padding: var(--esp-1) 0;
@@ -1546,8 +1751,15 @@ button.progression:disabled {
 }
 
 .poids-fixe {
-  width: 2.2rem;
   text-align: center;
+}
+
+.ligne-objet > button.lien {
+  justify-self: start;
+}
+
+.ligne-objet > button.voir-armes {
+  font-size: var(--texte-s);
 }
 
 .ajout-objet {

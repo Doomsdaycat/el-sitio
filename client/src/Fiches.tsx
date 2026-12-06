@@ -31,8 +31,11 @@ import {
   AVATAR_TAILLE_MAX,
   forceArme,
   indiceArmure,
-  protectionVide,
+  MATIERES,
+  PROTECTIONS_MAX,
+  rangesAuSac,
   type Arme,
+  type GenreProtection,
   type Protection,
   MAX_FIXE_MAX,
   OBJETS_MAX,
@@ -52,6 +55,8 @@ import type { Reponse } from "../../shared/messages.ts";
 import { jeton, socket } from "./connexion.ts";
 import { apresJet, useEtat } from "./etat.ts";
 import { Bascule } from "./Bascule.tsx";
+import { Bouclier } from "./Bouclier.tsx";
+import { Infobulle } from "./Infobulle.tsx";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import { JetsMort } from "./JetsMort.tsx";
 
@@ -547,11 +552,15 @@ function LigneArme(p: {
   const enMain = fiche.armes.filter((x) => x.enMain).length;
   // Une arme inutilisable (FOR trop faible) ne se lance pas.
   const lancer = force === "inutilisable" ? null : p.lancer;
+  // Fléaux de ce jet, avec leur cause (affichée au survol de l'étiquette).
+  const etat = etatGenant(fiche, competence.carac);
   const raisons = [
-    ...(etatGenant(fiche, competence.carac) ? ["état"] : []),
+    ...(etat ? [`État : ${ETATS.find((e) => e.id === etat)!.nom} (${competence.carac})`] : []),
     ...fleauxEquipement(fiche, a.competence),
-    ...(force === "fleau" ? [`FOR ${a.forRequise} requise`] : []),
+    ...(force === "fleau" ? [`FOR ${a.forRequise} requise (ta FOR : ${fiche.caracs.FOR})`] : []),
   ];
+  const nbFleaux = raisons.length > 1 ? `${raisons.length} fléaux` : "1 fléau";
+  const bonusCourt = bonus ? bonus.replace(/^1D/, "D") : null;
   const classes = ["ligne-arme"];
   if (!a.enMain) classes.push("au-sac");
   return (
@@ -565,15 +574,92 @@ function LigneArme(p: {
       >
         {a.enMain ? "en main" : "au sac"}
       </Bascule>
-      <div className="arme-detail">
-        <span className="arme-ligne">
-          <strong>{a.nom}</strong>
-          <span className="discret">
-            · {competence.nom} {niveau} · {a.degats}
-            {bonus && ` +${bonus}`}
-            {a.portee && ` · portée ${a.portee}`}
-            {a.solidite !== null && ` · solidité ${a.solidite}`}
+      {/* Nom, chiffres (détail au survol), fléaux, puis Attaquer et Parer ; les fléaux passent
+          à la ligne quand la place manque (requête de conteneur « arme » dans style.css). */}
+      <div className="arme-corps">
+        <div className="arme-ligne">
+          <strong className="arme-nom">{a.nom}</strong>
+          <span className="arme-chiffres">
+            <Infobulle
+              libelle={`${competence.nom} : ${niveau}`}
+              bulle={
+                <>
+                  <strong>
+                    {competence.nom} : {niveau}
+                  </strong>
+                  <span>Attaquer ou parer : le d20 doit faire {niveau} ou moins.</span>
+                </>
+              }
+            >
+              <span aria-hidden="true">📖</span>
+              {niveau}
+            </Infobulle>
+            <Infobulle
+              libelle={`Dégâts : ${a.degats}${bonus ? ` + ${bonusCourt}` : ""}`}
+              bulle={
+                <>
+                  <strong>
+                    Dégâts : {a.degats}
+                    {bonus && ` + ${bonusCourt}`}
+                  </strong>
+                  {bonus && (
+                    <span>
+                      {a.degats} de l'arme, +{bonusCourt} de bonus {competence.carac === "AGI" ? "d'AGI" : `de ${competence.carac}`}.
+                    </span>
+                  )}
+                  {a.sansBonus && <span>Pas de bonus aux dégâts.</span>}
+                  {a.traits && <span>{a.traits}</span>}
+                </>
+              }
+            >
+              <span aria-hidden="true">💥</span>
+              {a.degats}
+              {bonus && `+${bonusCourt}`}
+            </Infobulle>
+            {a.portee && (
+              <Infobulle libelle={`Portée : ${a.portee}`} bulle={<strong>Portée : {a.portee}</strong>}>
+                <span aria-hidden="true">📏</span>
+                {a.portee}
+              </Infobulle>
+            )}
+            {a.solidite !== null && (
+              <Infobulle libelle={`Solidité : ${a.solidite}`} bulle={<strong>Solidité : {a.solidite}</strong>}>
+                <span aria-hidden="true">🔨</span>
+                {a.solidite}
+              </Infobulle>
+            )}
           </span>
+          {force === "inutilisable" ? (
+            <Infobulle
+              className="etiquette danger plein arme-fleaux"
+              libelle={`FOR ${a.forRequise} requise : inutilisable`}
+              bulle={
+                <>
+                  <strong>FOR {a.forRequise} requise</strong>
+                  <span>Ta FOR ({fiche.caracs.FOR}) est sous la moitié : l'arme ne peut pas servir.</span>
+                </>
+              }
+            >
+              💪 {a.forRequise} : inutilisable
+            </Infobulle>
+          ) : (
+            raisons.length > 0 && (
+              <Infobulle
+                className="etiquette danger arme-fleaux"
+                libelle={`${nbFleaux} : ${raisons.join(", ")}`}
+                bulle={
+                  <>
+                    <strong>{nbFleaux} sur ce jet</strong>
+                    {raisons.map((r) => (
+                      <span key={r}>{r}</span>
+                    ))}
+                  </>
+                }
+              >
+                {nbFleaux}
+              </Infobulle>
+            )
+          )}
           {lancer && (
             <span className="boutons-arme">
               <button
@@ -594,15 +680,7 @@ function LigneArme(p: {
               </button>
             </span>
           )}
-          {raisons.length > 0 && force !== "fleau" && (
-            <span className="etiquette danger" title={`Fléau : ${raisons.join(", ")}`}>
-              {raisons.length > 1 ? `${raisons.length} fléaux` : "fléau"}
-            </span>
-          )}
-          {force === "fleau" && <span className="etiquette danger">FOR {a.forRequise} requise : fléau</span>}
-          {force === "inutilisable" && <span className="etiquette danger plein">FOR {a.forRequise} requise : inutilisable</span>}
-        </span>
-        {a.traits && <span className="discret petit">{a.traits}</span>}
+        </div>
       </div>
       {modifiable && (
         <span className="actions-ligne">
@@ -618,26 +696,68 @@ function LigneArme(p: {
   );
 }
 
-function FormulaireProtection(p: { genre: "armure" | "heaume"; depart: Protection; surEnregistrer: (x: Protection) => void; surAnnuler: () => void }) {
+type BrouillonProtection = Omit<Protection, "id" | "portee"> & { id?: string };
+const protectionVide = (): BrouillonProtection => ({ genre: "armure", nom: "", matiere: null, indice: 0, fleaux: [] });
+
+function FormulaireProtection(p: { depart: BrouillonProtection; surEnregistrer: (x: BrouillonProtection) => void; surAnnuler: () => void }) {
   const [x, setX] = useState(p.depart);
   const [indice, setIndice] = useState(String(p.depart.indice));
   const autres = COMPETENCES.filter((c) => !FLEAUX_COURANTS.includes(c.id));
   const basculer = (id: string, actif: boolean) =>
     setX({ ...x, fleaux: actif ? [...x.fleaux.filter((f) => f !== id), id] : x.fleaux.filter((f) => f !== id) });
+  const genres: { id: GenreProtection; nom: string }[] = [
+    { id: "armure", nom: "Armure" },
+    { id: "heaume", nom: "Heaume" },
+  ];
   return (
     <form
       className="formulaire-arme"
       onSubmit={(e) => {
         e.preventDefault();
-        p.surEnregistrer({ ...x, indice: Number(indice || 0) });
+        p.surEnregistrer({ ...x, matiere: x.genre === "armure" ? x.matiere : null, indice: Number(indice || 0) });
       }}
     >
-      <label className="champ-fiche large">
-        <span>{p.genre === "armure" ? "Armure" : "Heaume"}</span>
-        <input value={x.nom} onChange={(e) => setX({ ...x, nom: e.target.value })} maxLength={TEXTE_COURT_MAX} placeholder={p.genre === "armure" ? "ex. : Cotte de mailles" : "ex. : Heaume ouvert"} autoFocus />
+      <div className="champ-fiche large">
+        <span>Type</span>
+        <div className="choix-segments">
+          {genres.map((g) => (
+            <button key={g.id} type="button" className={x.genre === g.id ? "choix actif" : "choix"} aria-pressed={x.genre === g.id} onClick={() => setX({ ...x, genre: g.id })}>
+              {g.nom}
+            </button>
+          ))}
+        </div>
+      </div>
+      {x.genre === "armure" && (
+        <div className="champ-fiche large">
+          <span>Matière (si elle est connue)</span>
+          <div className="choix-segments">
+            {[{ id: null, nom: "Non précisée" }, ...MATIERES].map((m) => (
+              <button
+                key={m.id ?? "aucune"}
+                type="button"
+                className={x.matiere === m.id ? "choix actif" : "choix"}
+                aria-pressed={x.matiere === m.id}
+                onClick={() => setX({ ...x, matiere: m.id })}
+              >
+                {m.id === "plates" ? "Plates" : m.nom}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <label className="champ-fiche double">
+        <span>Nom</span>
+        <input
+          type="text"
+          value={x.nom}
+          onChange={(e) => setX({ ...x, nom: e.target.value })}
+          maxLength={TEXTE_COURT_MAX}
+          placeholder={x.genre === "armure" ? "ex. : Cotte de mailles" : "ex. : Heaume ouvert"}
+          autoFocus
+        />
       </label>
       <label className="champ-fiche">
-        <span>{p.genre === "armure" ? "Indice d'armure" : "Indice (s'ajoute)"}</span>
+        <span>Indice</span>
         <input value={indice} onChange={(e) => setIndice(e.target.value.replace(/\D/g, "").slice(0, 2))} inputMode="numeric" />
       </label>
       <div className="champ-fiche large">
@@ -671,82 +791,76 @@ function FormulaireProtection(p: { genre: "armure" | "heaume"; depart: Protectio
         <button type="button" className="lien" onClick={p.surAnnuler}>
           Annuler
         </button>
-        <button type="submit">Enregistrer</button>
+        <button type="submit" disabled={x.nom.trim() === ""}>
+          Enregistrer
+        </button>
       </div>
     </form>
   );
 }
 
-function LigneProtection(p: {
-  genre: "armure" | "heaume";
-  fiche: Fiche;
-  modifiable: boolean;
-  modifier: (m: ModificationFiche) => void;
-  repondre: (r: Reponse) => void;
-}) {
-  const { genre, fiche, modifiable, modifier } = p;
-  const x = fiche[genre];
-  const [edition, setEdition] = useState(false);
-  if (edition) {
-    return (
-      <FormulaireProtection
-        genre={genre}
-        depart={x}
-        surAnnuler={() => setEdition(false)}
-        surEnregistrer={(protection) =>
-          socket.emit("fiche:modifier", { joueurId: fiche.joueurId, modification: { champ: genre, protection } }, (r: Reponse) => {
-            p.repondre(r);
-            if (r.ok) setEdition(false);
-          })
-        }
-      />
-    );
-  }
-  const libelleVide = genre === "armure" ? "Pas d'armure" : "Pas de heaume";
+/** Matière d'une armure : étiquette en pointillés, ses règles dans une infobulle (survol ou clavier). */
+function EtiquetteMatiere(p: { matiere: Protection["matiere"] }) {
+  const m = MATIERES.find((x) => x.id === p.matiere);
+  if (!m) return null;
   return (
-    <li className={x.nom && !x.portee ? "ligne-arme au-sac" : "ligne-arme"}>
-      {x.nom ? (
-        <Bascule
-          petit
-          actif={x.portee}
-          desactive={!modifiable}
-          aide={x.portee ? "Porté : protège, et gêne les compétences indiquées" : "Pas porté : compte dans l'inventaire"}
-          surChangement={(v) => modifier({ champ: genre, protection: { ...x, portee: v } })}
-        >
-          {x.portee ? "porté" : "au sac"}
-        </Bascule>
-      ) : (
-        <span />
-      )}
-      <div className="arme-detail">
-        {x.nom ? (
-          <>
-            <span className="arme-ligne">
-              <strong>{x.nom}</strong>
-              <span className="discret">
-                · {genre === "armure" ? `armure ${x.indice}` : `+${x.indice}`}
-              </span>
-              {x.fleaux.map((id) => (
-                <span key={id} className="etiquette danger">
-                  fléau {nomFleau(id)}
-                </span>
-              ))}
+    <Infobulle
+      className="etiquette matiere"
+      libelle={`${m.nom} : ${m.regles.join(" ")}`}
+      bulle={
+        <>
+          <strong>{m.nom}</strong>
+          {m.regles.map((r) => (
+            <span key={r}>{r}</span>
+          ))}
+        </>
+      }
+    >
+      {m.court}
+    </Infobulle>
+  );
+}
+
+function LigneProtection(p: { fiche: Fiche; protection: Protection; modifiable: boolean; modifier: (m: ModificationFiche) => void; surModifier: () => void }) {
+  const { protection: x, modifiable, modifier } = p;
+  const aide =
+    `Indice d'armure : ${x.indice}` +
+    (!x.portee ? " (au sac : ne protège pas)" : x.genre === "heaume" ? " (heaume : s'ajoute à l'armure)" : "");
+  return (
+    <li className={x.portee ? "ligne-arme" : "ligne-arme au-sac"}>
+      <Bascule
+        petit
+        actif={x.portee}
+        desactive={!modifiable}
+        aide={
+          x.portee
+            ? "Porté : protège, et gêne les compétences indiquées. Clic pour le ranger au sac"
+            : `Au sac (compte dans l'inventaire). Clic pour le porter (${x.genre === "armure" ? "l'armure portée" : "le heaume porté"} part au sac)`
+        }
+        surChangement={(v) => modifier({ champ: "protectionPortee", id: x.id, actif: v })}
+      >
+        {x.portee ? "porté" : "au sac"}
+      </Bascule>
+      <div className="protection-detail">
+        <span className="protection-ligne">
+          <strong>{x.nom}</strong>
+          <Bouclier indice={x.indice} aide={aide} eteint={!x.portee} />
+          <EtiquetteMatiere matiere={x.matiere} />
+          {x.fleaux.map((id) => (
+            <span key={id} className={x.portee ? "etiquette danger" : "etiquette"}>
+              fléau {nomFleau(id)}
             </span>
-          </>
-        ) : (
-          <span className="discret">{libelleVide}</span>
-        )}
+          ))}
+        </span>
       </div>
       {modifiable && (
         <span className="actions-ligne">
-          <button type="button" className="lien" aria-label={x.nom ? `Modifier ${x.nom}` : `Ajouter ${genre === "armure" ? "une armure" : "un heaume"}`} onClick={() => setEdition(true)}>
-            {x.nom ? "✎" : "＋"}
+          <button type="button" className="lien" aria-label={`Modifier ${x.nom}`} onClick={p.surModifier}>
+            ✎
           </button>
-          {x.nom && (
-            <BoutonConfirmer variante="lien" confirmation="Retirer ?" surConfirmer={() => modifier({ champ: genre, protection: protectionVide() })}>
-              ✕
-            </BoutonConfirmer>
-          )}
+          <BoutonConfirmer variante="lien" confirmation="Retirer ?" surConfirmer={() => modifier({ champ: "retirerProtection", id: x.id })}>
+            ✕
+          </BoutonConfirmer>
         </span>
       )}
     </li>
@@ -763,6 +877,8 @@ function ArmesEtArmure(p: {
   const { fiche, modifiable, modifier } = p;
   /** Arme en cours de modification : son id, « nouvelle », ou null. */
   const [edition, setEdition] = useState<string | null>(null);
+  /** Armure ou heaume en cours de modification : son id, « nouvelle », ou null. */
+  const [editionProtection, setEditionProtection] = useState<string | null>(null);
   const enMain = fiche.armes.filter((a) => a.enMain).length;
   const indice = indiceArmure(fiche);
 
@@ -773,10 +889,17 @@ function ArmesEtArmure(p: {
     });
   }
 
+  function enregistrerProtection(protection: BrouillonProtection) {
+    socket.emit("fiche:modifier", { joueurId: fiche.joueurId, modification: { champ: "protection", protection } }, (r: Reponse) => {
+      p.repondre(r);
+      if (r.ok) setEditionProtection(null);
+    });
+  }
+
   return (
     <section className="carte fiche-bloc">
       <div className="fiche-bloc-titre">
-        <h3>Armes et armure</h3>
+        <h3>Armes</h3>
         <span className="discret">
           {enMain} / {ARMES_EN_MAIN_MAX} à portée de main
         </span>
@@ -803,13 +926,35 @@ function ArmesEtArmure(p: {
           </button>
         )
       )}
-      <h4 className="titre-protection">
-        Protection <span className="discret">· indice total</span> <strong>{indice}</strong>
-      </h4>
+      <div className="fiche-bloc-titre titre-armure">
+        <h3>Armure</h3>
+        <span className="titre-protection discret">
+          indice total
+          <Bouclier indice={indice} aide={`Indice d'armure total : ${indice} (armure et heaume portés)`} />
+        </span>
+      </div>
       <ul className="liste-armes">
-        <LigneProtection genre="armure" fiche={fiche} modifiable={modifiable} modifier={modifier} repondre={p.repondre} />
-        <LigneProtection genre="heaume" fiche={fiche} modifiable={modifiable} modifier={modifier} repondre={p.repondre} />
+        {fiche.protections.map((x) =>
+          editionProtection === x.id ? (
+            <li key={x.id}>
+              <FormulaireProtection depart={x} surEnregistrer={enregistrerProtection} surAnnuler={() => setEditionProtection(null)} />
+            </li>
+          ) : (
+            <LigneProtection key={x.id} fiche={fiche} protection={x} modifiable={modifiable} modifier={modifier} surModifier={() => setEditionProtection(x.id)} />
+          ),
+        )}
       </ul>
+      {fiche.protections.length === 0 && editionProtection !== "nouvelle" && <p className="discret petit">Ni armure ni heaume.</p>}
+      {editionProtection === "nouvelle" ? (
+        <FormulaireProtection depart={protectionVide()} surEnregistrer={enregistrerProtection} surAnnuler={() => setEditionProtection(null)} />
+      ) : (
+        modifiable &&
+        fiche.protections.length < PROTECTIONS_MAX && (
+          <button type="button" className="lien ajouter-arme" onClick={() => setEditionProtection("nouvelle")}>
+            ＋ Ajouter une armure ou un heaume
+          </button>
+        )
+      )}
       {fiche.textes.armes.trim() !== "" && (
         <label className="champ-fiche">
           <span>Notes d'équipement (ancien texte : à reporter dans les lignes ci-dessus, puis à vider)</span>
@@ -835,12 +980,15 @@ function Inventaire(p: {
   modifiable: boolean;
   modifier: (m: ModificationFiche) => void;
   repondre: (r: Reponse) => void;
+  /** Ouvre l'onglet Armes et armure (où l'on range et sort l'équipement). */
+  voirArmes: () => void;
 }) {
   const { fiche, modifiable, modifier } = p;
   const [nom, setNom] = useState("");
   const [poids, setPoids] = useState(1);
   const e = encombrement(fiche);
   const totalPa = valeurBourse(fiche.bourse) / 10;
+  const auSac = rangesAuSac(fiche);
 
   function ajouter(ev: FormEvent) {
     ev.preventDefault();
@@ -897,17 +1045,29 @@ function Inventaire(p: {
                 classe={o.poids > 1 ? "poids lourd" : "poids"}
                 surValider={(n) => n !== null && modifier({ champ: "objet", id: o.id, nom: o.nom, poids: n })}
               />
-              {modifiable && (
+              {modifiable ? (
                 <button type="button" className="lien" aria-label={`Retirer ${o.nom}`} onClick={() => modifier({ champ: "retirerObjet", id: o.id })}>
                   ✕
                 </button>
+              ) : (
+                <span />
               )}
             </li>
           ))}
+          {auSac.length > 0 && (
+            <li className="ligne-objet discret" title="Armes, armures et heaumes rangés au sac : un objet chacun">
+              <span className="nom-objet">⚔️ Armes et armures au sac : {auSac.join(", ")}</span>
+              <span className="poids-fixe">{auSac.length}</span>
+              <button type="button" className="lien voir-armes" title="Ouvrir l'onglet Armes et armure" onClick={p.voirArmes}>
+                voir
+              </button>
+            </li>
+          )}
           {e.pieces > 0 && (
             <li className="ligne-objet discret" title="Les pièces comptent pour un objet par centaine">
               <span className="nom-objet">Pièces de la bourse</span>
               <span className="poids-fixe">{e.pieces}</span>
+              <span />
             </li>
           )}
         </ul>
@@ -985,7 +1145,7 @@ const ONGLETS_FICHE = [
   { id: "competences", titre: "🎲 Compétences" },
   { id: "capacites", titre: "✨ Capacités et sorts" },
   { id: "armes", titre: "⚔️ Armes et armure" },
-  { id: "inventaire", titre: "🎒 Inventaire" },
+  { id: "inventaire", titre: "💰 Inventaire" },
   { id: "notes", titre: "📝 Notes" },
 ] as const;
 type OngletFiche = (typeof ONGLETS_FICHE)[number]["id"];
@@ -1345,7 +1505,7 @@ function FicheVue(props: {
           <ArmesEtArmure fiche={fiche} modifiable={modifiable} modifier={modifier} repondre={repondre} lancer={lanceur} />
         )}
         {onglet === "inventaire" && (
-          <Inventaire fiche={fiche} modifiable={modifiable} modifier={modifier} repondre={repondre} />
+          <Inventaire fiche={fiche} modifiable={modifiable} modifier={modifier} repondre={repondre} voirArmes={() => choisirOnglet("armes")} />
         )}
         {onglet === "notes" && (
           <section className="carte fiche-bloc">

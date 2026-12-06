@@ -13,6 +13,7 @@ import {
   encombrement,
   forceArme,
   indiceArmure,
+  rangesAuSac,
   objetsDuTexte,
   cocherProgression,
   valeurBourse,
@@ -347,20 +348,38 @@ describe("Fiche F3 : armes et armures", () => {
   });
 
   it("armure et heaume : indice total, fléaux sur les jets de la fiche tant qu'ils sont portés", () => {
-    let f = modifier(
-      ficheVide(1),
-      { champ: "armure", protection: { nom: "Cuir clouté", indice: 2, fleaux: ["discretion"], portee: true } },
-      { champ: "heaume", protection: { nom: "Grand heaume", indice: 2, fleaux: ["intuition", "attaques-distance"], portee: true } },
-    );
+    let n = 0;
+    const ajouter = (f: Fiche, protection: Extract<ModificationFiche, { champ: "protection" }>["protection"]) =>
+      appliquerModification(f, { champ: "protection", protection }, () => `p${++n}`);
+    let f = ajouter(ficheVide(1), { genre: "armure", nom: "Cuir clouté", matiere: "cuir", indice: 2, fleaux: ["discretion"] });
+    f = ajouter(f, { genre: "heaume", nom: "Grand heaume", matiere: "cuir", indice: 2, fleaux: ["intuition", "attaques-distance"] });
+    assert.equal(f.protections[1].matiere, null, "pas de matière pour un heaume");
     assert.equal(indiceArmure(f), 4);
     assert.deepEqual(preparerJetFiche(f, { type: "competence", id: "discretion" }).equipement, ["Cuir clouté"]);
     assert.deepEqual(preparerJetFiche(f, { type: "competence", id: "arcs" }).equipement, ["Grand heaume"]);
     assert.deepEqual(preparerJetFiche(f, { type: "competence", id: "epees" }).equipement, []);
-    f = modifier(f, { champ: "heaume", protection: { ...f.heaume, portee: false } });
+    f = modifier(f, { champ: "protectionPortee", id: "p2", actif: false });
     assert.equal(indiceArmure(f), 2);
     assert.deepEqual(preparerJetFiche(f, { type: "competence", id: "arcs" }).equipement, []);
     assert.equal(encombrement(f).auSac, 1, "un heaume qu'on ne porte pas compte dans l'inventaire");
-    assert.throws(() => modifier(f, { champ: "armure", protection: { nom: "X", indice: 1, fleaux: ["vol"], portee: true } }), ErreurFiche);
+    assert.deepEqual(rangesAuSac(f), ["Grand heaume"]);
+    assert.throws(() => ajouter(f, { genre: "armure", nom: "X", matiere: null, indice: 1, fleaux: ["vol"] }), ErreurFiche);
+    assert.throws(() => ajouter(f, { genre: "armure", nom: "", matiere: null, indice: 1, fleaux: [] }), ErreurFiche);
+  });
+
+  it("une seule armure portée : une nouvelle va au sac, la porter range l'autre", () => {
+    let n = 0;
+    const ajouter = (f: Fiche, protection: Extract<ModificationFiche, { champ: "protection" }>["protection"]) =>
+      appliquerModification(f, { champ: "protection", protection }, () => `p${++n}`);
+    let f = ajouter(ficheVide(1), { genre: "armure", nom: "Cotte de mailles", matiere: "mailles", indice: 3, fleaux: [] });
+    f = ajouter(f, { genre: "armure", nom: "Armure de cuir", matiere: "cuir", indice: 1, fleaux: [] });
+    assert.deepEqual(f.protections.map((p) => p.portee), [true, false], "la deuxième armure part au sac");
+    assert.equal(indiceArmure(f), 3);
+    f = modifier(f, { champ: "protectionPortee", id: "p2", actif: true });
+    assert.deepEqual(f.protections.map((p) => p.portee), [false, true], "porter le cuir range la cotte de mailles");
+    assert.equal(indiceArmure(f), 1);
+    f = modifier(f, { champ: "retirerProtection", id: "p1" });
+    assert.deepEqual(f.protections.map((p) => p.nom), ["Armure de cuir"]);
   });
 });
 
@@ -387,7 +406,7 @@ describe("Fiche F4 : attaques et parades depuis la fiche", () => {
     const f = modifier(
       ficheVide(1),
       { champ: "carac", carac: "FOR", valeur: 10 },
-      { champ: "heaume", protection: { nom: "Grand heaume", indice: 2, fleaux: ["attaques-distance"], portee: true } },
+      { champ: "protection", protection: { genre: "heaume", nom: "Grand heaume", matiere: null, indice: 2, fleaux: ["attaques-distance"] } },
     );
     f.armes = [arme({ forRequise: 13 }), arme({ id: "arc", nom: "Arc long", competence: "arcs", degats: "1D12" }), arme({ id: "lourde", forRequise: 21 })];
     assert.deepEqual(preparerJetFiche(f, { type: "attaque", armeId: "e" }).equipement, ["FOR 13 requise"]);
