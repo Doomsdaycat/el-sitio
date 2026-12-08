@@ -113,6 +113,10 @@ export interface MessagesServeur {
   "carte:revelation": (r: { sceneId: string; pionId: string }) => void;
   /** Quelqu'un montre un endroit d'une scène (en pixels de l'image). */
   "carte:pointeur": (p: { sceneId: string; auteurId: number; auteur: string; x: number; y: number }) => void;
+  /** Le MJ présente un PNJ : fenêtre au centre de l'écran (id : sa ligne du journal). */
+  presentation: (p: { id: number; nom: string; image: string | null; phrase: string | null }) => void;
+  /** Le MJ ferme la présentation chez tous. */
+  "presentation:fermer": () => void;
   /** Combat en cours (null : pas de combat). Les joueurs reçoivent une version sans secrets. */
   combat: (combat: Combat | null) => void;
   /** Le lien de ce navigateur vient d'être supprimé par le MJ. */
@@ -310,6 +314,12 @@ export interface MessagesClient {
    * Jet d'un PNJ de la bibliothèque (MJ) : compétence (son niveau, 5 si elle n'est pas notée),
    * attaque ou parade avec une de ses armes, esquive d'un monstre (15).
    */
+  /**
+   * MJ : présente un PNJ aux joueurs (son pion, ou sa fiche de la bibliothèque). Nom et portrait
+   * du pion s'il y en a un, sinon ceux de la fiche ; phrase d'accroche facultative.
+   */
+  "mj:presenter": (demande: { pionId?: string | null; pnjId?: string | null; phrase: string }, reponse: (r: Reponse) => void) => void;
+  "mj:presentation:fermer": (demande: Record<string, never>, reponse: (r: Reponse) => void) => void;
   "jet:pnj": (
     d: {
       pionId?: string | null;

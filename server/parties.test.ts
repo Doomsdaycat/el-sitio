@@ -577,11 +577,26 @@ describe("plusieurs parties sur un même serveur", () => {
     const biblioApres = mj.recu.filter((x) => x.evenement === "pnj").at(-1)!.donnees as { id: string; nom: string; etiquettes: string[]; ps: number }[];
     const copie = biblioApres.find((f) => f.id === propre.id)!;
     assert.deepEqual([copie.nom, copie.etiquettes, copie.ps], ["Sergent", ["en jeu"], 10]);
-    assert.equal(biblioApres.find((f) => f.id === creee.id)!.etiquettes.length, 0, "le modèle a changé");
+    // (Le garde a été réimporté plus haut : il porte « modèle », que la copie n'a pas.)
+    assert.deepEqual(biblioApres.find((f) => f.id === creee.id)!.etiquettes, ["modèle"], "le modèle a changé");
     const apres = scenes().find((x) => x.id === scene.id)!.pions;
     assert.equal(apres.find((p) => p.id === pions[1].id)!.pnjId, propre.id);
     assert.equal(apres.find((p) => p.id === pions[0].id)!.pnjId, creee.id);
     assert.ok(pnjPartie().includes(propre.id!));
+
+    // Présenter un PNJ : réservé au MJ ; fenêtre chez tous et ligne dans le journal.
+    assert.equal((await demander<R>(j1.socket, "mj:presenter", { pionId: pions[1].id, phrase: "" })).ok, false);
+    const avantPresentation = j1.recu.length;
+    assert.deepEqual(await demander(mj.socket, "mj:presenter", { pionId: pions[1].id, phrase: "  Il vous   toise. " }), { ok: true });
+    await attendre(100);
+    const recuJoueur = j1.recu.slice(avantPresentation);
+    const presentee = recuJoueur.find((x) => x.evenement === "presentation")?.donnees as { nom: string; phrase: string };
+    assert.deepEqual([presentee.nom, presentee.phrase], ["Sergent", "Il vous toise."]);
+    const ligne = recuJoueur.find((x) => x.evenement === "journal:entree")?.donnees as { libelle: string; resultat: { type: string } };
+    assert.deepEqual([ligne.libelle, ligne.resultat.type], ["présente Sergent", "presentation"]);
+    assert.deepEqual(await demander(mj.socket, "mj:presentation:fermer", {}), { ok: true });
+    await attendre(50);
+    assert.ok(j1.recu.slice(avantPresentation).some((x) => x.evenement === "presentation:fermer"));
 
     // Jets : attaque avec une arme (dégâts proposés), attaque monstrueuse ; refusés aux joueurs.
     const garde1 = pions[0];

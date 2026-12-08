@@ -56,7 +56,17 @@ export interface Pointeur {
   y: number;
 }
 
+/** PNJ présenté par le MJ (fenêtre au centre de l'écran). */
+export interface Presentation {
+  id: number;
+  nom: string;
+  image: string | null;
+  phrase: string | null;
+}
+
 interface Etat {
+  /** PNJ présenté à l'instant (null : pas de fenêtre de présentation). */
+  presentation: Presentation | null;
   /** Nombre de mes déplacements de pion que je peux annuler. */
   annulables: number;
   /** Pions révélés à l'instant (animation en cours). */
@@ -125,6 +135,7 @@ let etat: Etat = {
   pnjPartie: [],
   pnjEdite: null,
   pionFiche: null,
+  presentation: null,
   reglages: { faveurs: 0, fleaux: 0, secret: false, ouverte: false },
   fiches: null,
   cibleOpposition: null,
@@ -150,6 +161,14 @@ socket.on("fiches", (fiches) => modifier({ fiches }));
 socket.on("scene", (scene) => modifier({ scene }));
 socket.on("combat", (combat) => modifier({ combat }));
 socket.on("carte:annulables", (annulables) => modifier({ annulables }));
+socket.on("presentation", (presentation) => modifier({ presentation }));
+socket.on("presentation:fermer", () => modifier({ presentation: null }));
+
+/** Ouvre (depuis le journal : « Revoir ») ou ferme chez soi la fenêtre de présentation. */
+export function montrerPresentation(presentation: Presentation | null): void {
+  modifier({ presentation });
+}
+
 let cleRevelation = 1;
 socket.on("carte:revelation", ({ sceneId, pionId }) => {
   const cle = cleRevelation++;

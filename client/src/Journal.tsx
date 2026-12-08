@@ -21,7 +21,9 @@ import {
 import type { Reponse } from "../../shared/messages.ts";
 import { infosTable, tableProposee, type ResultatTable } from "../../shared/tables.ts";
 import { socket } from "./connexion.ts";
-import { choisirCibleOpposition, useEtat } from "./etat.ts";
+import { choisirCibleOpposition, montrerPresentation, useEtat } from "./etat.ts";
+import { MedaillonPnj } from "./GestionPnj.tsx";
+import type { ResultatPresentation } from "../../shared/jets.ts";
 import { nomAuteur, nomCampAffiche, nomPour } from "./noms.ts";
 
 function heure(iso: string): string {
@@ -199,6 +201,19 @@ function ResultatOpposition(props: {
   );
 }
 
+/** Ligne du journal d'un PNJ présenté : petit portrait et phrase, « Revoir » rouvre la fenêtre. */
+function ApercuPresentation({ id, r }: { id: number; r: ResultatPresentation }) {
+  return (
+    <div className="apercu-presentation">
+      <MedaillonPnj nom={r.nom} image={r.image} />
+      {r.phrase && <p className="phrase-presentation">« {r.phrase} »</p>}
+      <button type="button" className="lien" onClick={() => montrerPresentation({ id, ...r })}>
+        Revoir
+      </button>
+    </div>
+  );
+}
+
 export function Entree(props: {
   entree: EntreeJournal;
   journal: EntreeJournal[];
@@ -356,6 +371,8 @@ export function Entree(props: {
           <DesCompetence r={r} />
         ) : r.type === "table" ? (
           <DesTable r={r} />
+        ) : r.type === "presentation" ? (
+          <ApercuPresentation id={entree.id} r={r} />
         ) : (
           <DesLibre r={r} />
         )}

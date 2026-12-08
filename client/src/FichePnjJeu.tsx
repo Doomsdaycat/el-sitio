@@ -9,6 +9,7 @@ import { NOM_PION_MAX } from "../../shared/carte.ts";
 import type { Pion } from "../../shared/carte.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { bonusEnDes, CATEGORIES_PNJ, ESQUIVE_MONSTRE, ETIQUETTE_EN_JEU, NIVEAU_PAR_DEFAUT, TAILLES_PNJ, type FichePnj } from "../../shared/pnj.ts";
+import { PHRASE_PRESENTATION_MAX } from "../../shared/jets.ts";
 import { Bascule } from "./Bascule.tsx";
 import { socket } from "./connexion.ts";
 import { editerPnj, ouvrirFichePion, ouvrirGestion, useEtat } from "./etat.ts";
@@ -264,6 +265,56 @@ function ModifierFiche({ fiche, pionId }: { fiche: FichePnj; pionId: string | nu
 }
 
 /**
+ * « 🎭 Présenter aux joueurs » : déplie une phrase d'accroche facultative, puis le serveur ouvre la
+ * fenêtre de présentation chez tous (portrait, nom ; jamais les chiffres de la fiche).
+ */
+export function PresenterPnj({ pionId, pnjId }: { pionId: string | null; pnjId: string | null }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [phrase, setPhrase] = useState("");
+  const [erreur, setErreur] = useState<string | null>(null);
+  if (!ouvert) {
+    return (
+      <button type="button" className="secondaire bouton-presenter" title="Montrer son portrait et son nom à tous les joueurs" onClick={() => setOuvert(true)}>
+        🎭 Présenter aux joueurs
+      </button>
+    );
+  }
+  const presenter = () =>
+    socket.emit("mj:presenter", { pionId, pnjId, phrase }, (r: Reponse) => {
+      if (!r.ok) return setErreur(r.erreur);
+      setOuvert(false);
+      setPhrase("");
+      setErreur(null);
+    });
+  return (
+    <form
+      className="presenter-pnj encadre"
+      onSubmit={(e) => {
+        e.preventDefault();
+        presenter();
+      }}
+    >
+      <input
+        autoFocus
+        value={phrase}
+        maxLength={PHRASE_PRESENTATION_MAX}
+        placeholder="Phrase d'accroche (facultatif)"
+        aria-label="Phrase d'accroche"
+        onChange={(e) => setPhrase(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && setOuvert(false)}
+      />
+      <div className="boutons-presenter">
+        <button type="submit">🎭 Présenter</button>
+        <button type="button" className="lien" onClick={() => setOuvert(false)}>
+          Annuler
+        </button>
+      </div>
+      {erreur && <p className="erreur">{erreur}</p>}
+    </form>
+  );
+}
+
+/**
  * Panneau à droite de la carte, ouvert d'un clic sur un pion (`pionFiche`) : ses actions (marqueurs,
  * cacher, mort ou à terre, portrait, retirer), puis sa fiche quand c'est un PNJ de la bibliothèque.
  */
@@ -287,7 +338,23 @@ export function PanneauFichePion() {
   return (
     <aside className="panneau-reglages fiche-pnj-jeu defile" aria-label={`Pion ${nom}`}>
       <div className="panneau-reglages-entete">
-        <MedaillonPnj nom={nom} image={pion.image} />
+        {pion.type === "pnj" ? (
+          <button
+            type="button"
+            className={extension === "portrait" ? "medaillon-cliquable actif" : "medaillon-cliquable"}
+            title="Changer le portrait du pion"
+            aria-label={`Portrait de ${nom}`}
+            aria-expanded={extension === "portrait"}
+            onClick={() => setExtension(extension === "portrait" ? null : "portrait")}
+          >
+            <MedaillonPnj nom={nom} image={pion.image} />
+            <span className="crayon-medaillon" aria-hidden="true">
+              🖼️
+            </span>
+          </button>
+        ) : (
+          <MedaillonPnj nom={nom} image={pion.image} />
+        )}
         <div className="titre-fiche-pnj">
           <h3>{pion.type === "pnj" ? <NomPionModifiable pion={pion} /> : nom}</h3>
           {fiche && (
@@ -304,7 +371,7 @@ export function PanneauFichePion() {
       </div>
       {/* Actions sur le pion lui-même (comme dans la liste des réglages de la scène). */}
       <div className="actions-pion-panneau">
-        <ActionsPion pion={pion} nom={nom} sceneId={scene.id} extension={extension} changerExtension={setExtension} repondre={repondre} portrait={pion.type === "pnj"} />
+        <ActionsPion pion={pion} nom={nom} sceneId={scene.id} extension={extension} changerExtension={setExtension} repondre={repondre} />
         {(pion.etat !== "normal" || pion.cache || pion.marqueurs.length > 0) && (
           <span className="etat-pion-panneau">
             {pion.etat === "mort" && <span className="etiquette danger plein">mort</span>}
@@ -316,6 +383,7 @@ export function PanneauFichePion() {
         <DetailActionsPion pion={pion} extension={extension} repondre={repondre} />
         {erreur && <p className="erreur">{erreur}</p>}
       </div>
+      {pion.type === "pnj" && <PresenterPnj pionId={pion.id} pnjId={null} />}
       <PsPion pion={pion} />
       {pion.type === "pj" ? null : !fiche ? (
         <p className="discret petit">{pion.pnjId ? "Ce pion n'a plus de fiche dans la bibliothèque." : "Pion simple, sans fiche."}</p>

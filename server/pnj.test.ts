@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { combatVide, grouperSuppots, separerGroupe, tirerInitiative, vueCombatJoueurs, type Combat, type Combattant } from "../shared/combat.ts";
-import { attaqueMonstre, casesDuPnj, ErreurPnj, ficheDuPion, fichePnjVide, lireEtiquettes, lireFichePnj, toutesEtiquettes } from "../shared/pnj.ts";
+import { ajouterEtiquette, attaqueMonstre, casesDuPnj, ErreurPnj, ficheDuPion, fichePnjVide, lireEtiquettes, lireFichePnj, toutesEtiquettes } from "../shared/pnj.ts";
 import { lireTable } from "../shared/tables.ts";
 
 describe("Fiche de PNJ : vérification", () => {
@@ -63,10 +63,12 @@ describe("Étiquettes des fiches", () => {
   });
   it("fiche propre d'un pion : nom du pion, étiquette « en jeu »", () => {
     const modele = lireFichePnj({ ...fichePnjVide("suppot", "Gobelin"), etiquettes: ["modèle"] });
-    assert.deepEqual([ficheDuPion(modele, "Grick").nom, ficheDuPion(modele, "Grick").etiquettes], ["Grick", ["modèle", "en jeu"]]);
+    assert.deepEqual([ficheDuPion(modele, "Grick").nom, ficheDuPion(modele, "Grick").etiquettes], ["Grick", ["en jeu"]], "la copie perd « modèle »");
+    assert.deepEqual(ficheDuPion({ ...modele, etiquettes: ["Modele", "orc"] }, "Grick").etiquettes, ["orc", "en jeu"]);
     assert.equal(ficheDuPion(modele, "gobelin").nom, "gobelin (en jeu)");
     const plein = { ...modele, etiquettes: ["a", "b", "c", "d", "e", "f", "g", "h"] };
     assert.deepEqual(ficheDuPion(plein, "Grick").etiquettes, ["a", "b", "c", "d", "e", "f", "g", "en jeu"]);
+    assert.deepEqual(ajouterEtiquette(["Modèle"], "modele"), ["Modèle"]);
     assert.deepEqual(ficheDuPion({ ...modele, etiquettes: ["En jeu"] }, "Grick").etiquettes, ["En jeu"]);
   });
   it("liste les étiquettes de la bibliothèque une fois chacune", () => {

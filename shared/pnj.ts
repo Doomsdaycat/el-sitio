@@ -248,15 +248,32 @@ export function lireEtiquettes(brut: unknown): string[] {
 
 /** Étiquette donnée à la fiche propre d'un pion (« ce pion seulement »). */
 export const ETIQUETTE_EN_JEU = "en jeu";
+/** Étiquette donnée d'office aux fiches importées d'un bestiaire (retirée de leurs copies « en jeu »). */
+export const ETIQUETTE_MODELE = "modèle";
+
+/** Pour comparer deux étiquettes : ni casse ni accents (« Modele » = « modèle »). */
+const cleEtiquette = (e: string) => e.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+export function aEtiquette(etiquettes: string[], e: string): boolean {
+  return etiquettes.some((x) => cleEtiquette(x) === cleEtiquette(e));
+}
+
+/** Ajoute une étiquette si elle manque (à la place de la dernière si la liste est pleine). */
+export function ajouterEtiquette(etiquettes: string[], e: string): string[] {
+  return aEtiquette(etiquettes, e) ? etiquettes : [...etiquettes.slice(0, ETIQUETTES_MAX - 1), e];
+}
+
+export function retirerEtiquette(etiquettes: string[], e: string): string[] {
+  return etiquettes.filter((x) => cleEtiquette(x) !== cleEtiquette(e));
+}
 
 /**
  * Fiche propre d'un pion, copiée de son modèle : nom du pion (« (en jeu) » ajouté s'il porte le
- * nom du modèle), mêmes étiquettes plus « en jeu » (à la place de la dernière si la liste est pleine).
+ * nom du modèle), mêmes étiquettes sans « modèle », plus « en jeu ».
  */
 export function ficheDuPion(modele: Omit<FichePnj, "id">, nomPion: string): Omit<FichePnj, "id"> {
   const nom = nomPion.trim().toLowerCase() === modele.nom.trim().toLowerCase() ? `${nomPion.trim()} (${ETIQUETTE_EN_JEU})` : nomPion.trim();
-  const deja = modele.etiquettes.some((e) => e.toLowerCase() === ETIQUETTE_EN_JEU);
-  const etiquettes = deja ? modele.etiquettes : [...modele.etiquettes.slice(0, ETIQUETTES_MAX - 1), ETIQUETTE_EN_JEU];
+  const etiquettes = ajouterEtiquette(retirerEtiquette(modele.etiquettes, ETIQUETTE_MODELE), ETIQUETTE_EN_JEU);
   return { ...modele, nom: nom.slice(0, NOM_PNJ_MAX) || modele.nom, etiquettes };
 }
 

@@ -32,6 +32,7 @@ import {
 } from "./Dessin.tsx";
 import { Reglage, ReglagesMj } from "./ReglagesCarte.tsx";
 import { Bascule } from "./Bascule.tsx";
+import { lireMolette } from "./molette.ts";
 
 type Outil = "deplacer" | "regle" | "pointeur" | "dessin" | "brouillard" | "grille";
 
@@ -142,8 +143,25 @@ export function Carte(props: {
     setVue({ zoom: 1, x: (l - image.width * ajuste) / 2, y: (h - image.height * ajuste) / 2 });
   }
 
-  // Nouvelle carte, image chargée ou cadre redimensionné : on montre la carte entière.
-  useEffect(ajuster, [image, l, h]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Nouvelle carte (ou image chargée) : on montre la carte entière. Cadre redimensionné (fiche
+  // d'un pion ouverte à côté, plein écran, fenêtre) : on garde le zoom et le même centre. Cadre
+  // caché (réglages en pleine page) : rien ne bouge, la vue revient telle quelle.
+  const tailleVue = useRef<{ image: HTMLImageElement; l: number; h: number; ajuste: number } | null>(null);
+  useEffect(() => {
+    if (!image || l === 0 || h === 0) return;
+    const avant = tailleVue.current;
+    tailleVue.current = { image, l, h, ajuste };
+    if (!avant || avant.image !== image) return ajuster();
+    if (avant.l === l && avant.h === h) return;
+    setVue((v) => {
+      const ancienne = avant.ajuste * v.zoom;
+      const cx = (avant.l / 2 - v.x) / ancienne;
+      const cy = (avant.h / 2 - v.y) / ancienne;
+      const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, ancienne / ajuste));
+      const nouvelle = ajuste * zoom;
+      return { zoom, x: l / 2 - cx * nouvelle, y: h / 2 - cy * nouvelle };
+    });
+  }, [image, l, h]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const suivre = () => setPleinEcran(document.fullscreenElement === cadre.current);
@@ -161,14 +179,16 @@ export function Carte(props: {
     });
   }
 
-  // Molette : elle zoome vers la souris (la page ne défile plus, inutile d'appuyer sur Ctrl).
+  // Molette : elle zoome vers la souris ; trackpad : pincer zoome, glisser à deux doigts déplace.
   useEffect(() => {
     const el = zone;
     if (!el) return;
     const surMolette = (e: WheelEvent) => {
       e.preventDefault();
+      const geste = lireMolette(e);
+      if (geste.type === "deplacer") return setVue((v) => ({ ...v, x: v.x - geste.dx, y: v.y - geste.dy }));
       const r = el.getBoundingClientRect();
-      zoomerVers(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
+      zoomerVers(geste.facteur, e.clientX - r.left, e.clientY - r.top);
     };
     el.addEventListener("wheel", surMolette, { passive: false });
     return () => el.removeEventListener("wheel", surMolette);

@@ -63,8 +63,8 @@ export function BoutonImagePion({ pion, ouvert, basculer }: { pion: Pion; ouvert
 }
 
 /**
- * Boutons d'un pion. `fiche` : bouton 📜 qui ouvre sa fiche (liste des réglages) ; `portrait` :
- * bouton 🖼 qui déplie le choix du portrait (panneau du pion, où il n'y a pas de pastille).
+ * Boutons d'un pion. `fiche` : bouton 📜 qui ouvre sa fiche (liste des réglages). Le choix du
+ * portrait s'ouvre d'un clic sur la pastille (réglages) ou sur le médaillon (panneau du pion).
  */
 export function ActionsPion(props: {
   pion: Pion;
@@ -74,7 +74,6 @@ export function ActionsPion(props: {
   changerExtension: (e: ExtensionPion) => void;
   repondre: (r: Reponse) => void;
   fiche?: boolean;
-  portrait?: boolean;
 }) {
   const { pion: p, nom, sceneId, extension, changerExtension, repondre } = props;
   const basculer = (e: Exclude<ExtensionPion, null>) => changerExtension(extension === e ? null : e);
@@ -121,18 +120,6 @@ export function ActionsPion(props: {
       {props.fiche && p.pnjId && (
         <button type="button" className="secondaire" title="Ouvrir sa fiche (ou clic sur le pion)" aria-label={`Fiche de ${nom}`} onClick={() => ouvrirFichePion(p.id)}>
           📜
-        </button>
-      )}
-      {props.portrait && (
-        <button
-          type="button"
-          className={extension === "portrait" ? "secondaire actif" : "secondaire"}
-          title="Choisir l'image du pion"
-          aria-label={`Image de ${nom}`}
-          aria-expanded={extension === "portrait"}
-          onClick={() => basculer("portrait")}
-        >
-          🖼️
         </button>
       )}
       {marqueurs}

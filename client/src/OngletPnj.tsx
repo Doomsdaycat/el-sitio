@@ -9,7 +9,7 @@ import type { Reponse } from "../../shared/messages.ts";
 import { CATEGORIES_PNJ, TAILLES_PNJ, type FichePnj } from "../../shared/pnj.ts";
 import { socket } from "./connexion.ts";
 import { ouvrirFichePion, preparerScene, useEtat } from "./etat.ts";
-import { DetailFichePnj, NomPionModifiable, PsPion } from "./FichePnjJeu.tsx";
+import { DetailFichePnj, NomPionModifiable, PresenterPnj, PsPion } from "./FichePnjJeu.tsx";
 import { avecEtiquettes, FiltresEtiquettes, MedaillonPnj } from "./GestionPnj.tsx";
 
 /** Pions d'une fiche, scène par scène (dans l'ordre des scènes). */
@@ -63,7 +63,7 @@ export function OngletPnj({ surAllerSurScene }: { surAllerSurScene: () => void }
         {fiches.length > 8 && (
           <input type="search" value={recherche} placeholder="Chercher (nom, étiquette)…" aria-label="Chercher un PNJ" onChange={(e) => setRecherche(e.target.value)} />
         )}
-        <FiltresEtiquettes fiches={fiches} actifs={filtresEtiquettes} changer={setFiltresEtiquettes} />
+        <FiltresEtiquettes fiches={fiches} actifs={filtresEtiquettes} changer={setFiltresEtiquettes} limite={5} />
         {visibles.map((f) => (
           <button
             key={f.id}
@@ -128,6 +128,7 @@ function FichePartie({ fiche, surAllerSurScene }: { fiche: FichePnj; surAllerSur
 
       <div className="corps-fiche-pnj-partie">
         <section className="fiche-pnj-jeu">
+          <PresenterPnj pionId={null} pnjId={fiche.id} />
           <DetailFichePnj fiche={fiche} pionId={null} />
         </section>
 

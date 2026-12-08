@@ -190,6 +190,22 @@ function SaisieEtiquettes(props: { valeur: string[]; changer: (v: string[]) => v
   );
 }
 
+/** Fiche prête à envoyer au serveur, ou le message d'erreur des compétences. */
+function versSaisie(b: Brouillon): SaisiePnj | string {
+  const competences = lireCompetences(b.competences);
+  if (typeof competences === "string") return competences;
+  return {
+    ...b,
+    ps: Number(b.ps || 0),
+    pv: b.pv === "" ? null : Number(b.pv),
+    armure: Number(b.armure || 0),
+    deplacement: Number(b.deplacement || 0),
+    ferocite: Number(b.ferocite || 1),
+    competences,
+    armes: b.armes.filter((a) => a.nom.trim() !== "").map((a) => ({ ...a, niveau: Number(a.niveau || 0) })),
+  };
+}
+
 /** Formulaire d'une fiche (nouvelle : `id` null). */
 function EditeurPnj(props: { id: string | null; depart: SaisiePnj; surFin: (id: string | null) => void }) {
   const [b, setB] = useState<Brouillon>(() => versBrouillon(props.depart));
@@ -197,29 +213,35 @@ function EditeurPnj(props: { id: string | null; depart: SaisiePnj; surFin: (id: 
   const [envoi, setEnvoi] = useState(false);
   const portraits = useEtat("portraits");
   const choixFichier = useRef<HTMLInputElement>(null);
+  // Modifications en cours d'une fiche existante : enregistrées d'office si l'éditeur se ferme
+  // autrement que par « Annuler » (Gestion fermée, autre fiche ouverte, ligne repliée).
+  const suivi = useRef({ b, modifie: false, termine: false });
+  suivi.current.b = b;
   const maj = (c: Partial<Brouillon>) => {
     setB((x) => ({ ...x, ...c }));
+    suivi.current.modifie = true;
     setErreur(null);
   };
   const { categorie } = b;
   const monstre = categorie === "monstre";
+  useEffect(
+    () => () => {
+      const { b: dernier, modifie, termine } = suivi.current;
+      if (props.id === null || !modifie || termine || dernier.nom.trim() === "") return;
+      const fiche = versSaisie(dernier);
+      if (typeof fiche !== "string") socket.emit("mj:pnj:enregistrer", { id: props.id, fiche }, () => undefined);
+    },
+    [], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   function enregistrer() {
-    const competences = lireCompetences(b.competences);
-    if (typeof competences === "string") return setErreur(competences);
-    const fiche: SaisiePnj = {
-      ...b,
-      ps: Number(b.ps || 0),
-      pv: b.pv === "" ? null : Number(b.pv),
-      armure: Number(b.armure || 0),
-      deplacement: Number(b.deplacement || 0),
-      ferocite: Number(b.ferocite || 1),
-      competences,
-      armes: b.armes.filter((a) => a.nom.trim() !== "").map((a) => ({ ...a, niveau: Number(a.niveau || 0) })),
-    };
+    const fiche = versSaisie(b);
+    if (typeof fiche === "string") return setErreur(fiche);
     socket.emit("mj:pnj:enregistrer", { id: props.id, fiche }, (r: Reponse) => {
-      if (r.ok) props.surFin(r.id ?? props.id);
-      else setErreur(r.erreur);
+      if (r.ok) {
+        suivi.current.termine = true;
+        props.surFin(r.id ?? props.id);
+      } else setErreur(r.erreur);
     });
   }
 
@@ -434,14 +456,24 @@ function EditeurPnj(props: { id: string | null; depart: SaisiePnj; surFin: (id: 
               variante="lien"
               confirmation="Confirmer : supprimer"
               aide="Supprimer cette fiche (les pions déjà posés restent, sans fiche)"
-              surConfirmer={() => socket.emit("mj:pnj:supprimer", { id: props.id! }, (r: Reponse) => (r.ok ? props.surFin(null) : setErreur(r.erreur)))}
+              surConfirmer={() => {
+                suivi.current.termine = true;
+                socket.emit("mj:pnj:supprimer", { id: props.id! }, (r: Reponse) => (r.ok ? props.surFin(null) : setErreur(r.erreur)));
+              }}
             >
               Supprimer
             </BoutonConfirmer>
           </>
         )}
         <span className="a-droite" />
-        <button type="button" className="lien" onClick={() => props.surFin(props.id)}>
+        <button
+          type="button"
+          className="lien"
+          onClick={() => {
+            suivi.current.termine = true;
+            props.surFin(props.id);
+          }}
+        >
           Annuler
         </button>
         <button type="submit" disabled={b.nom.trim() === ""}>
@@ -462,15 +494,24 @@ export function avecEtiquettes(f: FichePnj, etiquettes: string[]): boolean {
  * Les étiquettes existantes, chacune avec son nombre de fiches : un clic filtre la liste sur
  * cette étiquette (plusieurs se cumulent), « Tout afficher » enlève les filtres.
  */
-export function FiltresEtiquettes(props: { fiches: FichePnj[]; actifs: string[]; changer: (actifs: string[]) => void }) {
-  const etiquettes = toutesEtiquettes(props.fiches);
-  if (etiquettes.length === 0) return null;
+/**
+ * Filtres par étiquette : les plus utilisées d'abord. Au-delà de `limite`, les autres sont
+ * repliées derrière « +N » (une étiquette active reste toujours visible).
+ */
+export function FiltresEtiquettes(props: { fiches: FichePnj[]; actifs: string[]; changer: (actifs: string[]) => void; limite?: number }) {
+  const [toutes, setToutes] = useState(false);
+  const limite = props.limite ?? 8;
+  const comptees = toutesEtiquettes(props.fiches)
+    .map((e) => ({ e, nombre: props.fiches.filter((f) => avecEtiquettes(f, [e])).length }))
+    .sort((x, y) => y.nombre - x.nombre || x.e.localeCompare(y.e, "fr"));
+  if (comptees.length === 0) return null;
+  const visibles = toutes ? comptees : comptees.filter((c, i) => i < limite || props.actifs.includes(c.e));
+  const cachees = comptees.length - visibles.length;
   return (
     <div className="filtres-etiquettes" role="group" aria-label="Filtrer par étiquette">
       <span className="discret petit">🏷️ Étiquettes :</span>
-      {etiquettes.map((e) => {
+      {visibles.map(({ e, nombre }) => {
         const actif = props.actifs.includes(e);
-        const nombre = props.fiches.filter((f) => avecEtiquettes(f, [e])).length;
         return (
           <button
             key={e}
@@ -484,6 +525,11 @@ export function FiltresEtiquettes(props: { fiches: FichePnj[]; actifs: string[];
           </button>
         );
       })}
+      {(cachees > 0 || toutes) && comptees.length > limite && (
+        <button type="button" className="lien" aria-expanded={toutes} onClick={() => setToutes((t) => !t)}>
+          <Chevron petit ouvert={toutes} /> {toutes ? "Moins" : `${cachees} autre${cachees > 1 ? "s" : ""}`}
+        </button>
+      )}
       {props.actifs.length > 0 && (
         <button type="button" className="lien" onClick={() => props.changer([])}>
           Tout afficher

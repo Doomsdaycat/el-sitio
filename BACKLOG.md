@@ -9,10 +9,9 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 
 1. **Prochain** : séance test avec un cobaye, puis finitions de l'interface (R3) et « Voir en joueur ». → **v1**
 2. Création de personnage.
-3. Présentation d'un PNJ aux joueurs.
-4. Carte : horloge.
-5. Sorts, tables aléatoires.
-6. Habillage : parcours d'accueil, dés 3D.
+3. Carte : horloge.
+4. Sorts, tables aléatoires.
+5. Habillage : parcours d'accueil, dés 3D.
 
 ## Outillage
 
@@ -36,7 +35,6 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 | Plusieurs personnages par joueur, avec un personnage actif | à faire | Un joueur crée plusieurs fiches (remplaçant après une mort, compagnon d'armes, partie ponctuelle) et choisit lequel est actif : c'est lui qui a le pion dans les scènes, qui entre en combat et pour qui partent les jets en un clic. Les autres fiches restent visibles. Demande de revoir le lien « une fiche = un joueur » (pion, combat, jets « pour » un joueur). |
 | Création de personnage pas à pas | à faire | Famille, profession, âge, caractéristiques, compétences, équipement de départ, guidés étape par étape et calculés par l'outil. Après la fiche améliorée. |
 | Armes improvisées | à faire | Reste de « Attaques depuis la fiche » (faite en F4) : choisir une arme improvisée et attaquer avec. Données dans `regles/`. |
-| Présenter un PNJ aux joueurs | à faire | Le MJ choisit un PNJ dans sa liste : une fenêtre s'ouvre chez tous avec son illustration ou un GIF, son nom, et une petite musique. Va avec la bibliothèque de PNJ et les avatars. |
 | Export d'une partie avec ses fiches de PNJ | à faire | L'export d'une seule partie ne contient pas encore les fiches de la bibliothèque utilisées par ses pions. |
 | Sorts | à faire | Niveau de puissance, PV retirés automatiquement ; Démon : table des incidents magiques ; Dragon : les trois choix proposés. |
 | Tables aléatoires | en cours | Combat et voyage faits (terreur, blessures graves, incidents, incidents de voyage, chasse ; voir CLAUDE.md). Tables de création de PNJ faites (« PNJ au hasard »). Ensuite possibles : rencontres par région (à remplir par le MJ), tables de création de personnage. |
@@ -56,3 +54,4 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 | Bustes illustrés pour PNJ et joueurs | à faire | Générés avec un outil externe (Claude ne génère pas d'images), puis déposés comme avatars. |
 | Dés 3D animés lors d'un jet | plus tard | Le tirage reste fait par le serveur, l'animation montre le résultat reçu. Alourdit le chargement : à la fin. |
 | Lecteur de musique synchronisé | plus tard | Antoine utilise Kenku FM pour l'instant. |
+| Présentation d'un PNJ, V2 | plus tard | La V1 est faite (8 décembre). Idées gardées, pas de V2 pour l'instant (choix d'Antoine) : son de présentation (avec le lecteur de musique), illustration à part du portrait (buste, en pied), présenter à un seul joueur, phrase d'accroche préparée sur la fiche. |

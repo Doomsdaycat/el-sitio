@@ -1,0 +1,64 @@
+// Présentation d'un PNJ : fenêtre au centre de l'écran, chez tous, quand le MJ présente un PNJ
+// (portrait en grand, nom, phrase d'accroche). Chacun la ferme chez soi (clic à côté, ✕ ou Échap) ;
+// le MJ peut aussi la fermer chez tous. « Revoir » dans le journal la rouvre.
+
+import { useEffect } from "react";
+import type { Reponse } from "../../shared/messages.ts";
+import { urlImage } from "../../shared/scenes.ts";
+import { initiales } from "./CarteDessins.tsx";
+import { socket } from "./connexion.ts";
+import { montrerPresentation, useEtat } from "./etat.ts";
+
+export function Presentation({ estMj }: { estMj: boolean }) {
+  const p = useEtat("presentation");
+
+  useEffect(() => {
+    if (!p) return;
+    const touche = (e: KeyboardEvent) => {
+      if (e.key === "Escape") montrerPresentation(null);
+    };
+    window.addEventListener("keydown", touche);
+    return () => window.removeEventListener("keydown", touche);
+  }, [p]);
+
+  if (!p) return null;
+  const fermer = () => montrerPresentation(null);
+
+  return (
+    <div className="fond-presentation" onClick={fermer}>
+      <div
+        key={p.id}
+        className="presentation"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Présentation : ${p.nom}`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button type="button" className="secondaire fermer-presentation" title="Fermer (Échap)" aria-label="Fermer" onClick={fermer}>
+          ✕
+        </button>
+        {p.image ? (
+          <img className="portrait-presentation" src={urlImage(p.image)} alt={`Portrait de ${p.nom}`} />
+        ) : (
+          <span className="portrait-presentation sans-image" aria-hidden="true">
+            {initiales(p.nom)}
+          </span>
+        )}
+        <h2 className="nom-presentation">{p.nom}</h2>
+        {p.phrase && <p className="phrase-presentation">« {p.phrase} »</p>}
+        {estMj && (
+          <div className="actions-presentation">
+            <span className="discret petit">Les joueurs la ferment chez eux.</span>
+            <button
+              type="button"
+              className="secondaire"
+              onClick={() => socket.emit("mj:presentation:fermer", {}, (r: Reponse) => r.ok && fermer())}
+            >
+              Fermer chez tous
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

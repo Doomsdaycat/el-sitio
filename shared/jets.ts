@@ -96,7 +96,19 @@ export interface ResultatLibre {
   total: number;
 }
 
-export type Resultat = ResultatCompetence | ResultatLibre | ResultatTable;
+/** Le MJ présente un PNJ aux joueurs : portrait, nom et phrase d'accroche (rien de ses chiffres). */
+export interface ResultatPresentation {
+  type: "presentation";
+  nom: string;
+  /** Portrait (identifiant d'image), ou null : initiales. */
+  image: string | null;
+  phrase: string | null;
+}
+
+/** Longueur maximale de la phrase d'accroche d'une présentation. */
+export const PHRASE_PRESENTATION_MAX = 200;
+
+export type Resultat = ResultatCompetence | ResultatLibre | ResultatTable | ResultatPresentation;
 
 /** Une ligne du journal, telle que le serveur l'envoie. */
 export interface EntreeJournal {

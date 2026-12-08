@@ -5133,3 +5133,170 @@ button:hover > .chevron-depliant.petit {
   background: none;
 }
 
+
+/* ===== Présentation d'un PNJ (fenêtre chez tous) ===== */
+
+.fond-presentation {
+  position: fixed;
+  inset: 0;
+  z-index: var(--plan-bandeau);
+  display: grid;
+  place-items: center;
+  padding: var(--esp-6);
+  background: rgb(0 0 0 / 65%);
+  animation: apparition-fond 0.3s ease-out;
+}
+
+.presentation {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-5);
+  box-sizing: border-box;
+  max-width: min(52rem, 100%);
+  max-height: 100%;
+  padding: var(--esp-4) var(--esp-9) var(--esp-8);
+  overflow: auto;
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-l);
+  box-shadow: var(--ombre-flottante);
+  text-align: center;
+  animation: entree-presentation 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+
+/* Dans le flux, en haut à droite : l'image commence toujours sous la croix. */
+.fermer-presentation {
+  align-self: flex-end;
+  margin-right: calc(var(--esp-4) - var(--esp-9));
+}
+
+/* Hauteur fixe : une petite image (GIF) est agrandie, une grande réduite, sans déformation. */
+.portrait-presentation {
+  height: min(62vh, 34rem);
+  max-width: 100%;
+  border: 2px solid var(--accent);
+  border-radius: var(--arrondi-l);
+  object-fit: contain;
+}
+
+.portrait-presentation.sans-image {
+  display: grid;
+  place-items: center;
+  width: 12rem;
+  height: 12rem;
+  border-radius: 50%;
+  background: var(--fond);
+  color: var(--accent);
+  font-size: 3rem;
+  font-weight: bold;
+}
+
+.nom-presentation {
+  margin: 0;
+  color: var(--or-clair);
+  font-size: 2rem;
+  letter-spacing: 0.02em;
+}
+
+.phrase-presentation {
+  margin: 0;
+  font-style: italic;
+  font-size: var(--texte-l);
+}
+
+.actions-presentation {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-5);
+  margin-top: var(--esp-4);
+}
+
+.apercu-presentation {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-4);
+  margin-top: var(--esp-2);
+}
+
+.apercu-presentation .phrase-presentation {
+  font-size: var(--texte-s);
+}
+
+.apercu-presentation .medaillon-pnj {
+  flex: none;
+}
+
+@keyframes apparition-fond {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes entree-presentation {
+  from {
+    opacity: 0;
+    transform: scale(0.85) translateY(1rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fond-presentation,
+  .presentation {
+    animation: none;
+  }
+}
+
+.bouton-presenter {
+  align-self: flex-start;
+}
+
+.presenter-pnj {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+.presenter-pnj input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.boutons-presenter {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-5);
+}
+
+/* Médaillon du panneau d'un pion : un clic ouvre le choix du portrait. */
+.medaillon-cliquable {
+  position: relative;
+  flex: none;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.medaillon-cliquable:hover .medaillon-pnj,
+.medaillon-cliquable.actif .medaillon-pnj {
+  border-color: var(--accent);
+}
+
+.crayon-medaillon {
+  position: absolute;
+  right: calc(-1 * var(--esp-2));
+  bottom: calc(-1 * var(--esp-2));
+  font-size: var(--texte-xs);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.medaillon-cliquable:hover .crayon-medaillon,
+.medaillon-cliquable:focus-visible .crayon-medaillon,
+.medaillon-cliquable.actif .crayon-medaillon {
+  opacity: 1;
+}

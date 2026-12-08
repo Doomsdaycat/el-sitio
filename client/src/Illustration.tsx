@@ -1,6 +1,7 @@
 // Scène de type « Illustration » : image en grand, zoom et déplacement à la souris, brouillard
 // au pinceau ; pour le MJ, les réglages de l'illustration.
 
+import { lireMolette } from "./molette.ts";
 import { useEffect, useRef, useState } from "react";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import type { Reponse } from "../../shared/messages.ts";
@@ -191,7 +192,7 @@ export function Affichage(props: {
     return () => obs.disconnect();
   }, []);
 
-  // Molette : elle zoome vers la souris (la page ne défile plus, inutile d'appuyer sur Ctrl).
+  // Molette : elle zoome vers la souris ; trackpad : pincer zoome, glisser à deux doigts déplace.
   // Écouteur manuel pour pouvoir bloquer le défilement par défaut du navigateur.
   useEffect(() => {
     const el = zone.current;
@@ -199,8 +200,9 @@ export function Affichage(props: {
     const surMolette = (e: WheelEvent) => {
       e.preventDefault();
       const r = el.getBoundingClientRect();
-      const facteur = Math.exp(-e.deltaY * 0.0015);
-      setVue((v) => zoomerVers(v, v.zoom * facteur, e.clientX - r.left, e.clientY - r.top, r.width, r.height));
+      const geste = lireMolette(e);
+      if (geste.type === "deplacer") return setVue((v) => borner({ ...v, x: v.x - geste.dx, y: v.y - geste.dy }, r.width, r.height));
+      setVue((v) => zoomerVers(v, v.zoom * geste.facteur, e.clientX - r.left, e.clientY - r.top, r.width, r.height));
     };
     el.addEventListener("wheel", surMolette, { passive: false });
     return () => el.removeEventListener("wheel", surMolette);

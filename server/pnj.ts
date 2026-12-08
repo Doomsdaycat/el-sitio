@@ -4,7 +4,7 @@
 
 import { randomBytes, randomInt } from "node:crypto";
 import type { Reponse } from "../shared/messages.ts";
-import { ErreurPnj, ficheDuPion, fichePnjVide, lireFichePnj, PNJ_MAX, type FichePnj } from "../shared/pnj.ts";
+import { ajouterEtiquette, ErreurPnj, ETIQUETTE_MODELE, ficheDuPion, fichePnjVide, lireFichePnj, PNJ_MAX, type FichePnj } from "../shared/pnj.ts";
 import { ligneDuDe, type CleTable } from "../shared/tables.ts";
 import { base } from "./base.ts";
 import { salleMj } from "./salles.ts";
@@ -237,12 +237,10 @@ export function brancherPnj(io: Io, socket: SocketBrumeland, partieId: number): 
         for (const f of lues) {
           const existant = parNom.get(f.nom.toLowerCase());
           const id = existant?.id ?? nouvelId();
-          // Un portrait et des étiquettes déjà choisis sont gardés si le fichier n'en a pas.
-          ecrire(id, {
-            ...f,
-            image: f.image ?? existant?.image ?? null,
-            etiquettes: f.etiquettes.length > 0 ? f.etiquettes : (existant?.etiquettes ?? []),
-          });
+          // Un portrait et des étiquettes déjà choisis sont gardés si le fichier n'en a pas ; une
+          // fiche importée est un modèle (étiquette « modèle » d'office).
+          const etiquettes = f.etiquettes.length > 0 ? f.etiquettes : (existant?.etiquettes ?? []);
+          ecrire(id, { ...f, image: f.image ?? existant?.image ?? null, etiquettes: ajouterEtiquette(etiquettes, ETIQUETTE_MODELE) });
           ids.push(id);
         }
         base.exec("COMMIT");

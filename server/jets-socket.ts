@@ -18,6 +18,7 @@ import {
   formuleDegats,
   joueurConcerne,
   LIBELLE_MAX,
+  PHRASE_PRESENTATION_MAX,
   oppositionPermetDeForcer,
   peutForcer,
   peutForcerPar,
@@ -48,7 +49,7 @@ import { enregistrerFiche, lireFiche } from "./fiches.ts";
 import { etatSelonPs } from "./scenes.ts";
 import { listerParticipants } from "./partie.ts";
 import { salleJoueurs, salleMj, sallePartie } from "./salles.ts";
-import { proteger as protegerAction, type Io, type SocketBrumeland } from "./socket.ts";
+import { nettoyerTexte, proteger as protegerAction, type Io, type SocketBrumeland } from "./socket.ts";
 
 
 /** Envoie un jet à chacun, dans la version qu'il a le droit de voir. */
@@ -466,6 +467,52 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       const resultat = tirer();
       if (typeof resultat === "string") return { ok: false, erreur: resultat };
       enregistrerEtDiffuser(table.nom, d?.secret === true, resultat, pour);
+      return { ok: true };
+    }),
+  );
+
+  // Présenter un PNJ aux joueurs : une ligne dans le journal (qu'un retardataire retrouve) et une
+  // fenêtre chez tous, envoyée une seule fois (pas renvoyée à qui arrive ensuite).
+  socket.on(
+    "mj:presenter",
+    proteger((d: Parameters<MessagesClient["mj:presenter"]>[0]) => {
+      if (!estMj()) return { ok: false, erreur: "Seul le Meneur de jeu présente un PNJ." };
+      let nom: string;
+      let image: string | null;
+      if (typeof d?.pionId === "string") {
+        const pion = base
+          .prepare("SELECT nom, image, pnj_id AS pnjId FROM pion WHERE partie_id = ? AND id = ? AND type = 'pnj'")
+          .get(partieId, d.pionId) as { nom: string; image: string | null; pnjId: string | null } | undefined;
+        if (!pion) throw new ErreurPnj("Ce pion n'existe plus.");
+        nom = pion.nom;
+        image = pion.image ?? lirePnj(pion.pnjId)?.image ?? null;
+      } else {
+        const fiche = lirePnj(d?.pnjId);
+        if (!fiche) throw new ErreurPnj("Ce PNJ n'est plus dans la bibliothèque.");
+        nom = fiche.nom;
+        image = fiche.image;
+      }
+      const phrase = nettoyerTexte(d?.phrase).slice(0, PHRASE_PRESENTATION_MAX) || null;
+      const entree = enregistrerJet({
+        partieId,
+        auteurId: moi().id,
+        auteurNom: moi().nom ?? "Meneur de jeu",
+        auteurRole: moi().role,
+        libelle: `présente ${nom}`.slice(0, LIBELLE_MAX),
+        secret: false,
+        resultat: { type: "presentation", nom, image, phrase },
+      });
+      diffuserEntree(io, partieId, entree);
+      io.to(sallePartie(partieId)).emit("presentation", { id: entree.id, nom, image, phrase });
+      return { ok: true };
+    }),
+  );
+
+  socket.on(
+    "mj:presentation:fermer",
+    proteger(() => {
+      if (!estMj()) return { ok: false, erreur: "Seul le Meneur de jeu ferme la présentation chez tous." };
+      io.to(sallePartie(partieId)).emit("presentation:fermer");
       return { ok: true };
     }),
   );
