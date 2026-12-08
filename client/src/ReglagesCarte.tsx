@@ -128,7 +128,7 @@ export function ReglagesMj(props: {
       aria-expanded={choixMarqueurs === p.id}
       onClick={() => setChoixMarqueurs((c) => (c === p.id ? null : p.id))}
     >
-      🏷
+      🌀
     </button>
   );
   const listeMarqueurs = (p: Pion) =>
@@ -279,7 +279,7 @@ export function ReglagesMj(props: {
                         aria-label={p.cache ? `Révéler ${p.nom}` : `Cacher ${p.nom}`}
                         onClick={() => modifierPion(p.id, { cache: !p.cache })}
                       >
-                        {p.cache ? "🙈" : "👁"}
+                        🙈
                       </button>
                       <button
                         type="button"
@@ -421,7 +421,8 @@ export function ReglagesMj(props: {
                     <Bascule petit actif={ajouterCache} aide="Les pions ne sont pas envoyés aux joueurs tant que tu ne les révèles pas" surChangement={setAjouterCache}>
                       🙈 Cachés
                     </Bascule>
-                    <button type="submit" className="secondaire" disabled={pnjChoisi === ""}>
+                    {/* Vert plein (bouton principal) dès qu'un PNJ est choisi. */}
+                    <button type="submit" className={pnjChoisi === "" ? "secondaire" : undefined} disabled={pnjChoisi === ""}>
                       Placer
                     </button>
                   </div>

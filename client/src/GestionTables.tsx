@@ -1,6 +1,8 @@
 // Onglet « Tables » de Gestion (MJ) : remplir les tables aléatoires, à la main ou par un fichier.
 // Le texte vient du livre : il reste dans la base du serveur, jamais dans le dépôt.
 
+import { Chevron } from "./Chevron.tsx";
+import { ZoneTexte } from "./ZoneTexte.tsx";
 import { useRef, useState } from "react";
 import type { Reponse } from "../../shared/messages.ts";
 import { ecrireTable, GROUPES_TABLES, type TableAleatoire } from "../../shared/tables.ts";
@@ -27,15 +29,16 @@ function Table({ table }: { table: TableAleatoire }) {
   return (
     <details className="table-aleatoire">
       <summary>
+        <Chevron />
         <strong>{table.nom}</strong> <span className="discret">· D{table.faces}</span>
         <span className={table.lignes.length > 0 ? "etiquette ok a-droite" : "etiquette attente a-droite"}>
           {table.lignes.length > 0 ? `${table.lignes.length} ligne${table.lignes.length > 1 ? "s" : ""}` : "vide"}
         </span>
       </summary>
-      <textarea
+      <ZoneTexte
         className="texte-table"
+        hauteur={200}
         value={affiche}
-        rows={Math.min(22, Math.max(8, affiche.split("\n").length + 1))}
         spellCheck={false}
         aria-label={`Texte de la table ${table.nom}`}
         placeholder={`1 Titre : effet\n2-3 Titre : effet\n…\n${table.faces} Titre : effet`}

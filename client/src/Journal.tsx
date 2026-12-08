@@ -1,5 +1,6 @@
 // Journal partagé des jets de dés, du plus récent au plus ancien.
 
+import { Chevron } from "./Chevron.tsx";
 import { useEffect, useRef, useState } from "react";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import {
@@ -108,7 +109,7 @@ function EffetTable({ texte }: { texte: string }) {
       <p className={reduit ? "texte-table-tiree reduit" : "texte-table-tiree"}>{texte}</p>
       {long && (
         <button type="button" className="lien" aria-expanded={!reduit} onClick={() => setReduit((x) => !x)}>
-          {reduit ? "Lire tout ▾" : "Réduire ▴"}
+          <Chevron petit ouvert={!reduit} /> {reduit ? "Lire tout" : "Réduire"}
         </button>
       )}
     </div>

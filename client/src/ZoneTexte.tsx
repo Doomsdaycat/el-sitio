@@ -1,5 +1,6 @@
 // Zone de texte qui grandit avec le texte, poignée sur toute la largeur du bas (fiches de
-// personnage, éditeur de PNJ).
+// personnage, éditeur de PNJ, tables aléatoires). Le design system l'impose pour tout texte sur
+// plusieurs lignes (composants.md, « Champs »).
 
 import { useEffect, useRef, useState, type PointerEvent, type TextareaHTMLAttributes } from "react";
 

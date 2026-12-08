@@ -2453,21 +2453,16 @@ button.nom-depliable {
   border-radius: 0;
 }
 
-.nom-depliable .chevron {
-  display: inline-grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 1.6rem;
-  height: 1.6rem;
-  margin-left: auto;
-  font-size: var(--texte-l);
-  line-height: 1;
-  border-radius: var(--arrondi-s);
+/* Chevron à gauche du nom ; une ligne sans détail garde sa place vide (noms alignés). */
+.nom-depliable .chevron-depliant,
+.nom-participant .place-chevron {
+  align-self: center;
+  margin-left: calc(-1 * var(--esp-2));
 }
 
-.nom-depliable:hover .chevron {
-  color: var(--texte);
-  background: var(--bordure);
+.nom-participant .place-chevron {
+  flex-shrink: 0;
+  width: 1.75rem;
 }
 
 /* Détail d'un combattant : une ligne sous la sienne, sans en-têtes (PS, déplacement, réaction). */
@@ -3472,6 +3467,15 @@ h3.gestion-entete {
   right: calc(var(--esp-9) + 8px);
   z-index: 1;
   padding: var(--esp-2) var(--esp-5);
+  /* Fond plein et halo de la couleur de la fenêtre : ce qui défile s'efface avant de la toucher. */
+  background: var(--fond);
+  box-shadow:
+    0 0 0 var(--esp-3) var(--fond),
+    0 0 var(--esp-6) var(--esp-5) var(--fond);
+}
+
+button.secondaire.fermer-gestion:hover {
+  background: var(--fond-carte);
 }
 
 .gestion-contenu > .carte,
@@ -3720,9 +3724,9 @@ button.bouton-menu-scenes {
   margin-right: 0;
 }
 
-.bouton-menu-scenes .chevron {
-  font-size: var(--texte-l);
-  color: var(--discret);
+.bouton-menu-scenes .chevron-depliant {
+  width: 1.5rem;
+  height: 1.5rem;
 }
 
 .statut-scene {
@@ -3882,12 +3886,6 @@ button.titre-bloc {
   background: none;
   border: none;
   border-radius: 0;
-}
-
-.fleche-bloc {
-  width: 1rem;
-  color: var(--accent);
-  font-size: var(--texte-m);
 }
 
 .bloc-panneau.ouvert > .titre-bloc {
@@ -4542,18 +4540,23 @@ button.bascule.danger.allume {
 
 .table-aleatoire > summary {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--esp-3);
   cursor: pointer;
+  list-style: none;
+}
+
+.table-aleatoire > summary::-webkit-details-marker {
+  display: none;
+}
+
+.table-aleatoire > .zone-texte {
+  margin-top: var(--esp-4);
 }
 
 .texte-table {
-  width: 100%;
-  box-sizing: border-box;
-  margin-top: var(--esp-4);
   font-size: var(--texte-s);
   line-height: 1.4;
-  resize: vertical;
 }
 
 .actions-table {
@@ -4699,10 +4702,6 @@ button.retirer-etiquette {
   color: inherit;
   background: none;
   border: none;
-}
-
-.ligne-pnj .chevron {
-  margin-left: auto;
 }
 
 .medaillon-pnj {
@@ -5000,4 +4999,54 @@ input.saisie-nom-pion {
 .actions-pnj-jeu.compact button {
   padding: var(--esp-1) var(--esp-4);
   font-size: var(--texte-s);
+}
+
+/* Flèche de dépliage (Chevron.tsx) : petit carré qui s'éclaire au survol de sa ligne. */
+.chevron-depliant {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--discret);
+  border-radius: var(--arrondi-s);
+  transition:
+    background 0.12s,
+    color 0.12s;
+}
+
+.chevron-depliant svg {
+  transition: transform 0.15s ease;
+}
+
+.chevron-depliant.ouvert svg {
+  transform: rotate(90deg);
+}
+
+button:hover > .chevron-depliant,
+summary:hover > .chevron-depliant {
+  color: var(--texte);
+  background: var(--bordure);
+}
+
+details[open] > summary > .chevron-depliant svg {
+  transform: rotate(90deg);
+}
+
+/* À la suite d'un texte : pas de carré, aligné sur la ligne. */
+.chevron-depliant.petit {
+  display: inline-block;
+  width: auto;
+  height: auto;
+  vertical-align: -0.1em;
+  color: inherit;
+}
+
+button:hover > .chevron-depliant.petit {
+  background: none;
+}
+
+/* Bloc ouvert du panneau de réglages : la flèche prend l'accent, comme le titre. */
+.bloc-panneau.ouvert > .titre-bloc .chevron-depliant {
+  color: var(--accent);
 }

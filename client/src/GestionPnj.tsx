@@ -23,6 +23,7 @@ import { COULEUR_PNJ } from "../../shared/carte.ts";
 import { AVATAR_TAILLE_MAX } from "../../shared/fiche.ts";
 import { FORMATS_IMAGE, urlImage } from "../../shared/scenes.ts";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
+import { Chevron } from "./Chevron.tsx";
 import { initiales } from "./CarteDessins.tsx";
 import { jeton, socket } from "./connexion.ts";
 import { editerPnj, useEtat } from "./etat.ts";
@@ -639,6 +640,7 @@ export function GestionPnj() {
                 return (
                   <li key={f.id} data-pnj={f.id} className={ouvert ? "ouvert" : undefined}>
                     <button type="button" className="ligne-pnj" aria-expanded={ouvert} onClick={() => editerPnj(ouvert ? null : f.id)}>
+                      <Chevron ouvert={ouvert} />
                       <MedaillonPnj nom={f.nom} image={f.image} />
                       <span className="nom-pnj">{f.nom}</span>
                       {f.etiquettes.map((e) => (
@@ -647,9 +649,6 @@ export function GestionPnj() {
                         </span>
                       ))}
                       <span className="discret petit">{resumePnj(f)}</span>
-                      <span className="discret chevron" aria-hidden="true">
-                        {ouvert ? "▴" : "▾"}
-                      </span>
                     </button>
                     {ouvert && <EditeurPnj key={f.id} id={f.id} depart={saisieDe(f)} surFin={() => editerPnj(null)} />}
                   </li>

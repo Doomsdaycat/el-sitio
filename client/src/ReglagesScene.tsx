@@ -2,6 +2,7 @@
 // Il réunit tout ce qui règle une scène : nom, type, image et suppression (bloc « Scène »), puis
 // les blocs propres au type de scène (brouillard, grille, pions…). Un seul bloc ouvert à la fois.
 
+import { Chevron } from "./Chevron.tsx";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import type { Reponse } from "../../shared/messages.ts";
@@ -22,9 +23,7 @@ export function BlocReglages({ titre, children }: { titre: string; children: Rea
   return (
     <section className={estOuvert ? "bloc-panneau ouvert" : "bloc-panneau"}>
       <button type="button" className="titre-bloc" aria-expanded={estOuvert} onClick={() => basculer(titre)}>
-        <span className="fleche-bloc" aria-hidden="true">
-          {estOuvert ? "▾" : "▸"}
-        </span>
+        <Chevron ouvert={estOuvert} />
         {titre}
       </button>
       {estOuvert && <div className="bloc-panneau-contenu">{children}</div>}

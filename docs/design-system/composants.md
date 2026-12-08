@@ -66,11 +66,37 @@ mort (danger). La classe propre à chaque encadré ne garde que sa disposition (
 `var(--esp-3) var(--esp-4)`, contour accent au focus. Les champs de nombre (`.champ-nombre`)
 sont centrés, en chiffres de largeur fixe.
 
+**Texte sur plusieurs lignes : toujours `client/src/ZoneTexte.tsx`**, jamais un `<textarea>` nu
+(choix d'Antoine du 8 décembre 2026). La zone grandit avec le texte et se tire vers le bas par une
+poignée sur toute la largeur. `hauteur` donne la hauteur de départ en pixels (120 par défaut).
+Utilisée dans la fiche de personnage, l'éditeur de PNJ et les tables aléatoires.
+
 ## Listes
 
 Les listes (invitations, scènes, pions, présents, combat, journal) partagent la même structure :
 une ligne par élément, nom à gauche, actions à droite, séparateur `--bordure`. À regrouper sous
 une classe `.liste` + `.ligne` pour l'écart et la séparation.
+
+## Dépliants
+
+Une seule flèche pour déplier et replier, à la manière de Notion : composant
+`client/src/Chevron.tsx` (classe `.chevron-depliant`). Chevron fin dessiné (SVG, trait 2,5),
+tourné vers la droite quand c'est fermé, vers le bas quand c'est ouvert, rotation animée.
+Jamais de caractères ▾ ▴ ▸.
+
+**Toujours à gauche** de ce qui se déplie (choix d'Antoine du 8 décembre 2026), sauf le chevron
+de menu. Dans une liste où certaines lignes ne se déplient pas (combat), elles gardent une place
+vide de la même largeur (`.place-chevron`) pour que les noms restent alignés.
+
+- **Normal** (`<Chevron ouvert={…} />`) : dans un carré de 1,75 rem, arrondi `--arrondi-s`,
+  couleur `--discret`, qui prend le fond `--bordure` et la couleur `--texte` au survol de sa
+  ligne. Lignes dépliables (PNJ de Gestion, combattants), blocs des réglages de la scène
+  (accent quand le bloc est ouvert), tables aléatoires (`<details>` : l'ouverture suit `[open]`,
+  marqueur du navigateur masqué).
+- **Petit** (`<Chevron petit ouvert={…} />`) : sans carré, juste avant le texte d'un lien
+  (« › Options », « › Lire tout »).
+- **Menu** (`<Chevron menu />`) : toujours vers le bas, **à droite** du nom, pour un bouton
+  qui ouvre une liste (menu des scènes), comme dans Notion.
 
 ## Ascenseurs
 

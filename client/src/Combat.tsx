@@ -1,6 +1,7 @@
 // Panneau Combat : ordre d'initiative du round, tour en cours, actions (j'ai joué, attendre,
 // course, réaction), et pour le MJ la préparation des participants et le tirage.
 
+import { Chevron } from "./Chevron.tsx";
 import { useState, type FormEvent } from "react";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import {
@@ -342,11 +343,15 @@ function Ordre(props: { combat: DonneesCombat; moiId: number; estMj: boolean; em
                   title={ouverte ? "Replier" : "Détails : santé, déplacement…"}
                   onClick={() => setDeplie(ouverte ? null : `${carte.valeur}`)}
                 >
+                  <Chevron ouvert={ouverte} />
                   {contenuNom}
-                  <span className="discret chevron" aria-hidden="true">{ouverte ? "▴" : "▾"}</span>
                 </button>
               ) : (
-                <span className="nom-participant">{contenuNom}</span>
+                <span className="nom-participant">
+                  {/* Place du chevron, pour que les noms restent alignés. */}
+                  <span className="place-chevron" aria-hidden="true" />
+                  {contenuNom}
+                </span>
               )}
             </div>
             {ouverte && (

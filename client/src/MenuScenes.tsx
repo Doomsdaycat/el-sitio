@@ -2,6 +2,7 @@
 // Il liste les scènes (vignette, type, « montrée ») ; en choisir une l'ouvre en préparation
 // (les joueurs ne la voient pas tant qu'elle n'est pas montrée) ; choisir la scène montrée y revient.
 
+import { Chevron } from "./Chevron.tsx";
 import { useEffect, useRef, useState } from "react";
 import { urlImage } from "../../shared/scenes.ts";
 import { ouvrirGestion, preparerScene, useEtat } from "./etat.ts";
@@ -59,9 +60,7 @@ export function MenuScenes({ afficheeId }: { afficheeId: string | null }) {
         onClick={() => setOuvert((o) => !o)}
       >
         <span className="scene-titre">{affichee ? affichee.nom : "Choisir une scène"}</span>
-        <span className="chevron" aria-hidden="true">
-          ▾
-        </span>
+        <Chevron menu />
       </button>
       {affichee && (
         <span className={montree ? "statut-scene montree" : "statut-scene"}>

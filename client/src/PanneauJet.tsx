@@ -4,6 +4,7 @@
 // repliées, celles qui sont actives restent rappelées en bref.
 // Le navigateur n'invente aucun résultat : il envoie la demande, le serveur lance.
 
+import { Chevron } from "./Chevron.tsx";
 import { useState, type FormEvent } from "react";
 import {
   BONUS_MAX,
@@ -183,7 +184,7 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
         {/* Un joueur en jet libre n'a pas d'options : pas de bouton. */}
         {(estMj || mode === "competence") && (
           <button type="button" className="lien bouton-options" aria-expanded={options} onClick={() => setOptions((o) => !o)}>
-            {options ? "Masquer les options ▴" : "Options ▾"}
+            <Chevron petit ouvert={options} /> {options ? "Masquer les options" : "Options"}
             {!options && rappel.length > 0 && <span className="rappel-options"> · {rappel.join(" · ")}</span>}
           </button>
         )}
