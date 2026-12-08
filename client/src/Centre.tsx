@@ -1,12 +1,13 @@
-// Zone centrale : deux onglets, « Scène » et « Personnages ».
+// Zone centrale : onglets « Scène », « Personnages » et, pour le MJ, « PNJ » (PNJ de la partie).
 // Quand le MJ montre une nouvelle scène, tout le monde passe sur l'onglet Scène.
 
 import { useEffect, useRef, useState } from "react";
 import { useEtat } from "./etat.ts";
 import { Fiches } from "./Fiches.tsx";
+import { OngletPnj } from "./OngletPnj.tsx";
 import { Scene } from "./Scene.tsx";
 
-type Onglet = "scene" | "personnages";
+type Onglet = "scene" | "personnages" | "pnj";
 
 export function Centre({ moiId, estMj }: { moiId: number; estMj: boolean }) {
   const scene = useEtat("scene");
@@ -43,8 +44,11 @@ export function Centre({ moiId, estMj }: { moiId: number; estMj: boolean }) {
       <div className="onglets onglets-centre" role="tablist">
         {bouton("scene", "Scène", sceneMontree !== null)}
         {bouton("personnages", "Personnages", false)}
+        {estMj && bouton("pnj", "PNJ", false)}
       </div>
-      {onglet === "scene" ? <Scene estMj={estMj} moiId={moiId} /> : <Fiches moiId={moiId} estMj={estMj} />}
+      {onglet === "scene" && <Scene estMj={estMj} moiId={moiId} />}
+      {onglet === "personnages" && <Fiches moiId={moiId} estMj={estMj} />}
+      {onglet === "pnj" && estMj && <OngletPnj surAllerSurScene={() => setOnglet("scene")} />}
     </section>
   );
 }

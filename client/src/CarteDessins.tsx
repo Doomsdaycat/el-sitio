@@ -346,6 +346,8 @@ export function PionCarte(props: {
   survole: boolean;
   surSurvol: (survole: boolean) => void;
   surErreur: (e: string | null) => void;
+  /** MJ : un clic (sans glisser) sur un pion de PNJ ouvre sa fiche. */
+  surClic?: () => void;
 }) {
   const { pion, nom, grille, echelle, deplacable, deplacementMax, limiteRound, actif, revele, surErreur } = props;
   const contenu = useRef<Konva.Group>(null);
@@ -441,6 +443,11 @@ export function PionCarte(props: {
           const stage = e.target.getStage();
           if (stage) stage.container().style.cursor = "";
           props.surSurvol(false);
+        }}
+        onClick={(e) => {
+          if (!props.surClic || e.evt.button !== 0) return;
+          e.cancelBubble = true;
+          props.surClic();
         }}
         onDragStart={(e) => {
           e.cancelBubble = true;

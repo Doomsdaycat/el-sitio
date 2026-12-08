@@ -18,6 +18,7 @@
      14. Scène : menu des scènes (MJ), dans la barre de la scène
      15. Scène : panneau « Réglages de la scène », à droite de la scène (il la rétrécit)
      16. Hauteurs de la colonne de gauche (en dernier : elle corrige les sections précédentes)
+     17. PNJ : bibliothèque (Gestion › PNJ), fiche d'un pion à côté de la carte, détail en combat
 
    L'ordre des sections compte : une règle placée plus bas l'emporte à précision égale. Les
    sections ne sont donc pas déplacées ; une nouvelle règle va dans la section de sa zone. */
@@ -89,6 +90,12 @@ body {
   max-width: 110rem;
   margin: 0 auto;
   padding: var(--esp-5) var(--esp-6);
+}
+
+/* À la table, toute la largeur de l'écran : la colonne de droite garde sa largeur, la scène
+   prend le reste. */
+.page.a-la-table {
+  max-width: none;
 }
 
 h2 {
@@ -285,7 +292,11 @@ button.danger {
 .navigation button,
 .avertissement-combat button:not(.lien),
 .jets-mort button:not(.lien),
-.barre-options button {
+.barre-options button,
+.barre-pnj button,
+.actions-pnj-jeu button,
+.competences-pnj button,
+.bloc-pnj > button.secondaire {
   padding: var(--esp-2) var(--esp-5);
 }
 
@@ -3356,33 +3367,107 @@ button.bouton-gestion.actif {
   border-color: var(--accent);
 }
 
-/* Panneau Gestion : glisse par-dessus la droite de l'écran, la table reste visible. */
-.gestion {
+/* Gestion : grande fenêtre au centre (façon réglages de Notion) sur un fond assombri ;
+   menu des rubriques à gauche, page de la rubrique à droite (elle défile seule). */
+.fond-gestion {
   position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   z-index: var(--plan-panneau);
-  width: min(34rem, 100vw);
-  overflow-y: auto;
-  padding: var(--esp-6) var(--esp-7) var(--esp-9);
-  background: var(--fond);
-  border-left: 1px solid var(--bordure);
-  box-shadow: -12px 0 32px rgb(0 0 0 / 40%);
-  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 55%);
 }
 
-.gestion-entete {
+.gestion {
+  position: relative;
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  width: calc(100vw - 3rem);
+  height: calc(100dvh - 3rem);
+  overflow: hidden;
+  background: var(--fond);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-l);
+  box-shadow: var(--ombre-flottante);
+}
+
+.menu-gestion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-6);
+  overflow-y: auto;
+  padding: var(--esp-6) var(--esp-4);
+  background: var(--fond-carte);
+  border-right: 1px solid var(--bordure);
+}
+
+.titre-menu-gestion {
+  margin: 0;
+  padding: 0 var(--esp-4);
+  font-size: var(--texte-l);
+}
+
+.groupe-gestion {
+  display: grid;
+  gap: var(--esp-1);
+}
+
+.titre-groupe-gestion {
+  padding: 0 var(--esp-4) var(--esp-2);
+  font-size: var(--texte-xs);
+  font-weight: 600;
+  color: var(--discret);
+}
+
+button.entree-gestion {
   display: flex;
   align-items: center;
+  gap: var(--esp-4);
+  width: 100%;
+  padding: var(--esp-3) var(--esp-4);
+  text-align: left;
+  color: var(--discret);
+  background: transparent;
+  border: none;
+  border-radius: var(--arrondi-m);
 }
 
-.gestion-entete h2 {
-  margin: 0;
+button.entree-gestion:hover {
+  color: var(--texte);
+  background: var(--accent-voile-leger);
 }
 
+button.entree-gestion.actif {
+  color: var(--texte);
+  background: var(--accent-voile);
+}
+
+.icone-entree {
+  width: 1.4rem;
+  text-align: center;
+}
+
+/* Le haut de la page laisse la place à la croix : le titre de la rubrique vient dessous. */
+.page-gestion {
+  overflow-y: auto;
+  padding: calc(var(--esp-9) + var(--esp-6)) var(--esp-9) var(--esp-9);
+}
+
+h3.gestion-entete {
+  margin: 0 0 var(--esp-6);
+  padding-bottom: var(--esp-5);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: var(--texte-xl);
+  border-bottom: 1px solid var(--bordure);
+}
+
+/* Croix en haut à droite de la fenêtre, au-dessus de la page (qui défile dessous), alignée
+   sur le bord droit du contenu : marge de la page + ascenseur (8 px, `.defile`). */
 .fermer-gestion {
-  margin-left: auto;
+  position: absolute;
+  top: var(--esp-6);
+  right: calc(var(--esp-9) + 8px);
+  z-index: 1;
   padding: var(--esp-2) var(--esp-5);
 }
 
@@ -3817,6 +3902,7 @@ button.titre-bloc {
 
 .liste-pions-panneau li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--esp-4);
   padding: var(--esp-2) 0;
@@ -3878,9 +3964,11 @@ button.marqueur.actif {
 .vignettes-pion {
   display: grid;
   grid-template-columns: repeat(auto-fill, 3rem);
-  gap: var(--esp-2);
+  gap: var(--esp-3);
   max-height: 10rem;
   overflow-y: auto;
+  /* Place pour le liseré du portrait choisi (sinon coupé par le défilement). */
+  padding: var(--esp-2);
 }
 
 button.vignette-pion {
@@ -3930,13 +4018,32 @@ button.vignette-pion.ajouter:not(:disabled):hover {
   border-radius: 50%;
 }
 
+/* Pastille ou portrait d'un pion de PNJ (réglages de la scène) : un clic ouvre le choix d'image. */
+button.bouton-image-pion {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+  background: none;
+  border: 1px dashed transparent;
+  border-radius: 50%;
+}
+
+button.bouton-image-pion:hover,
+button.bouton-image-pion.actif {
+  border-color: var(--accent);
+}
+
 .pastille-couleur.vide {
   background: transparent;
   border-style: dashed;
 }
 
 .liste-pions-panneau .nom-pion {
-  flex: 1;
+  /* Le nom garde de la place : faute de largeur, les boutons passent à la ligne. */
+  flex: 1 1 7rem;
   min-width: 0;
   display: flex;
   flex-wrap: wrap;
@@ -3954,6 +4061,7 @@ button.vignette-pion.ajouter:not(:disabled):hover {
   display: inline-flex;
   gap: var(--esp-2);
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 .actions-pion button {
@@ -4030,6 +4138,145 @@ button.vignette-pion.ajouter:not(:disabled):hover {
 .centre > .fiches {
   overflow-y: auto;
   padding-right: var(--esp-4);
+}
+
+/* Onglet PNJ (MJ) : liste des PNJ de la partie à gauche, fiche et pions à droite ; chaque
+   colonne défile seule. */
+.centre > .onglet-pnj {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.onglet-pnj {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  gap: var(--esp-6);
+}
+
+.onglet-pnj.vide {
+  display: block;
+  max-width: 44rem;
+}
+
+.liste-pnj-partie {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: var(--esp-3);
+  border-right: 1px solid var(--bordure);
+}
+
+.liste-pnj-partie input[type="search"] {
+  margin-bottom: var(--esp-3);
+}
+
+button.entree-pnj-partie {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-4);
+  width: 100%;
+  padding: var(--esp-3) var(--esp-4);
+  text-align: left;
+  white-space: normal;
+  color: var(--texte);
+  background: transparent;
+  border: none;
+  border-radius: var(--arrondi-m);
+}
+
+button.entree-pnj-partie:hover {
+  background: var(--accent-voile-leger);
+}
+
+button.entree-pnj-partie.actif {
+  background: var(--accent-voile);
+}
+
+.texte-entree-pnj {
+  display: grid;
+  min-width: 0;
+}
+
+.fiche-pnj-partie {
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: var(--esp-4);
+}
+
+.entete-fiche-pnj-partie {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-5);
+  padding-bottom: var(--esp-5);
+  margin-bottom: var(--esp-5);
+  border-bottom: 1px solid var(--bordure);
+}
+
+.entete-fiche-pnj-partie h3 {
+  margin: 0;
+}
+
+.etiquettes-pnj {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+  margin-top: var(--esp-2);
+}
+
+/* Fiche et pions côte à côte quand la place le permet, l'un sous l'autre sinon. */
+.corps-fiche-pnj-partie {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: var(--esp-6) var(--esp-9);
+  align-items: start;
+}
+
+.pions-pnj-partie {
+  display: grid;
+  gap: var(--esp-5);
+}
+
+.pions-pnj-partie h4 {
+  margin: 0;
+}
+
+.scene-pions-pnj ul {
+  display: grid;
+  gap: var(--esp-3);
+  margin: var(--esp-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scene-pions-pnj li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3) var(--esp-5);
+  padding: var(--esp-3) var(--esp-4);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-m);
+}
+
+.scene-pions-pnj li.mort {
+  opacity: 0.7;
+}
+
+.nom-pion-partie {
+  display: flex;
+  flex: 1 1 8rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3);
+  min-width: 0;
+  font-weight: 600;
+}
+
+.scene-pions-pnj li > button {
+  padding: var(--esp-2) var(--esp-4);
+  font-size: var(--texte-s);
 }
 
 .centre > .scene {
@@ -4312,4 +4559,413 @@ button.bascule.danger.allume {
   align-items: center;
   gap: var(--esp-5);
   margin-top: var(--esp-3);
+}
+
+/* --- 17. PNJ : bibliothèque (Gestion › PNJ), fiche d'un pion à côté de la carte, détail en combat --- */
+.gestion-pnj {
+  display: grid;
+  gap: var(--esp-5);
+}
+
+.gestion-pnj > p {
+  margin: 0;
+}
+
+.barre-pnj {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+}
+
+.groupe-pnj h3 {
+  margin: var(--esp-4) 0 var(--esp-3);
+  font-size: var(--texte-m);
+}
+
+.liste-pnj {
+  display: grid;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.liste-pnj > li {
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-m);
+}
+
+.liste-pnj > li.ouvert {
+  border-color: var(--accent);
+}
+
+button.ligne-pnj {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-4);
+  width: 100%;
+  padding: var(--esp-3) var(--esp-4);
+  text-align: left;
+  color: var(--texte);
+  background: none;
+  border: none;
+}
+
+button.ligne-pnj:hover {
+  background: var(--accent-voile-leger);
+}
+
+.nom-pnj {
+  font-weight: 600;
+}
+
+/* Étiquettes des PNJ : pastilles dans la liste, filtres en tête, saisie dans la fiche. */
+.filtres-etiquettes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+button.filtre-etiquette {
+  padding: var(--esp-1) var(--esp-4);
+  font-size: var(--texte-s);
+  color: var(--discret);
+  background: transparent;
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-pilule);
+}
+
+button.filtre-etiquette:hover {
+  color: var(--texte);
+  border-color: var(--discret);
+}
+
+.nombre-etiquette {
+  margin-left: var(--esp-1);
+  font-size: var(--texte-xs);
+  opacity: 0.7;
+}
+
+.liste-pnj-partie .filtres-etiquettes {
+  margin-bottom: var(--esp-4);
+}
+
+button.filtre-etiquette.actif {
+  color: var(--accent-texte);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.saisie-etiquettes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-3);
+  padding: var(--esp-2) var(--esp-3);
+  background: var(--fond);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-m);
+}
+
+.saisie-etiquettes:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.saisie-etiquettes input {
+  flex: 1 1 10rem;
+  padding: var(--esp-2);
+  background: transparent;
+  border: none;
+}
+
+.saisie-etiquettes input:focus {
+  outline: none;
+}
+
+.saisie-etiquettes .etiquette {
+  gap: var(--esp-2);
+  font-size: var(--texte-s);
+}
+
+button.retirer-etiquette {
+  padding: 0;
+  font-size: var(--texte-xs);
+  line-height: 1;
+  color: inherit;
+  background: none;
+  border: none;
+}
+
+.ligne-pnj .chevron {
+  margin-left: auto;
+}
+
+.medaillon-pnj {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  border: 2px solid var(--bordure);
+  object-fit: cover;
+  color: var(--accent);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: var(--texte-s);
+}
+
+.editeur-pnj {
+  display: grid;
+  gap: var(--esp-5);
+  padding: var(--esp-4);
+}
+
+.liste-pnj .editeur-pnj {
+  border-top: 1px solid var(--bordure);
+}
+
+.grille-pnj {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-4) var(--esp-5);
+}
+
+.champ-pnj {
+  display: grid;
+  gap: var(--esp-2);
+  align-content: start;
+}
+
+.champ-pnj.large {
+  grid-column: 1 / -1;
+  flex: 1 1 100%;
+}
+
+.champ-pnj .champ-nombre {
+  width: 4rem;
+}
+
+.bloc-pnj {
+  display: grid;
+  gap: var(--esp-3);
+}
+
+.bloc-pnj > button.secondaire {
+  justify-self: start;
+}
+
+.arme-pnj-saisie {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3.5rem 5rem 5rem auto;
+  gap: var(--esp-2);
+  align-items: center;
+}
+
+/* Tous les champs de la ligne à la même hauteur (les nombres sont plus serrés ailleurs). */
+.arme-pnj-saisie input {
+  padding: var(--esp-4) var(--esp-4);
+}
+
+.arme-pnj-saisie .champ-nombre {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.arme-pnj-saisie button.lien {
+  padding: 0 var(--esp-2);
+  text-decoration: none;
+}
+
+.arme-pnj-saisie .traits-pnj {
+  grid-column: 1 / -1;
+  font-size: var(--texte-s);
+}
+
+.editeur-pnj textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.actions-pnj {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-5);
+}
+
+.actions-pnj .a-droite {
+  margin-left: auto;
+}
+
+.recherche-pnj {
+  width: 100%;
+}
+
+/* Nom d'un pion de PNJ modifiable d'un clic (réglages de la scène, fiche du pion). */
+button.nom-modifiable {
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  color: inherit;
+  background: none;
+  border: none;
+  border-bottom: 1px dashed transparent;
+  border-radius: 0;
+  cursor: text;
+}
+
+button.nom-modifiable:hover {
+  border-bottom-color: var(--discret);
+}
+
+input.saisie-nom-pion {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--esp-1) var(--esp-3);
+  font: inherit;
+}
+
+/* Fiche d'un pion à côté de la carte (prend la place des réglages de la scène). */
+.fiche-pnj-jeu {
+  display: grid;
+  align-content: start;
+  gap: var(--esp-5);
+}
+
+.fiche-pnj-jeu .medaillon-pnj {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.titre-fiche-pnj {
+  display: grid;
+  min-width: 0;
+}
+
+.titre-fiche-pnj h3 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: var(--texte-l);
+}
+
+.ps-pion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3) var(--esp-5);
+}
+
+.ps-pion .ps-combat {
+  min-width: 4.5rem;
+  text-align: center;
+  font-size: var(--texte-m);
+}
+
+.ps-pion .erreur {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.chiffres-pnj {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2) var(--esp-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.actions-pnj-jeu,
+.competences-pnj {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+}
+
+.actions-pnj-jeu .erreur,
+.actions-pnj-jeu .attaques-pnj,
+.competences-pnj + .erreur {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.arme-pnj-jeu {
+  display: inline-flex;
+  gap: var(--esp-2);
+}
+
+.attaques-pnj,
+.armes-pnj {
+  display: grid;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--texte-s);
+}
+
+/* Sous le bouton « Attaque monstrueuse » : décalée (elle en dépend), et séparée de l'esquive. */
+.actions-pnj-jeu .attaques-pnj {
+  padding-left: var(--esp-7);
+  margin-bottom: var(--esp-4);
+}
+
+.attaques-pnj li {
+  display: flex;
+  gap: var(--esp-4);
+}
+
+.de-attaque {
+  min-width: 1.5rem;
+  color: var(--discret);
+  font-variant-numeric: tabular-nums;
+}
+
+.texte-pnj {
+  margin: 0;
+  white-space: pre-wrap;
+  font-size: var(--texte-s);
+}
+
+.fiche-pnj-jeu > button.lien {
+  justify-self: start;
+}
+
+.ps-mini {
+  font-size: var(--texte-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--discret);
+  white-space: nowrap;
+}
+
+.ps-mini.zero {
+  color: var(--erreur);
+}
+
+/* Combat : détail d'un PNJ de la bibliothèque (une ligne par pion). */
+.detail-pnj-combat {
+  display: grid;
+  gap: var(--esp-3);
+  flex-basis: 100%;
+}
+
+.pion-pnj-combat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-4);
+}
+
+.nom-pion-combat {
+  min-width: 6rem;
+  font-size: var(--texte-s);
+}
+
+.actions-pnj-jeu.compact button {
+  padding: var(--esp-1) var(--esp-4);
+  font-size: var(--texte-s);
 }

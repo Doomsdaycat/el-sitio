@@ -1,0 +1,640 @@
+// Onglet « PNJ » de Gestion (MJ) : bibliothèque de PNJ et de monstres, commune à toutes les
+// parties. Suppôts, champions, monstres ; création à la main, au hasard (tables du groupe PNJ)
+// ou par l'import d'un bestiaire (fichier préparé dans regles/, jamais dans le dépôt).
+
+import { useMemo, useRef, useState } from "react";
+import type { Reponse } from "../../shared/messages.ts";
+import {
+  ARMES_PNJ_MAX,
+  CATEGORIES_PNJ,
+  ETIQUETTE_MAX,
+  ETIQUETTES_MAX,
+  fichePnjVide,
+  NOM_PNJ_MAX,
+  TAILLES_PNJ,
+  toutesEtiquettes,
+  type ArmePnj,
+  type CategoriePnj,
+  type FichePnj,
+  type SaisiePnj,
+} from "../../shared/pnj.ts";
+import { ecrireTable } from "../../shared/tables.ts";
+import { COULEUR_PNJ } from "../../shared/carte.ts";
+import { AVATAR_TAILLE_MAX } from "../../shared/fiche.ts";
+import { FORMATS_IMAGE, urlImage } from "../../shared/scenes.ts";
+import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
+import { initiales } from "./CarteDessins.tsx";
+import { jeton, socket } from "./connexion.ts";
+import { editerPnj, useEtat } from "./etat.ts";
+import { ZoneTexte } from "./ZoneTexte.tsx";
+
+/** Résumé d'une fiche sur une ligne : PS, armure, et ce qui compte selon la catégorie. */
+export function resumePnj(f: FichePnj): string {
+  const morceaux = [`PS ${f.ps}`];
+  if (f.armure > 0) morceaux.push(`armure ${f.armure}`);
+  if (f.categorie === "champion" && f.pv !== null) morceaux.push(`PV ${f.pv}`);
+  if (f.categorie === "monstre") morceaux.push(`Férocité ${f.ferocite}`);
+  const taille = TAILLES_PNJ.find((t) => t.id === f.taille);
+  if (taille && f.taille !== "normale") morceaux.push(taille.nom.toLowerCase());
+  return morceaux.join(" · ");
+}
+
+export function MedaillonPnj({ nom, image }: { nom: string; image: string | null }) {
+  return image ? (
+    <img className="medaillon-pnj" src={urlImage(image)} alt="" loading="lazy" />
+  ) : (
+    <span className="medaillon-pnj" aria-hidden="true">
+      {initiales(nom)}
+    </span>
+  );
+}
+
+/** Compétences écrites « Discrétion 12, Esquive 10 » (comme dans le livre). */
+function ecrireCompetences(c: SaisiePnj["competences"]): string {
+  return c.map((x) => `${x.nom} ${x.niveau}`).join(", ");
+}
+
+function lireCompetences(texte: string): SaisiePnj["competences"] | string {
+  const liste: SaisiePnj["competences"] = [];
+  for (const morceau of texte.split(/[,;\n]/)) {
+    const m = morceau.trim();
+    if (m === "") continue;
+    const r = /^(.+?)\s+(\d{1,2})$/.exec(m);
+    if (!r) return `Compétence « ${m.slice(0, 20)} » : son nom puis son niveau (ex. : Esquive 10).`;
+    liste.push({ nom: r[1], niveau: Number(r[2]) });
+  }
+  return liste;
+}
+
+async function deposerPortrait(fichier: File): Promise<Reponse> {
+  if (fichier.size > AVATAR_TAILLE_MAX) return { ok: false, erreur: `Image trop lourde : ${AVATAR_TAILLE_MAX / 1024 / 1024} Mo au plus.` };
+  try {
+    const r = await fetch("/api/portraits", {
+      method: "POST",
+      headers: { "X-Brumeland-Jeton": jeton ?? "", "X-Nom-Fichier": encodeURIComponent(fichier.name) },
+      body: fichier,
+    });
+    return (await r.json()) as Reponse;
+  } catch {
+    return { ok: false, erreur: "Envoi interrompu : vérifie la connexion." };
+  }
+}
+
+/** Brouillon du formulaire : les nombres restent du texte tant qu'on tape. */
+interface Brouillon {
+  nom: string;
+  categorie: CategoriePnj;
+  image: string | null;
+  ps: string;
+  pv: string;
+  armure: string;
+  deplacement: string;
+  bonusDegats: SaisiePnj["bonusDegats"];
+  competences: string;
+  armes: (Omit<ArmePnj, "niveau"> & { niveau: string })[];
+  capacites: string;
+  ferocite: string;
+  taille: SaisiePnj["taille"];
+  attaques: string;
+  notes: string;
+  etiquettes: string[];
+}
+
+function versBrouillon(f: SaisiePnj): Brouillon {
+  return {
+    ...f,
+    ps: String(f.ps),
+    pv: f.pv === null ? "" : String(f.pv),
+    armure: String(f.armure),
+    deplacement: String(f.deplacement),
+    competences: ecrireCompetences(f.competences),
+    armes: f.armes.map((a) => ({ ...a, niveau: String(a.niveau) })),
+    ferocite: String(f.ferocite),
+  };
+}
+
+function saisieDe(f: FichePnj): SaisiePnj {
+  const { id: _id, attaques, ...reste } = f;
+  return { ...reste, attaques: ecrireTable(attaques) };
+}
+
+const nombre = (t: string) => t.replace(/\D/g, "").slice(0, 3);
+
+function Champ(props: { libelle: string; large?: boolean; children: React.ReactNode }) {
+  return (
+    <label className={props.large ? "champ-pnj large" : "champ-pnj"}>
+      <span className="discret petit">{props.libelle}</span>
+      {props.children}
+    </label>
+  );
+}
+
+/**
+ * Étiquettes d'une fiche : pastilles retirables, et un champ pour en ajouter (Entrée ou
+ * virgule) ; les étiquettes déjà utilisées dans la bibliothèque sont proposées.
+ */
+function SaisieEtiquettes(props: { valeur: string[]; changer: (v: string[]) => void }) {
+  const [saisie, setSaisie] = useState("");
+  const proposees = toutesEtiquettes(useEtat("pnj")).filter((e) => !props.valeur.some((v) => v.toLowerCase() === e.toLowerCase()));
+  const ajouter = (texte: string) => {
+    const t = texte.trim().replace(/\s+/g, " ").slice(0, ETIQUETTE_MAX);
+    setSaisie("");
+    if (t === "" || props.valeur.length >= ETIQUETTES_MAX || props.valeur.some((v) => v.toLowerCase() === t.toLowerCase())) return;
+    // Même écriture que l'étiquette existante (« Modèle » plutôt que « modèle »).
+    props.changer([...props.valeur, proposees.find((e) => e.toLowerCase() === t.toLowerCase()) ?? t]);
+  };
+  return (
+    <div className="saisie-etiquettes">
+      {props.valeur.map((e) => (
+        <span key={e} className="etiquette accent">
+          {e}
+          <button type="button" className="retirer-etiquette" aria-label={`Retirer l'étiquette ${e}`} onClick={() => props.changer(props.valeur.filter((x) => x !== e))}>
+            ✕
+          </button>
+        </span>
+      ))}
+      {props.valeur.length < ETIQUETTES_MAX && (
+        <>
+          <input
+            value={saisie}
+            list="etiquettes-pnj"
+            maxLength={ETIQUETTE_MAX}
+            placeholder={props.valeur.length === 0 ? "modèle, campagne, en jeu… (Entrée pour ajouter)" : "＋ étiquette"}
+            aria-label="Ajouter une étiquette"
+            onChange={(e) => {
+              const v = e.target.value;
+              // Une virgule, ou un choix dans la liste proposée, ajoute l'étiquette tout de suite.
+              if (v.includes(",")) return v.split(",").forEach(ajouter);
+              if (proposees.includes(v)) return ajouter(v);
+              setSaisie(v);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                ajouter(saisie);
+              } else if (e.key === "Backspace" && saisie === "" && props.valeur.length > 0) {
+                props.changer(props.valeur.slice(0, -1));
+              }
+            }}
+            onBlur={() => ajouter(saisie)}
+          />
+          <datalist id="etiquettes-pnj">
+            {proposees.map((e) => (
+              <option key={e} value={e} />
+            ))}
+          </datalist>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Formulaire d'une fiche (nouvelle : `id` null). */
+function EditeurPnj(props: { id: string | null; depart: SaisiePnj; surFin: (id: string | null) => void }) {
+  const [b, setB] = useState<Brouillon>(() => versBrouillon(props.depart));
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [envoi, setEnvoi] = useState(false);
+  const portraits = useEtat("portraits");
+  const choixFichier = useRef<HTMLInputElement>(null);
+  const maj = (c: Partial<Brouillon>) => {
+    setB((x) => ({ ...x, ...c }));
+    setErreur(null);
+  };
+  const { categorie } = b;
+  const monstre = categorie === "monstre";
+
+  function enregistrer() {
+    const competences = lireCompetences(b.competences);
+    if (typeof competences === "string") return setErreur(competences);
+    const fiche: SaisiePnj = {
+      ...b,
+      ps: Number(b.ps || 0),
+      pv: b.pv === "" ? null : Number(b.pv),
+      armure: Number(b.armure || 0),
+      deplacement: Number(b.deplacement || 0),
+      ferocite: Number(b.ferocite || 1),
+      competences,
+      armes: b.armes.filter((a) => a.nom.trim() !== "").map((a) => ({ ...a, niveau: Number(a.niveau || 0) })),
+    };
+    socket.emit("mj:pnj:enregistrer", { id: props.id, fiche }, (r: Reponse) => {
+      if (r.ok) props.surFin(r.id ?? props.id);
+      else setErreur(r.erreur);
+    });
+  }
+
+  async function ajouterPortrait(f: File) {
+    setEnvoi(true);
+    const r = await deposerPortrait(f);
+    setEnvoi(false);
+    if (r.ok && r.id) maj({ image: r.id });
+    else if (!r.ok) setErreur(r.erreur);
+  }
+
+  return (
+    <form
+      className="editeur-pnj"
+      onSubmit={(e) => {
+        e.preventDefault();
+        enregistrer();
+      }}
+    >
+      <div className="choix-segments" role="group" aria-label="Catégorie">
+        {CATEGORIES_PNJ.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            className={categorie === c.id ? "choix actif" : "choix"}
+            title={c.aide}
+            aria-pressed={categorie === c.id}
+            onClick={() => maj({ categorie: c.id, pv: c.id === "champion" && b.pv === "" ? "10" : b.pv })}
+          >
+            {c.nom}
+          </button>
+        ))}
+      </div>
+      <p className="discret petit">{CATEGORIES_PNJ.find((c) => c.id === categorie)?.aide}</p>
+
+      <div className="grille-pnj">
+        <Champ libelle="Nom" large>
+          <input value={b.nom} maxLength={NOM_PNJ_MAX} onChange={(e) => maj({ nom: e.target.value })} autoFocus={props.id === null} />
+        </Champ>
+        <div className="champ-pnj large">
+          <span className="discret petit">Étiquettes (pour ranger et retrouver tes PNJ)</span>
+          <SaisieEtiquettes valeur={b.etiquettes} changer={(etiquettes) => maj({ etiquettes })} />
+        </div>
+        <Champ libelle="PS">
+          <input className="champ-nombre" inputMode="numeric" value={b.ps} onChange={(e) => maj({ ps: nombre(e.target.value) })} />
+        </Champ>
+        {categorie === "champion" && (
+          <Champ libelle="PV">
+            <input className="champ-nombre" inputMode="numeric" value={b.pv} onChange={(e) => maj({ pv: nombre(e.target.value) })} />
+          </Champ>
+        )}
+        <Champ libelle="Armure">
+          <input className="champ-nombre" inputMode="numeric" value={b.armure} onChange={(e) => maj({ armure: nombre(e.target.value) })} />
+        </Champ>
+        <Champ libelle={monstre ? "Déplacement (par tour)" : "Déplacement"}>
+          <input className="champ-nombre" inputMode="numeric" value={b.deplacement} onChange={(e) => maj({ deplacement: nombre(e.target.value) })} />
+        </Champ>
+        {monstre && (
+          <Champ libelle="Férocité">
+            <input
+              className="champ-nombre"
+              inputMode="numeric"
+              title="Cartes d'initiative par round"
+              value={b.ferocite}
+              onChange={(e) => maj({ ferocite: nombre(e.target.value).slice(0, 1) })}
+            />
+          </Champ>
+        )}
+        <Champ libelle="Taille">
+          <select value={b.taille} onChange={(e) => maj({ taille: e.target.value as Brouillon["taille"] })}>
+            {TAILLES_PNJ.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.nom} ({t.cases === 1 ? "1 case" : `${t.cases} × ${t.cases} cases`})
+              </option>
+            ))}
+          </select>
+        </Champ>
+        {!monstre && (
+          <Champ libelle="Bonus aux dégâts">
+            <div className="choix-segments">
+              {(["", "D4", "D6"] as const).map((x) => (
+                <button key={x} type="button" className={b.bonusDegats === x ? "choix actif" : "choix"} onClick={() => maj({ bonusDegats: x })}>
+                  {x === "" ? "—" : `+${x}`}
+                </button>
+              ))}
+            </div>
+          </Champ>
+        )}
+      </div>
+
+      <div className="bloc-pnj">
+        <span className="discret petit">Portrait (repris par ses pions)</span>
+        <div className="vignettes-pion defile">
+          <button
+            type="button"
+            className={b.image === null ? "vignette-pion sans actif" : "vignette-pion sans"}
+            title="Sans portrait (pastille de couleur)"
+            onClick={() => maj({ image: null })}
+          >
+            <span style={{ background: COULEUR_PNJ }} />
+          </button>
+          {portraits.map((i) => (
+            <button
+              key={i.id}
+              type="button"
+              className={b.image === i.id ? "vignette-pion actif" : "vignette-pion"}
+              title={i.nom}
+              aria-label={`Portrait ${i.nom}`}
+              onClick={() => maj({ image: i.id })}
+            >
+              <img src={urlImage(i.id)} alt="" loading="lazy" />
+            </button>
+          ))}
+          <button
+            type="button"
+            className="vignette-pion ajouter"
+            title={`Ajouter un portrait (${FORMATS_IMAGE}, ${AVATAR_TAILLE_MAX / 1024 / 1024} Mo au plus)`}
+            aria-label="Ajouter un portrait"
+            disabled={envoi}
+            onClick={() => choixFichier.current?.click()}
+          >
+            {envoi ? "…" : "＋"}
+          </button>
+        </div>
+        <input
+          ref={choixFichier}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) void ajouterPortrait(f);
+          }}
+        />
+      </div>
+
+      <Champ libelle="Compétences (nom et niveau, séparés par des virgules ; une compétence non notée vaut 5)" large>
+        <input value={b.competences} placeholder="Discrétion 12, Esquive 10, Intuition 10" onChange={(e) => maj({ competences: e.target.value })} />
+      </Champ>
+
+      {!monstre && (
+        <div className="bloc-pnj">
+          <span className="discret petit">Armes</span>
+          {b.armes.map((a, i) => {
+            const majArme = (c: Partial<Brouillon["armes"][number]>) => maj({ armes: b.armes.map((x, j) => (j === i ? { ...x, ...c } : x)) });
+            return (
+              <div key={i} className="arme-pnj-saisie">
+                <input value={a.nom} placeholder="Arme" aria-label="Nom de l'arme" maxLength={30} onChange={(e) => majArme({ nom: e.target.value })} />
+                <input
+                  className="champ-nombre"
+                  inputMode="numeric"
+                  value={a.niveau}
+                  placeholder="niv."
+                  aria-label="Niveau de compétence"
+                  title="Niveau de compétence"
+                  onChange={(e) => majArme({ niveau: nombre(e.target.value).slice(0, 2) })}
+                />
+                <input className="champ-degats" value={a.degats} placeholder="2D8" aria-label="Dégâts" maxLength={12} onChange={(e) => majArme({ degats: e.target.value })} />
+                <input className="champ-portee" value={a.portee} placeholder="portée" aria-label="Portée" maxLength={12} onChange={(e) => majArme({ portee: e.target.value })} />
+                <button type="button" className="lien" aria-label={`Retirer ${a.nom || "cette arme"}`} onClick={() => maj({ armes: b.armes.filter((_, j) => j !== i) })}>
+                  ✕
+                </button>
+                <input className="traits-pnj" value={a.traits} placeholder="Traits (facultatif)" aria-label="Traits" maxLength={120} onChange={(e) => majArme({ traits: e.target.value })} />
+              </div>
+            );
+          })}
+          {b.armes.length < ARMES_PNJ_MAX && (
+            <button
+              type="button"
+              className="secondaire"
+              onClick={() => maj({ armes: [...b.armes, { nom: "", niveau: "", degats: "", portee: "", traits: "" }] })}
+            >
+              ＋ Arme
+            </button>
+          )}
+        </div>
+      )}
+
+      {monstre && (
+        <Champ libelle="Attaques monstrueuses (D6) : « 1 Titre : effet », une ligne par résultat" large>
+          <ZoneTexte
+            className="texte-table"
+            hauteur={150}
+            value={b.attaques}
+            spellCheck={false}
+            placeholder={"1 Morsure : …\n2 Griffes : …\n…\n6 Rugissement : …"}
+            onChange={(e) => maj({ attaques: e.target.value })}
+          />
+        </Champ>
+      )}
+
+      <Champ libelle={categorie === "champion" ? "Capacités héroïques" : "Capacités et particularités"} large>
+        <ZoneTexte hauteur={64} value={b.capacites} onChange={(e) => maj({ capacites: e.target.value })} />
+      </Champ>
+      <Champ libelle="Notes (équipement, apparence, tactique…)" large>
+        <ZoneTexte hauteur={88} value={b.notes} onChange={(e) => maj({ notes: e.target.value })} />
+      </Champ>
+
+      {erreur && <p className="erreur">{erreur}</p>}
+      <div className="actions-pnj">
+        {props.id !== null && (
+          <>
+            <button
+              type="button"
+              className="lien"
+              onClick={() => socket.emit("mj:pnj:dupliquer", { id: props.id! }, (r: Reponse) => (r.ok ? editerPnj(r.id ?? null) : setErreur(r.erreur)))}
+            >
+              📑 Dupliquer
+            </button>
+            <BoutonConfirmer
+              variante="lien"
+              confirmation="Confirmer : supprimer"
+              aide="Supprimer cette fiche (les pions déjà posés restent, sans fiche)"
+              surConfirmer={() => socket.emit("mj:pnj:supprimer", { id: props.id! }, (r: Reponse) => (r.ok ? props.surFin(null) : setErreur(r.erreur)))}
+            >
+              Supprimer
+            </BoutonConfirmer>
+          </>
+        )}
+        <span className="a-droite" />
+        <button type="button" className="lien" onClick={() => props.surFin(props.id)}>
+          Annuler
+        </button>
+        <button type="submit" disabled={b.nom.trim() === ""}>
+          Enregistrer
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Fiches qui portent toutes les étiquettes demandées (la casse ne compte pas). */
+export function avecEtiquettes(f: FichePnj, etiquettes: string[]): boolean {
+  const siennes = f.etiquettes.map((e) => e.toLowerCase());
+  return etiquettes.every((e) => siennes.includes(e.toLowerCase()));
+}
+
+/**
+ * Les étiquettes existantes, chacune avec son nombre de fiches : un clic filtre la liste sur
+ * cette étiquette (plusieurs se cumulent), « Tout afficher » enlève les filtres.
+ */
+export function FiltresEtiquettes(props: { fiches: FichePnj[]; actifs: string[]; changer: (actifs: string[]) => void }) {
+  const etiquettes = toutesEtiquettes(props.fiches);
+  if (etiquettes.length === 0) return null;
+  return (
+    <div className="filtres-etiquettes" role="group" aria-label="Filtrer par étiquette">
+      <span className="discret petit">🏷️ Étiquettes :</span>
+      {etiquettes.map((e) => {
+        const actif = props.actifs.includes(e);
+        const nombre = props.fiches.filter((f) => avecEtiquettes(f, [e])).length;
+        return (
+          <button
+            key={e}
+            type="button"
+            className={actif ? "filtre-etiquette actif" : "filtre-etiquette"}
+            aria-pressed={actif}
+            title={actif ? "Ne plus filtrer sur cette étiquette" : `Afficher seulement les PNJ « ${e} »`}
+            onClick={() => props.changer(actif ? props.actifs.filter((x) => x !== e) : [...props.actifs, e])}
+          >
+            {e} <span className="nombre-etiquette">{nombre}</span>
+          </button>
+        );
+      })}
+      {props.actifs.length > 0 && (
+        <button type="button" className="lien" onClick={() => props.changer([])}>
+          Tout afficher
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function GestionPnj() {
+  const pnj = useEtat("pnj");
+  const edite = useEtat("pnjEdite");
+  const [nouveau, setNouveau] = useState<CategoriePnj | null>(null);
+  const [recherche, setRecherche] = useState("");
+  const [filtresEtiquettes, setFiltresEtiquettes] = useState<string[]>([]);
+  const [message, setMessage] = useState<{ ok: boolean; texte: string } | null>(null);
+  const fichier = useRef<HTMLInputElement>(null);
+  // Recherche dans le nom, les étiquettes et les notes ; filtres d'étiquettes cumulés (toutes requises).
+  const filtres = useMemo(() => {
+    const r = recherche.trim().toLowerCase();
+    const minuscules = (f: FichePnj) => f.etiquettes.map((e) => e.toLowerCase());
+    return pnj.filter(
+      (f) =>
+        avecEtiquettes(f, filtresEtiquettes) &&
+        (r === "" || f.nom.toLowerCase().includes(r) || minuscules(f).some((e) => e.includes(r)) || f.notes.toLowerCase().includes(r)),
+    );
+  }, [pnj, recherche, filtresEtiquettes]);
+
+  async function importer(f: File) {
+    const contenu = await f.text();
+    socket.emit("mj:pnj:importer", { contenu }, (r: Reponse) => {
+      const n = r.ok ? (r.ids?.length ?? 0) : 0;
+      setMessage(r.ok ? { ok: true, texte: `${n} PNJ importé${n > 1 ? "s" : ""}.` } : { ok: false, texte: r.erreur });
+    });
+  }
+
+  return (
+    <div className="gestion-pnj">
+      <p className="discret petit">
+        Communs à toutes les parties, visibles de toi seul. Place-les dans une scène depuis ses réglages (« Pions de PNJ et de
+        monstres »), puis clique sur un pion pour ouvrir sa fiche.
+      </p>
+      <div className="barre-pnj">
+        {CATEGORIES_PNJ.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            className="secondaire"
+            onClick={() => {
+              setNouveau(c.id);
+              editerPnj(null);
+            }}
+          >
+            ＋ {c.nom}
+          </button>
+        ))}
+        <button
+          type="button"
+          className="secondaire"
+          title="Lance les six tables de création (groupe PNJ de l'onglet Tables) et crée une fiche de suppôt à compléter"
+          onClick={() =>
+            socket.emit("mj:pnj:auHasard", {}, (r: Reponse) => {
+              if (r.ok) {
+                setNouveau(null);
+                setRecherche("");
+                editerPnj(r.id ?? null);
+                setMessage(null);
+              } else setMessage({ ok: false, texte: r.erreur });
+            })
+          }
+        >
+          🎲 PNJ au hasard
+        </button>
+        <button type="button" className="secondaire" onClick={() => fichier.current?.click()}>
+          📥 Importer un bestiaire
+        </button>
+        <input
+          ref={fichier}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) void importer(f);
+          }}
+        />
+      </div>
+      {message && <p className={message.ok ? "discret petit" : "erreur"}>{message.texte}</p>}
+
+      {nouveau && (
+        <div className="encadre accent">
+          <EditeurPnj
+            id={null}
+            depart={fichePnjVide(nouveau)}
+            surFin={(id) => {
+              setNouveau(null);
+              if (id) editerPnj(id);
+            }}
+          />
+        </div>
+      )}
+
+      {pnj.length > 6 && (
+        <input
+          className="recherche-pnj"
+          type="search"
+          value={recherche}
+          placeholder="Chercher un PNJ (nom, étiquette, notes)…"
+          aria-label="Chercher un PNJ"
+          onChange={(e) => setRecherche(e.target.value)}
+        />
+      )}
+      <FiltresEtiquettes fiches={pnj} actifs={filtresEtiquettes} changer={setFiltresEtiquettes} />
+      {pnj.length > 0 && filtres.length === 0 && <p className="discret">Aucun PNJ ne correspond.</p>}
+
+      {pnj.length === 0 && !nouveau && <p className="discret">La bibliothèque est vide : crée un PNJ ou importe un bestiaire.</p>}
+
+      {CATEGORIES_PNJ.map((c) => {
+        const liste = filtres.filter((f) => f.categorie === c.id);
+        if (liste.length === 0) return null;
+        return (
+          <section key={c.id} className="groupe-pnj">
+            <h3>
+              {c.pluriel} <span className="discret petit">{liste.length}</span>
+            </h3>
+            <ul className="liste-pnj">
+              {liste.map((f) => {
+                const ouvert = edite === f.id;
+                return (
+                  <li key={f.id} className={ouvert ? "ouvert" : undefined}>
+                    <button type="button" className="ligne-pnj" aria-expanded={ouvert} onClick={() => editerPnj(ouvert ? null : f.id)}>
+                      <MedaillonPnj nom={f.nom} image={f.image} />
+                      <span className="nom-pnj">{f.nom}</span>
+                      {f.etiquettes.map((e) => (
+                        <span key={e} className="etiquette">
+                          {e}
+                        </span>
+                      ))}
+                      <span className="discret petit">{resumePnj(f)}</span>
+                      <span className="discret chevron" aria-hidden="true">
+                        {ouvert ? "▴" : "▾"}
+                      </span>
+                    </button>
+                    {ouvert && <EditeurPnj key={f.id} id={f.id} depart={saisieDe(f)} surFin={() => editerPnj(null)} />}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}

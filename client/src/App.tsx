@@ -93,7 +93,7 @@ export function App() {
   );
 
   return (
-    <main className={coupure ? "page en-coupure" : "page"}>
+    <main className={["page", aLaTable && "a-la-table", coupure && "en-coupure"].filter(Boolean).join(" ")}>
       {coupure && (
         <div className="bandeau-coupure" role="status">
           Connexion perdue. Reconnexion automatique en cours… Tu n'as rien à faire.

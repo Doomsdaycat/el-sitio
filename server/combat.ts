@@ -12,7 +12,10 @@ import {
   combatVide,
   ErreurCombat,
   garderCarte,
+  grouperSuppots,
   NOM_COMBATTANT_MAX,
+  pionsDuCombattant,
+  separerGroupe,
   reagir,
   retournerCarte,
   surpriseEnAttente,
@@ -28,6 +31,8 @@ import { base } from "./base.ts";
 import { diffuserFiche } from "./fiches-socket.ts";
 import { enregistrerFiche, lireFiche } from "./fiches.ts";
 import { etatSelonPs, pionsInvisiblesPourJoueurs } from "./scenes.ts";
+import { lirePnj } from "./pnj.ts";
+import { FEROCITE_MAX } from "../shared/pnj.ts";
 import { salleJoueurs, salleMj } from "./salles.ts";
 import { nettoyerTexte, proteger, type Io, type SocketBrumeland } from "./socket.ts";
 
@@ -61,6 +66,14 @@ export function lireCombat(partieId: number): Combat | null {
 
 function ecrireCombat(partieId: number, c: Combat | null): void {
   base.prepare("UPDATE partie SET combat = ? WHERE id = ?").run(c ? JSON.stringify(c) : null, partieId);
+}
+
+/** Un pion de PNJ renommé : le combattant qui n'a que lui prend son nouveau nom (un groupe garde le sien). */
+export function renommerDansCombat(partieId: number, pionId: string, nom: string): boolean {
+  const c = lireCombat(partieId);
+  if (!c || !c.combattants.some((x) => x.pionId === pionId && !x.pionIds)) return false;
+  ecrireCombat(partieId, { ...c, combattants: c.combattants.map((x) => (x.pionId === pionId && !x.pionIds ? { ...x, nom } : x)) });
+  return true;
 }
 
 /** Pions que les joueurs ne voient pas (cachés, ou PNJ dans le brouillard). */
@@ -145,6 +158,12 @@ const hasard = (n: number) => randomInt(0, n);
 const nouvelId = () => randomBytes(8).toString("hex");
 
 const nettoyerNom = nettoyerTexte;
+
+/** Nom d'un groupe de suppôts : « Gobelin ×3 ». */
+function nomGroupe(nom: string, membres: Combattant[]): string {
+  const n = membres.reduce((t, x) => t + pionsDuCombattant(x).length, 0);
+  return `${nom} ×${n}`.slice(0, NOM_COMBATTANT_MAX);
+}
 
 function combattantPj(joueurId: number): Combattant {
   return { id: nouvelId(), type: "pj", joueurId, pionId: null, nom: "", nbCartes: 1, ps: null, surprise: false };
@@ -244,22 +263,59 @@ export function brancherCombat(io: Io, socket: SocketBrumeland, partieId: number
     }, { mj: true }),
   );
 
-  // Les pions de PNJ (vivants) de la scène montrée rejoignent le combat, un par pion.
+  // Les pions de PNJ (vivants) de la scène montrée rejoignent le combat. Un monstre de la
+  // bibliothèque tire autant de cartes que sa Férocité. `grouper` : les suppôts d'une même fiche
+  // partagent une carte (le MJ peut les séparer ou les grouper ensuite).
   socket.on(
     "mj:combat:ajouterPionsScene",
-    agir((c) => {
+    agir((c, d: { grouper?: boolean }) => {
       const pions = base
         .prepare(
-          `SELECT pion.id, pion.nom FROM pion JOIN partie ON partie.scene_active_id = pion.scene_id
-           WHERE partie.id = ? AND pion.type = 'pnj' AND pion.etat <> 'mort' ORDER BY pion.rowid`,
+          `SELECT pion.id, pion.nom, pion.pnj_id AS pnjId FROM pion JOIN partie ON partie.scene_active_id = pion.scene_id
+           WHERE partie.id = ? AND pion.type = 'pnj' AND pion.etat <> 'mort' AND pion.absent = 0 ORDER BY pion.rowid`,
         )
-        .all(partieId) as { id: string; nom: string }[];
-      const deja = new Set(c.combattants.map((x) => x.pionId));
+        .all(partieId) as { id: string; nom: string; pnjId: string | null }[];
+      const deja = new Set(c.combattants.flatMap(pionsDuCombattant));
       const nouveaux: Combattant[] = pions
         .filter((p) => !deja.has(p.id))
-        .map((p) => ({ id: nouvelId(), type: "pnj", joueurId: null, pionId: p.id, nom: p.nom, nbCartes: 1, ps: null, surprise: false }));
+        .map((p) => {
+          const fiche = p.pnjId ? lirePnj(p.pnjId) : undefined;
+          const nbCartes = fiche?.categorie === "monstre" ? Math.min(FEROCITE_MAX, CARTES_MAX_PAR_COMBATTANT, Math.max(1, fiche.ferocite)) : 1;
+          return { id: nouvelId(), type: "pnj", joueurId: null, pionId: p.id, nom: p.nom, nbCartes, ps: null, surprise: false, pnjId: fiche?.id ?? null };
+        });
       if (nouveaux.length === 0) throw new ErreurCombat("Aucun nouveau pion de PNJ dans la scène montrée.");
-      return { ...c, combattants: [...c.combattants, ...nouveaux] };
+      let apres: Combat = { ...c, combattants: [...c.combattants, ...nouveaux] };
+      if (d?.grouper === true) {
+        const fiches = new Set(nouveaux.map((x) => x.pnjId).filter((id): id is string => !!id));
+        for (const pnjId of fiches) {
+          const fiche = lirePnj(pnjId);
+          const membres = apres.combattants.filter((x) => x.type === "pnj" && x.pnjId === pnjId);
+          if (fiche?.categorie === "suppot" && membres.length >= 2) apres = grouperSuppots(apres, pnjId, nomGroupe(fiche.nom, membres));
+        }
+      }
+      return apres;
+    }, { mj: true }),
+  );
+
+  socket.on(
+    "mj:combat:grouper",
+    agir((c, d: { pnjId: string }) => {
+      const fiche = lirePnj(d?.pnjId);
+      const membres = c.combattants.filter((x) => x.type === "pnj" && x.pnjId === d?.pnjId);
+      return grouperSuppots(c, String(d?.pnjId), nomGroupe(fiche?.nom ?? membres[0]?.nom ?? "Groupe", membres));
+    }, { mj: true }),
+  );
+
+  socket.on(
+    "mj:combat:separer",
+    agir((c, d: { id: string }) => {
+      const noms = new Map(
+        (base.prepare("SELECT id, nom FROM pion WHERE partie_id = ? AND type = 'pnj'").all(partieId) as { id: string; nom: string }[]).map((p) => [
+          p.id,
+          p.nom,
+        ]),
+      );
+      return separerGroupe(c, String(d?.id), (pionId) => noms.get(pionId) ?? "PNJ", nouvelId);
     }, { mj: true }),
   );
 

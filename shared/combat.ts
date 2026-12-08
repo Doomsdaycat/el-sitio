@@ -37,6 +37,18 @@ export interface Combattant {
   ps: { actuels: number; max: number } | null;
   /** Attaquant qui surprend : choisit sa carte au premier round. */
   surprise: boolean;
+  /** PNJ de la bibliothèque : sa fiche. */
+  pnjId?: string | null;
+  /**
+   * Groupe de suppôts sur une seule carte d'initiative : tous ses pions (le premier est `pionId`).
+   * Absent pour un participant seul.
+   */
+  pionIds?: string[];
+}
+
+/** Les pions d'un participant (aucun, le sien, ou ceux de son groupe). */
+export function pionsDuCombattant(x: Pick<Combattant, "pionId" | "pionIds">): string[] {
+  return x.pionIds && x.pionIds.length > 0 ? x.pionIds : x.pionId ? [x.pionId] : [];
 }
 
 export interface CarteTiree {
@@ -336,6 +348,58 @@ export function decouperTrace(points: EtapeTrace[], limiteMetres: number | null)
 }
 
 /**
+ * Groupe en un seul participant les suppôts d'une même fiche (une carte pour tout le groupe), ou
+ * l'inverse. Seulement entre deux tirages : en préparation, ou une fois toutes les cartes jouées.
+ */
+function verifierEntreDeuxTirages(c: Combat): void {
+  if (c.phase === "surprise" || (c.phase === "round" && carteCourante(c))) {
+    throw new ErreurCombat("On groupe ou sépare avant un tirage : en préparation, ou une fois toutes les cartes jouées.");
+  }
+}
+
+export function grouperSuppots(c: Combat, pnjId: string, nomGroupe: string): Combat {
+  verifierEntreDeuxTirages(c);
+  const membres = c.combattants.filter((x) => x.type === "pnj" && x.pnjId === pnjId && pionsDuCombattant(x).length > 0);
+  if (membres.length < 2) throw new ErreurCombat("Il faut au moins deux participants de cette fiche pour les grouper.");
+  const [chef, ...autres] = membres;
+  const partis = new Set(autres.map((x) => x.id));
+  const pionIds = membres.flatMap(pionsDuCombattant);
+  const groupe: Combattant = { ...chef, nom: nomGroupe, pionId: pionIds[0], pionIds, nbCartes: 1, ps: null, surprise: membres.some((x) => x.surprise) };
+  return {
+    ...c,
+    combattants: c.combattants.filter((x) => !partis.has(x.id)).map((x) => (x.id === chef.id ? groupe : x)),
+    cartes: c.cartes.filter((x) => !partis.has(x.combattantId)),
+    gardes: (c.gardes ?? []).filter((id) => !partis.has(id)),
+  };
+}
+
+/** Sépare un groupe : chaque pion redevient un participant avec sa propre carte (au prochain tirage). */
+export function separerGroupe(c: Combat, id: string, nomDuPion: (pionId: string) => string, nouvelId: () => string): Combat {
+  verifierEntreDeuxTirages(c);
+  const groupe = c.combattants.find((x) => x.id === id);
+  if (!groupe || pionsDuCombattant(groupe).length < 2) throw new ErreurCombat("Ce participant n'est pas un groupe.");
+  const [premier, ...autres] = pionsDuCombattant(groupe);
+  const seul = (pionId: string, idSeul: string): Combattant => ({
+    ...groupe,
+    id: idSeul,
+    nom: nomDuPion(pionId),
+    pionId,
+    pionIds: undefined,
+    nbCartes: 1,
+  });
+  const i = c.combattants.indexOf(groupe);
+  return {
+    ...c,
+    combattants: [
+      ...c.combattants.slice(0, i),
+      seul(premier, groupe.id),
+      ...autres.map((p) => seul(p, nouvelId())),
+      ...c.combattants.slice(i + 1),
+    ],
+  };
+}
+
+/**
  * Version pour les joueurs : sans les PS des PNJ ; les PNJ cachés deviennent « ??? »,
  * et le chemin d'un pion caché n'est pas envoyé.
  */
@@ -345,9 +409,18 @@ export function vueCombatJoueurs(c: Combat | null, pionsCaches: Set<string>): Co
     ...c,
     traces: Object.fromEntries(Object.entries(c.traces).filter(([pionId]) => !pionsCaches.has(pionId))),
     combattants: c.combattants.map((x) => {
-      const cache = !!x.pionId && pionsCaches.has(x.pionId);
-      // Un PNJ caché : ni son nom, ni le lien vers son pion.
-      return { ...x, ps: null, nom: cache ? "???" : x.nom, pionId: cache ? null : x.pionId };
+      const pions = pionsDuCombattant(x);
+      const visibles = pions.filter((p) => !pionsCaches.has(p));
+      const cache = pions.length > 0 && visibles.length === 0;
+      // Un PNJ caché : ni son nom, ni le lien vers son pion (ni sa fiche).
+      return {
+        ...x,
+        ps: null,
+        pnjId: null,
+        nom: cache ? "???" : x.nom,
+        pionId: visibles[0] ?? null,
+        pionIds: x.pionIds ? visibles : undefined,
+      };
     }),
   };
 }

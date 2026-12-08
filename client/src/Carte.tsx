@@ -6,14 +6,15 @@ import Konva from "konva";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Group, Image as ImageKonva, Layer, Stage } from "react-konva";
 import { caseSous, coinCase, type Case, type Pion } from "../../shared/carte.ts";
-import { carteCourante, deplacementDuRound, deplacementRestant, estSonTour } from "../../shared/combat.ts";
+import { carteCourante, deplacementDuRound, deplacementRestant, estSonTour, pionsDuCombattant } from "../../shared/combat.ts";
 import { deplacement, psMax } from "../../shared/fiche.ts";
 import { ETATS } from "../../shared/jets.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { casesDuRectangle, cleCase, CASES_PAR_ENVOI_MAX } from "../../shared/brouillard.ts";
 import { urlImage, type Scene } from "../../shared/scenes.ts";
 import { socket } from "./connexion.ts";
-import { ajouterPointeur, useEtat } from "./etat.ts";
+import { ajouterPointeur, ouvrirFichePion, useEtat } from "./etat.ts";
+import { PanneauFichePion } from "./FichePnjJeu.tsx";
 import { nomPersonnage } from "./noms.ts";
 
 import { ApercuBrouillard, casesDeLImage, CoucheBrouillard } from "./CarteBrouillard.tsx";
@@ -75,6 +76,10 @@ export function Carte(props: {
   const reglesDistantes = useEtat("reglesDistantes");
   const pointeurs = useEtat("pointeurs");
   const reglagesOuverts = useEtat("reglagesOuverts");
+  // Fiche d'un pion de PNJ ouverte à droite de la carte (à la place des réglages).
+  const pionFiche = useEtat("pionFiche");
+  const toutesScenes = useEtat("scenes");
+  const ficheOuverte = estMj && pionFiche !== null && !!toutesScenes?.some((s) => s.pions.some((p) => p.id === pionFiche));
   const revelations = useEtat("revelations");
   const annulables = useEtat("annulables");
 
@@ -199,7 +204,8 @@ export function Carte(props: {
       const f = fiches?.find((x) => x.joueurId === p.joueurId);
       return f ? { actuels: f.psActuels, max: psMax(f) } : null;
     }
-    return combat?.combattants.find((x) => x.type === "pnj" && x.pionId === p.id)?.ps ?? null;
+    // PNJ de la bibliothèque : PS portés par le pion ; sinon, PS suivis dans le combat.
+    return p.ps ?? combat?.combattants.find((x) => x.type === "pnj" && x.pionId === p.id)?.ps ?? null;
   };
   /** États d'un personnage joueur (fiche), montrés au survol de son pion. */
   const etatsDuPion = (p: Pion): string[] => {
@@ -217,7 +223,7 @@ export function Carte(props: {
   const combattantActif = courante ? combat?.combattants.find((x) => x.id === courante.combattantId) : undefined;
   const pionActif = (p: Pion) =>
     !!combattantActif &&
-    (combattantActif.type === "pj" ? p.joueurId === combattantActif.joueurId : p.id === combattantActif.pionId);
+    (combattantActif.type === "pj" ? p.joueurId === combattantActif.joueurId : pionsDuCombattant(combattantActif).includes(p.id));
   /** Déplacement autorisé du round pour le pion d'un personnage joueur (tout le monde voit le dépassement). */
   const limiteTrace = (p: Pion): number | null => {
     if (!combat || p.joueurId === null) return null;
@@ -299,7 +305,7 @@ export function Carte(props: {
   }
 
   return (
-    <div className={estMj && reglagesOuverts ? "carte-combat avec-reglages" : "carte-combat"}>
+    <div className={estMj && (reglagesOuverts || ficheOuverte) ? "carte-combat avec-reglages" : "carte-combat"}>
       <figure className={pleinEcran ? "carte-cadre plein" : "carte-cadre"} ref={cadre}>
         <div className="barres-scene">
           {/* Ligne 1 : la scène (nom, la montrer ou non) et le plein écran. */}
@@ -583,6 +589,7 @@ export function Carte(props: {
                       revele={revelationsIci.some((r) => r.pionId === p.id)}
                       survole={pionSurvole === p.id}
                       surSurvol={(oui) => setPionSurvole((avant) => (oui ? p.id : avant === p.id ? null : avant))}
+                      surClic={estMj && p.pnjId && outil === "deplacer" ? () => ouvrirFichePion(p.id) : undefined}
                       surErreur={setErreur}
                     />
                   ))}
@@ -610,7 +617,8 @@ export function Carte(props: {
           )}
         </div>
       </figure>
-      {estMj && reglagesOuverts && (
+      {estMj && ficheOuverte && <PanneauFichePion />}
+      {estMj && reglagesOuverts && !ficheOuverte && (
         <ReglagesMj
           scene={scene}
           centreVue={centreVue}

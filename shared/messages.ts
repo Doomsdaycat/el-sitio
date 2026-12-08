@@ -2,6 +2,7 @@
 // Ce fichier est partagé : le serveur et l'interface utilisent les mêmes définitions.
 
 import type { TableAleatoire } from "./tables.ts";
+import type { FichePnj, SaisiePnj } from "./pnj.ts";
 import type { TraitDessin } from "./dessin.ts";
 import type { TraitBrouillard } from "./brouillard.ts";
 import type { Case, EtatPion, Grille } from "./carte.ts";
@@ -91,6 +92,10 @@ export interface MessagesServeur {
   portraits: (portraits: PortraitPnj[]) => void;
   /** Tables aléatoires (communes à toutes les parties), envoyées à tous à l'arrivée et à chaque changement. */
   tables: (tables: TableAleatoire[]) => void;
+  /** Bibliothèque de PNJ et de monstres (MJ seulement, commune à toutes les parties). */
+  pnj: (pnj: FichePnj[]) => void;
+  /** MJ : les fiches de la bibliothèque placées dans cette partie (onglet PNJ), dans l'ordre d'arrivée. */
+  "pnj:partie": (ids: string[]) => void;
   /** Scène montrée à tous (ou aucune). */
   scene: (scene: Scene | null) => void;
   /** Toutes les scènes (MJ seulement). */
@@ -209,7 +214,7 @@ export interface MessagesClient {
   ) => void;
   /** État d'un pion (mort, à terre), pion caché aux joueurs, image d'un pion de PNJ (null : aucune). */
   "mj:modifierPion": (
-    demande: { id: string; etat?: EtatPion; cache?: boolean; image?: string | null; marqueurs?: string[] },
+    demande: { id: string; nom?: string; etat?: EtatPion; cache?: boolean; image?: string | null; marqueurs?: string[] },
     reponse: (r: Reponse) => void,
   ) => void;
   "mj:retirerPion": (demande: { id: string }, reponse: (r: Reponse) => void) => void;
@@ -246,7 +251,11 @@ export interface MessagesClient {
     d: { nom: string; nbCartes: number; psMax: number | null },
     reponse: (r: Reponse) => void,
   ) => void;
-  "mj:combat:ajouterPionsScene": (d: Record<string, never>, reponse: (r: Reponse) => void) => void;
+  /** Les pions de PNJ de la scène montrée rejoignent le combat ; `grouper` : un suppôt de même fiche par carte. */
+  "mj:combat:ajouterPionsScene": (d: { grouper?: boolean }, reponse: (r: Reponse) => void) => void;
+  /** Suppôts de la même fiche sur une seule carte d'initiative, ou de nouveau chacun la sienne. */
+  "mj:combat:grouper": (d: { pnjId: string }, reponse: (r: Reponse) => void) => void;
+  "mj:combat:separer": (d: { id: string }, reponse: (r: Reponse) => void) => void;
   "mj:combat:retirer": (d: { id: string }, reponse: (r: Reponse) => void) => void;
   "mj:combat:modifier": (
     d: { id: string; nbCartes?: number; surprise?: boolean; ps?: { actuels: number; max: number } | null },
@@ -277,6 +286,44 @@ export interface MessagesClient {
     reponse: (r: Reponse) => void,
   ) => void;
   "mj:viderJournal": (demande: Record<string, never>, reponse: (r: Reponse) => void) => void;
+  // --- Bibliothèque de PNJ (MJ)
+  /** Enregistre une fiche (id absent : nouvelle fiche ; la réponse donne son id). */
+  "mj:pnj:enregistrer": (d: { id?: string | null; fiche: SaisiePnj }, reponse: (r: Reponse) => void) => void;
+  "mj:pnj:dupliquer": (d: { id: string }, reponse: (r: Reponse) => void) => void;
+  "mj:pnj:supprimer": (d: { id: string }, reponse: (r: Reponse) => void) => void;
+  /** Retire un PNJ de la liste de la partie (onglet PNJ) ; sa fiche reste dans la bibliothèque. */
+  "mj:pnj:oublier": (d: { id: string }, reponse: (r: Reponse) => void) => void;
+  /** Crée un PNJ en lançant les six tables de création (groupe PNJ). */
+  "mj:pnj:auHasard": (d: Record<string, never>, reponse: (r: Reponse) => void) => void;
+  /** Importe un bestiaire (JSON : liste de fiches) ; une fiche du même nom est remplacée. */
+  "mj:pnj:importer": (d: { contenu: string }, reponse: (r: Reponse) => void) => void;
+  /** Place des pions d'un PNJ de la bibliothèque dans une scène immersive (numérotés s'ils sont plusieurs). */
+  "mj:pnj:placer": (
+    d: { sceneId: string; pnjId: string; nombre: number; cache?: boolean; col: number; lig: number },
+    reponse: (r: Reponse) => void,
+  ) => void;
+  /** PS d'un pion de PNJ placé depuis la bibliothèque. */
+  "mj:pion:ps": (d: { id: string; actuels: number }, reponse: (r: Reponse) => void) => void;
+  /**
+   * Jet d'un PNJ de la bibliothèque (MJ) : compétence (son niveau, 5 si elle n'est pas notée),
+   * attaque ou parade avec une de ses armes, esquive d'un monstre (15).
+   */
+  "jet:pnj": (
+    d: {
+      pionId?: string | null;
+      pnjId?: string | null;
+      cible:
+        | { type: "competence"; nom: string }
+        | { type: "attaque" | "parade"; index: number }
+        | { type: "esquive" };
+      secret?: boolean;
+      faveurs?: number;
+      fleaux?: number;
+    },
+    reponse: (r: Reponse) => void,
+  ) => void;
+  /** Attaque monstrueuse : D6 dans la table du monstre, jamais deux fois de suite la même. */
+  "jet:attaqueMonstre": (d: { pionId?: string | null; pnjId?: string | null; secret?: boolean }, reponse: (r: Reponse) => void) => void;
   /** Le joueur choisit (ou change) son nom. */
   "joueur:choisirNom": (demande: { nom: string }, reponse: (r: Reponse) => void) => void;
 }

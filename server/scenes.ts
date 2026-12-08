@@ -18,7 +18,11 @@ import {
   type EtatPion,
   type Grille,
   type Pion,
+  TAILLES_PION,
+  type TaillePion,
 } from "../shared/carte.ts";
+import { casesDuPnj, nomDuPionPnj, PLACER_MAX } from "../shared/pnj.ts";
+import { diffuserPnjPartie, lirePnj, noterPnjDansPartie } from "./pnj.ts";
 import type { Reponse } from "../shared/messages.ts";
 import {
   BROUILLARD_VIDE,
@@ -46,7 +50,7 @@ import {
   type TraitDessin,
 } from "../shared/dessin.ts";
 import { estSonTour } from "../shared/combat.ts";
-import { annulerDansCombat, diffuserCombat, lireCombat, noterDeplacement } from "./combat.ts";
+import { annulerDansCombat, diffuserCombat, lireCombat, noterDeplacement, renommerDansCombat } from "./combat.ts";
 import { diffuserImages, GENRE_PORTRAIT } from "./images.ts";
 import { salleJoueurs, salleMj, salleParticipant, sallePartie } from "./salles.ts";
 import { nettoyerTexte, proteger as protegerAction, type Io, type SocketBrumeland } from "./socket.ts";
@@ -120,15 +124,23 @@ function lireGrille(brute: string | null): Grille {
 function pionsDe(sceneId: string): Pion[] {
   const lignes = base
     .prepare(
-      `SELECT id, type, joueur_id AS joueurId, nom, couleur, taille, col, lig, etat, cache, image, marqueurs FROM pion
+      `SELECT id, type, joueur_id AS joueurId, nom, couleur, taille, col, lig, etat, cache, image, marqueurs,
+              pnj_id AS pnjId, ps, ps_max AS psMax FROM pion
        WHERE scene_id = ? AND absent = 0 ORDER BY type, rowid`,
     )
-    .all(sceneId) as unknown as (Omit<Pion, "taille" | "cache" | "marqueurs"> & { taille: number; cache: number; marqueurs: string | null })[];
-  return lignes.map((l) => ({
+    .all(sceneId) as unknown as (Omit<Pion, "taille" | "cache" | "marqueurs" | "ps"> & {
+    taille: number;
+    cache: number;
+    marqueurs: string | null;
+    ps: number | null;
+    psMax: number | null;
+  })[];
+  return lignes.map(({ ps, psMax, ...l }) => ({
     ...l,
-    taille: l.taille as 1 | 2 | 3,
+    taille: l.taille as TaillePion,
     cache: l.cache === 1,
     marqueurs: lireMarqueurs(l.marqueurs ? JSON.parse(l.marqueurs) : []),
+    ps: ps !== null && psMax !== null ? { actuels: ps, max: psMax } : null,
   }));
 }
 
@@ -467,7 +479,7 @@ export function brancherScenes(io: Io, socket: SocketBrumeland, partieId: number
       if (nom === "") return { ok: false, erreur: "Donne un nom au pion." };
       if (nom.length > NOM_PION_MAX) return { ok: false, erreur: `${NOM_PION_MAX} caractères au plus.` };
       const couleur = COULEURS_PIONS.some((c) => c.id === d.couleur) ? d.couleur : COULEUR_PNJ;
-      if (![1, 2, 3].includes(d.taille)) return { ok: false, erreur: "Taille : 1, 2 ou 3 cases." };
+      if (!TAILLES_PION.includes(d.taille as TaillePion)) return { ok: false, erreur: "Taille : de 1 à 4 cases de côté." };
       const position = lireCase(d) ?? { col: 0, lig: 0 };
       base
         .prepare(
@@ -490,14 +502,91 @@ export function brancherScenes(io: Io, socket: SocketBrumeland, partieId: number
     }, true),
   );
 
+  // Pions d'un PNJ de la bibliothèque : nom (numéroté s'ils sont plusieurs), portrait, taille et
+  // PS de sa fiche. Posés côte à côte à partir du centre de la vue du MJ.
+  socket.on(
+    "mj:pnj:placer",
+    proteger((d: { sceneId: string; pnjId: string; nombre: number; cache?: boolean; col: number; lig: number }) => {
+      const scene = typeof d?.sceneId === "string" ? lireScene(partieId, d.sceneId) : undefined;
+      if (!scene) return { ok: false, erreur: "Cette scène n'existe plus." };
+      if (scene.type !== "immersive") return { ok: false, erreur: "Les pions vont dans une scène immersive." };
+      const fiche = lirePnj(d.pnjId);
+      if (!fiche) return { ok: false, erreur: "Ce PNJ n'est plus dans la bibliothèque." };
+      const nombre = Number(d.nombre ?? 1);
+      if (!Number.isInteger(nombre) || nombre < 1 || nombre > PLACER_MAX) return { ok: false, erreur: `De 1 à ${PLACER_MAX} pions à la fois.` };
+      const centre = lireCase(d) ?? { col: 0, lig: 0 };
+      const taille = casesDuPnj(fiche);
+      // Numéros : à la suite de ceux déjà posés dans la scène pour ce PNJ (un seul champion : pas de numéro).
+      const deja = scene.pions.filter((p) => p.pnjId === fiche.id);
+      const numeros = deja.map((p) => Number(/ (\d+)$/.exec(p.nom)?.[1] ?? 1));
+      const premier = deja.length === 0 ? 1 : Math.max(...numeros) + 1;
+      const numeroter = nombre > 1 || deja.length > 0 || fiche.categorie !== "champion";
+      const parLigne = Math.max(1, Math.ceil(Math.sqrt(nombre)));
+      const inserer = base.prepare(
+        `INSERT INTO pion (id, partie_id, scene_id, type, joueur_id, nom, couleur, taille, col, lig, cache, image, pnj_id, ps, ps_max)
+         VALUES (?, ?, ?, 'pnj', NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      );
+      for (let k = 0; k < nombre; k++) {
+        const col = Math.min(CASE_MAX, centre.col + (k % parLigne) * taille);
+        const lig = Math.min(CASE_MAX, centre.lig + Math.floor(k / parLigne) * taille);
+        const nom = nomDuPionPnj(fiche.nom, numeroter ? premier + k : null);
+        inserer.run(
+          randomBytes(8).toString("hex"),
+          partieId,
+          scene.id,
+          nom,
+          COULEUR_PNJ,
+          taille,
+          col,
+          lig,
+          d.cache === true ? 1 : 0,
+          fiche.image,
+          fiche.id,
+          fiche.ps,
+          fiche.ps,
+        );
+      }
+      if (noterPnjDansPartie(partieId, fiche.id)) diffuserPnjPartie(io, partieId);
+      diffuserScenes(io, partieId);
+      diffuserImages(io);
+      return { ok: true };
+    }, true),
+  );
+
+  // PS d'un pion de PNJ (bibliothèque) : à 0 il est mort, et redevient normal s'ils remontent.
+  socket.on(
+    "mj:pion:ps",
+    proteger((d: { id: string; actuels: number }) => {
+      const pion = base.prepare("SELECT ps, ps_max AS max FROM pion WHERE partie_id = ? AND id = ? AND type = 'pnj'").get(partieId, String(d?.id)) as
+        | { ps: number | null; max: number | null }
+        | undefined;
+      if (!pion || pion.ps === null || pion.max === null) return { ok: false, erreur: "Ce pion n'a pas de PS suivis." };
+      const actuels = Number(d.actuels);
+      if (!Number.isInteger(actuels) || actuels < 0 || actuels > pion.max) return { ok: false, erreur: `PS : de 0 à ${pion.max}.` };
+      base.prepare("UPDATE pion SET ps = ? WHERE id = ?").run(actuels, String(d.id));
+      diffuserScenes(io, partieId);
+      etatSelonPs(io, partieId, { pionId: String(d.id) }, pion.ps, actuels);
+      return { ok: true };
+    }, true),
+  );
+
   // État d'un pion (mort / à terre) et pion caché : réservé au MJ.
   socket.on(
     "mj:modifierPion",
-    proteger((d: { id: string; etat?: EtatPion; cache?: boolean; image?: string | null; marqueurs?: string[] }) => {
+    proteger((d: { id: string; nom?: string; etat?: EtatPion; cache?: boolean; image?: string | null; marqueurs?: string[] }) => {
       const pion = base
         .prepare("SELECT type, cache, scene_id AS sceneId, joueur_id AS joueurId FROM pion WHERE partie_id = ? AND id = ?")
         .get(partieId, String(d?.id)) as { type: "pj" | "pnj"; cache: number; sceneId: string; joueurId: number | null } | undefined;
       if (!pion) return { ok: false, erreur: "Ce pion n'existe plus." };
+      let renommeEnCombat = false;
+      if (d.nom !== undefined) {
+        if (pion.type !== "pnj") return { ok: false, erreur: "Un personnage joueur prend le nom de sa fiche." };
+        const nom = nettoyerNom(d.nom);
+        if (nom === "") return { ok: false, erreur: "Donne un nom au pion." };
+        if (nom.length > NOM_PION_MAX) return { ok: false, erreur: `${NOM_PION_MAX} caractères au plus.` };
+        base.prepare("UPDATE pion SET nom = ? WHERE id = ?").run(nom, String(d.id));
+        renommeEnCombat = renommerDansCombat(partieId, String(d.id), nom);
+      }
       if (d.etat !== undefined) {
         if (!ETATS_PION[pion.type].includes(d.etat)) {
           return {
@@ -529,7 +618,7 @@ export function brancherScenes(io: Io, socket: SocketBrumeland, partieId: number
         }
       }
       diffuserScenes(io, partieId);
-      if (d.cache !== undefined) diffuserCombat(io, partieId); // nom « ??? » ou révélé dans l'ordre du combat
+      if (d.cache !== undefined || renommeEnCombat) diffuserCombat(io, partieId); // nom « ??? » ou révélé dans l'ordre du combat
       // Pion caché qui devient visible : tout le monde joue l'animation de révélation.
       if (pion.cache === 1 && d.cache === false) {
         io.to(sallePartie(partieId)).emit("carte:revelation", { sceneId: pion.sceneId, pionId: String(d.id) });

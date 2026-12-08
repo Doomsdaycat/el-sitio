@@ -3,6 +3,7 @@
 // Les scènes (qui utilisent ces images) sont gérées dans scenes.ts.
 // Les fichiers sont rangés dans data/medias/, à côté de la base (jamais dans le dépôt git).
 
+import { diffuserPnj, oublierPortrait } from "./pnj.ts";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -45,7 +46,8 @@ export const GENRE_PORTRAIT = 2;
 export function listerPortraits(): PortraitPnj[] {
   return base
     .prepare(
-      `SELECT id, nom, (SELECT COUNT(*) FROM pion WHERE pion.image = image.id) AS pions
+      `SELECT id, nom, (SELECT COUNT(*) FROM pion WHERE pion.image = image.id)
+                       + (SELECT COUNT(*) FROM pnj WHERE json_extract(pnj.donnees, '$.image') = image.id) AS pions
        FROM image WHERE avatar = ${GENRE_PORTRAIT} ORDER BY cree_le, id`,
     )
     .all() as unknown as PortraitPnj[];
@@ -202,6 +204,8 @@ export function brancherImages(io: Io, socket: SocketBrumeland, partieId: number
       // Les pions de PNJ qui la portaient redeviennent des pastilles de couleur.
       const parties = base.prepare("SELECT DISTINCT partie_id AS id FROM pion WHERE image = ?").all(image.id) as { id: number }[];
       base.prepare("UPDATE pion SET image = NULL WHERE image = ?").run(image.id);
+      // Les fiches de PNJ qui l'avaient pour portrait n'en ont plus.
+      if (oublierPortrait(image.id)) diffuserPnj(io);
       base.prepare("DELETE FROM image WHERE id = ?").run(image.id);
       for (const p of parties) diffuserScenes(io, p.id);
       // Le fichier n'est pas effacé : les sauvegardes précédentes peuvent en avoir besoin.

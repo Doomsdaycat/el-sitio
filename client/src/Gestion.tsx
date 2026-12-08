@@ -1,6 +1,7 @@
-// Panneau Gestion du MJ : glisse par-dessus la droite de l'écran, la table reste visible.
+// Gestion du MJ : grande fenêtre au centre de l'écran (façon réglages de Notion), menu des
+// rubriques à gauche, contenu à droite. Échap, ✕ ou un clic sur le fond la ferme.
 // Onglets : invitations des joueurs, scènes de la partie, images (bibliothèque commune),
-// tables aléatoires (communes), mes parties, export et import. Son ouverture et son onglet sont dans etat.ts (on peut l'ouvrir
+// tables aléatoires et PNJ (communs), mes parties, export et import. Son ouverture et son onglet sont dans etat.ts (on peut l'ouvrir
 // depuis ailleurs, par exemple le menu des scènes).
 
 import { useEffect, useRef } from "react";
@@ -11,14 +12,27 @@ import { Parties } from "./Parties.tsx";
 import { Bibliotheque } from "./Bibliotheque.tsx";
 import { GestionScenes } from "./GestionScenes.tsx";
 import { GestionTables } from "./GestionTables.tsx";
+import { GestionPnj } from "./GestionPnj.tsx";
 
-const ONGLETS: { id: OngletGestion; libelle: string }[] = [
-  { id: "invitations", libelle: "Invitations" },
-  { id: "scenes", libelle: "Scènes" },
-  { id: "images", libelle: "Images" },
-  { id: "tables", libelle: "Tables" },
-  { id: "parties", libelle: "Mes parties" },
-  { id: "export", libelle: "Export et import" },
+/** Rubriques en deux groupes : ce qui touche la partie, puis la bibliothèque commune à toutes les parties. */
+const RANGEES: { titre: string; onglets: { id: OngletGestion; icone: string; libelle: string }[] }[] = [
+  {
+    titre: "Cette partie",
+    onglets: [
+      { id: "invitations", icone: "🎟️", libelle: "Invitations" },
+      { id: "scenes", icone: "🗺️", libelle: "Scènes" },
+      { id: "parties", icone: "📚", libelle: "Mes parties" },
+      { id: "export", icone: "📦", libelle: "Export" },
+    ],
+  },
+  {
+    titre: "Bibliothèque",
+    onglets: [
+      { id: "images", icone: "🖼️", libelle: "Images" },
+      { id: "tables", icone: "🎲", libelle: "Tables" },
+      { id: "pnj", icone: "👹", libelle: "PNJ" },
+    ],
+  },
 ];
 
 export function Gestion() {
@@ -45,28 +59,39 @@ export function Gestion() {
     };
   }, []);
 
+  const courant = RANGEES.flatMap((r) => r.onglets).find((o) => o.id === onglet);
+
   return (
-    <aside className="gestion" aria-label="Gestion" ref={panneau}>
-      <div className="gestion-entete">
-        <h2>Gestion</h2>
+    <div className="fond-gestion">
+      <section className="gestion" role="dialog" aria-modal="true" aria-label="Gestion" ref={panneau}>
+        <nav className="menu-gestion defile" role="tablist" aria-orientation="vertical">
+          <h2 className="titre-menu-gestion">Gestion</h2>
+          {RANGEES.map((r) => (
+            <div key={r.titre} className="groupe-gestion">
+              <span className="titre-groupe-gestion">{r.titre}</span>
+              {r.onglets.map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={onglet === o.id}
+                  className={onglet === o.id ? "entree-gestion actif" : "entree-gestion"}
+                  onClick={() => choisirOngletGestion(o.id)}
+                >
+                  <span className="icone-entree" aria-hidden="true">
+                    {o.icone}
+                  </span>
+                  {o.libelle}
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
         <button type="button" className="secondaire fermer-gestion" aria-label="Fermer la gestion" onClick={fermerGestion}>
           ✕
         </button>
-      </div>
-      <div className="onglets onglets-gestion" role="tablist">
-        {ONGLETS.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            role="tab"
-            aria-selected={onglet === o.id}
-            className={onglet === o.id ? "onglet actif" : "onglet"}
-            onClick={() => choisirOngletGestion(o.id)}
-          >
-            {o.libelle}
-          </button>
-        ))}
-      </div>
+        <div className="page-gestion defile">
+          <h3 className="gestion-entete">{courant?.libelle}</h3>
       <div className="gestion-contenu">
         {onglet === "invitations" && <Invitations />}
         {onglet === "scenes" && <GestionScenes />}
@@ -80,9 +105,12 @@ export function Gestion() {
           />
         )}
         {onglet === "tables" && <GestionTables />}
+        {onglet === "pnj" && <GestionPnj />}
         {onglet === "parties" && <Parties />}
         {onglet === "export" && <Export />}
-      </div>
-    </aside>
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }

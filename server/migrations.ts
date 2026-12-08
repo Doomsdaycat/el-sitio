@@ -242,6 +242,31 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
     modifie_le TEXT NOT NULL
   );
   `,
+  // Bibliothèque de PNJ et de monstres (fiches en JSON, communes à toutes les parties) ; un pion
+  // placé depuis la bibliothèque garde sa fiche, ses PS et sa dernière attaque monstrueuse.
+  `
+  CREATE TABLE pnj (
+    id         TEXT PRIMARY KEY,
+    donnees    TEXT NOT NULL,
+    modifie_le TEXT NOT NULL
+  );
+  ALTER TABLE pion ADD COLUMN pnj_id TEXT;
+  ALTER TABLE pion ADD COLUMN ps INTEGER;
+  ALTER TABLE pion ADD COLUMN ps_max INTEGER;
+  ALTER TABLE pion ADD COLUMN derniere_attaque INTEGER;
+  `,
+  // PNJ de chaque partie : les fiches de la bibliothèque qui y ont été placées (onglet PNJ du MJ),
+  // gardées même quand leurs pions sont retirés. Reprise des pions déjà posés.
+  `
+  CREATE TABLE partie_pnj (
+    partie_id INTEGER NOT NULL REFERENCES partie(id) ON DELETE CASCADE,
+    pnj_id    TEXT NOT NULL,
+    ajoute_le TEXT NOT NULL,
+    PRIMARY KEY (partie_id, pnj_id)
+  );
+  INSERT OR IGNORE INTO partie_pnj (partie_id, pnj_id, ajoute_le)
+    SELECT partie_id, pnj_id, strftime('%Y-%m-%dT%H:%M:%fZ', 'now') FROM pion WHERE pnj_id IS NOT NULL ORDER BY rowid;
+  `,
 ];
 
 /** Nombre de migrations : la version du schéma d'une base à jour. */

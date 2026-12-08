@@ -13,12 +13,16 @@ import {
   type EtatPion,
   type Grille,
   type Pion,
+  TAILLES_PION,
+  type TaillePion,
 } from "../../shared/carte.ts";
+import { CATEGORIES_PNJ, PLACER_MAX } from "../../shared/pnj.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { FORMATS_IMAGE, urlImage, type Scene } from "../../shared/scenes.ts";
 import { AVATAR_TAILLE_MAX } from "../../shared/fiche.ts";
 import { jeton, socket } from "./connexion.ts";
-import { useEtat } from "./etat.ts";
+import { editerPnj, ouvrirFichePion, ouvrirGestion, useEtat } from "./etat.ts";
+import { NomPionModifiable } from "./FichePnjJeu.tsx";
 import { Bascule } from "./Bascule.tsx";
 import { BlocReglages, PanneauReglages } from "./ReglagesScene.tsx";
 
@@ -100,7 +104,11 @@ export function ReglagesMj(props: {
   const [erreur, setErreur] = useState<string | null>(null);
   const [nom, setNom] = useState("");
   const [couleur, setCouleur] = useState<string>("#d9645a");
-  const [taille, setTaille] = useState<1 | 2 | 3>(1);
+  const [taille, setTaille] = useState<TaillePion>(1);
+  // Placer des PNJ de la bibliothèque.
+  const bibliotheque = useEtat("pnj");
+  const [pnjChoisi, setPnjChoisi] = useState("");
+  const [nombrePnj, setNombrePnj] = useState(1);
   const repondre = (r: Reponse) => setErreur(r.ok ? null : r.erreur);
   const grille = scene.grille;
   const changerGrille = (changement: Partial<Grille>) =>
@@ -231,30 +239,39 @@ export function ReglagesMj(props: {
                 {pnj.map((p) => (
                   <Fragment key={p.id}>
                   <li className={p.cache ? "cache" : undefined}>
-                    {p.image ? (
-                      <img className="pastille-image" src={urlImage(p.image)} alt="" style={{ borderColor: p.couleur }} />
-                    ) : (
-                      <span className="pastille-couleur" style={{ background: p.couleur }} />
-                    )}
+                    <button
+                      type="button"
+                      className={choixImage === p.id ? "bouton-image-pion actif" : "bouton-image-pion"}
+                      title="Choisir l'image du pion"
+                      aria-label={`Image de ${p.nom}`}
+                      aria-expanded={choixImage === p.id}
+                      onClick={() => setChoixImage((c) => (c === p.id ? null : p.id))}
+                    >
+                      {p.image ? (
+                        <img className="pastille-image" src={urlImage(p.image)} alt="" style={{ borderColor: p.couleur }} />
+                      ) : (
+                        <span className="pastille-couleur" style={{ background: p.couleur }} />
+                      )}
+                    </button>
                     <span className="nom-pion">
-                      {p.nom}
+                      <NomPionModifiable pion={p} />
                       {p.taille > 1 && <span className="discret petit"> {p.taille}×{p.taille}</span>}
                       {p.etat === "mort" && <span className="etiquette danger plein">mort</span>}
                       {p.marqueurs.length > 0 && <span title={MARQUEURS.filter((m) => p.marqueurs.includes(m.id)).map((m) => m.nom).join(", ")}>{MARQUEURS.filter((m) => p.marqueurs.includes(m.id)).map((m) => m.icone).join("")}</span>}
                       {p.cache && <span className="etiquette pointilles">caché</span>}
                     </span>
+                    {p.ps && (
+                      <span className={p.ps.actuels === 0 ? "ps-mini zero" : "ps-mini"} title="Points de santé">
+                        {p.ps.actuels}/{p.ps.max}
+                      </span>
+                    )}
                     <span className="actions-pion">
+                      {p.pnjId && (
+                        <button type="button" className="secondaire" title="Ouvrir sa fiche (ou clic sur le pion)" aria-label={`Fiche de ${p.nom}`} onClick={() => ouvrirFichePion(p.id)}>
+                          📜
+                        </button>
+                      )}
                       {boutonMarqueurs(p, p.nom)}
-                      <button
-                        type="button"
-                        className={choixImage === p.id ? "secondaire actif" : "secondaire"}
-                        title="Choisir l'image du pion"
-                        aria-label={`Image de ${p.nom}`}
-                        aria-expanded={choixImage === p.id}
-                        onClick={() => setChoixImage((c) => (c === p.id ? null : p.id))}
-                      >
-                        🖼
-                      </button>
                       <button
                         type="button"
                         className={p.cache ? "secondaire actif" : "secondaire"}
@@ -358,13 +375,75 @@ export function ReglagesMj(props: {
               className="ajout-pion-panneau"
               onSubmit={(e) => {
                 e.preventDefault();
+                socket.emit(
+                  "mj:pnj:placer",
+                  { sceneId: scene.id, pnjId: pnjChoisi, nombre: nombrePnj, cache: ajouterCache, ...centreVue() },
+                  (r: Reponse) => {
+                    repondre(r);
+                    if (r.ok) setNombrePnj(1);
+                  },
+                );
+              }}
+            >
+              <span className="titre-sous-bloc">Depuis la bibliothèque</span>
+              {bibliotheque.length === 0 ? (
+                <p className="discret petit">
+                  Bibliothèque vide :{" "}
+                  <button type="button" className="lien" onClick={() => ouvrirGestion("pnj")}>
+                    crée ou importe des PNJ
+                  </button>
+                  .
+                </p>
+              ) : (
+                <>
+                  <select value={pnjChoisi} onChange={(e) => setPnjChoisi(e.target.value)} aria-label="PNJ de la bibliothèque">
+                    <option value="">Choisir un PNJ…</option>
+                    {CATEGORIES_PNJ.map((c) => (
+                      <optgroup key={c.id} label={c.pluriel}>
+                        {bibliotheque
+                          .filter((f) => f.categorie === c.id)
+                          .map((f) => (
+                            <option key={f.id} value={f.id}>
+                              {f.nom}
+                            </option>
+                          ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                  <div className="ligne-ajout-pion">
+                    <select value={nombrePnj} onChange={(e) => setNombrePnj(Number(e.target.value))} aria-label="Nombre de pions">
+                      {Array.from({ length: PLACER_MAX }, (_, i) => i + 1).map((n) => (
+                        <option key={n} value={n}>
+                          {n} pion{n > 1 ? "s" : ""}
+                        </option>
+                      ))}
+                    </select>
+                    <Bascule petit actif={ajouterCache} aide="Les pions ne sont pas envoyés aux joueurs tant que tu ne les révèles pas" surChangement={setAjouterCache}>
+                      🙈 Cachés
+                    </Bascule>
+                    <button type="submit" className="secondaire" disabled={pnjChoisi === ""}>
+                      Placer
+                    </button>
+                  </div>
+                  {pnjChoisi !== "" && (
+                    <button type="button" className="lien a-droite" onClick={() => (editerPnj(pnjChoisi), ouvrirGestion("pnj"))}>
+                      Voir sa fiche
+                    </button>
+                  )}
+                </>
+              )}
+            </form>
+            <form
+              className="ajout-pion-panneau"
+              onSubmit={(e) => {
+                e.preventDefault();
                 socket.emit("mj:ajouterPion", { sceneId: scene.id, nom, couleur, taille, cache: ajouterCache, ...centreVue() }, (r: Reponse) => {
                   repondre(r);
                   if (r.ok) setNom("");
                 });
               }}
             >
-              <span className="titre-sous-bloc">Ajouter un PNJ</span>
+              <span className="titre-sous-bloc">Pion simple (sans fiche)</span>
               <input value={nom} onChange={(e) => setNom(e.target.value)} maxLength={NOM_PION_MAX} placeholder="ex. : Gobelin 1" aria-label="Nom du pion" />
               <div className="ligne-ajout-pion">
                 <select value={couleur} onChange={(e) => setCouleur(e.target.value)} aria-label="Couleur">
@@ -374,10 +453,12 @@ export function ReglagesMj(props: {
                     </option>
                   ))}
                 </select>
-                <select value={taille} onChange={(e) => setTaille(Number(e.target.value) as 1 | 2 | 3)} aria-label="Taille">
-                  <option value={1}>1 case</option>
-                  <option value={2}>2 × 2 cases</option>
-                  <option value={3}>3 × 3 cases</option>
+                <select value={taille} onChange={(e) => setTaille(Number(e.target.value) as TaillePion)} aria-label="Taille">
+                  {TAILLES_PION.map((t) => (
+                    <option key={t} value={t}>
+                      {t === 1 ? "1 case" : `${t} × ${t} cases`}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div className="ligne-ajout-pion">

@@ -68,8 +68,8 @@ export interface Pion {
   /** Nom d'un pion de PNJ ou de monstre (vide pour un personnage joueur). */
   nom: string;
   couleur: string;
-  /** Côté en cases : 1 (humanoïde), 2 ou 3 (grands monstres). */
-  taille: 1 | 2 | 3;
+  /** Côté en cases : 1 (humanoïde), 2, 3 ou 4 (monstres grands et énormes). */
+  taille: TaillePion;
   /** Case du coin haut-gauche. */
   col: number;
   lig: number;
@@ -80,7 +80,14 @@ export interface Pion {
   image: string | null;
   /** Marqueurs de situation (Empoisonné, Endormi…), posés par le MJ. */
   marqueurs: IdMarqueur[];
+  /** PNJ placé depuis la bibliothèque : sa fiche (MJ seulement). */
+  pnjId: string | null;
+  /** PS d'un PNJ placé depuis la bibliothèque, portés par le pion (MJ seulement). */
+  ps: { actuels: number; max: number } | null;
 }
+
+export type TaillePion = 1 | 2 | 3 | 4;
+export const TAILLES_PION: TaillePion[] = [1, 2, 3, 4];
 
 export interface EtatCarte {
   image: { id: string; nom: string } | null;

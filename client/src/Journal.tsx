@@ -85,8 +85,13 @@ function DesTable({ r }: { r: ResultatTable }) {
           {r.de}
         </span>
       </span>
-      <span className="discret">📜 D{r.faces}</span>
+      <span className="discret">{r.cle === null ? "🐾" : "📜"} D{r.faces}</span>
       {r.titre && <strong className="titre-table">{r.titre}</strong>}
+      {r.repetee && (
+        <span className="discret petit" title="Un monstre ne fait jamais deux fois de suite la même attaque : on prend la suivante">
+          (même attaque que la précédente : la suivante)
+        </span>
+      )}
     </div>
   );
 }

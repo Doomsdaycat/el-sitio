@@ -68,9 +68,14 @@ export function invisiblePourJoueurs(p: Pion, scene: Pick<Scene, "type" | "broui
   return p.cache || (scene.type === "immersive" && !visibleDansBrouillard(p, scene.brouillard));
 }
 
-/** Version d'une scène pour les joueurs : sans les pions invisibles pour eux. */
+/** Version d'une scène pour les joueurs : sans les pions invisibles pour eux, ni la fiche et les PS des PNJ. */
 export function vuePourJoueurs(scene: Scene | null): Scene | null {
-  return scene && { ...scene, pions: scene.pions.filter((p) => !invisiblePourJoueurs(p, scene)) };
+  return (
+    scene && {
+      ...scene,
+      pions: scene.pions.filter((p) => !invisiblePourJoueurs(p, scene)).map((p) => (p.type === "pnj" ? { ...p, pnjId: null, ps: null } : p)),
+    }
+  );
 }
 
 /** Adresse d'une image (servie par le serveur). */

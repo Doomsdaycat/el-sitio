@@ -61,6 +61,7 @@ export function copierPartie(
   const scenes = lire("scene");
   const pions = lire("pion");
   const jets = lire("jet", "id");
+  const pnjSuivis = lire("partie_pnj");
   const images = options.images
     ? (source
         .prepare(
@@ -126,6 +127,9 @@ export function copierPartie(
       if (!imageExiste.get(image.id as string)) inserer(destination, "image", image, cols("image"));
     }
 
+    // PNJ suivis par la partie (onglet PNJ) : les fiches restent celles de la bibliothèque.
+    for (const l of pnjSuivis) inserer(destination, "partie_pnj", { ...l, partie_id: nouvellePartie }, cols("partie_pnj"));
+
     // Scènes et pions.
     const scenesMap = new Map<string, string>();
     for (const s of scenes) {
@@ -184,6 +188,7 @@ export function copierPartie(
           ...x,
           joueurId: x.joueurId === null ? null : joueur(x.joueurId),
           pionId: x.pionId === null ? null : (pionsMap.get(x.pionId) ?? null),
+          pionIds: x.pionIds?.map((p) => pionsMap.get(p)).filter((p): p is string => !!p),
         })),
       });
     }

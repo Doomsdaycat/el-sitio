@@ -493,4 +493,112 @@ describe("plusieurs parties sur un même serveur", () => {
     await attendre(100);
     assert.equal(scenes().find((x) => x.id === crypte.id)!.pions.find((p) => p.id === gobelin.id)!.image, null);
   });
+  it("PNJ de la bibliothèque : fiche, pions numérotés, combat groupé, attaques, PS du pion", async () => {
+    const mj = await ouvrir(jetons.mj1);
+    const mj2 = await ouvrir(jetons.mj2);
+    const j1 = await ouvrir(jetons.joueur1);
+    type R = { ok: boolean; id?: string; ids?: string[]; erreur?: string };
+    const garde = { nom: "Garde", categorie: "suppot", image: null, ps: 9, pv: null, armure: 1, deplacement: 10, bonusDegats: "D4", competences: [{ nom: "Esquive", niveau: 11 }], armes: [{ nom: "Lance", niveau: 12, degats: "2D8", portee: "", traits: "" }], capacites: "", ferocite: 1, taille: "normale", attaques: "", notes: "" };
+    // Réservé au MJ ; la bibliothèque arrive au MJ de chaque partie, jamais aux joueurs.
+    assert.equal((await demander<R>(j1.socket, "mj:pnj:enregistrer", { fiche: garde })).ok, false);
+    const creee = await demander<R>(mj.socket, "mj:pnj:enregistrer", { fiche: garde });
+    assert.equal(creee.ok, true);
+    const bete = await demander<R>(mj.socket, "mj:pnj:importer", {
+      contenu: JSON.stringify([{ ...garde, nom: "Bête", categorie: "monstre", ferocite: 2, taille: "grande", attaques: "1 Un : a\n2 Deux : b\n3 Trois : c\n4 Quatre : d\n5 Cinq : e\n6 Six : f" }]),
+    });
+    assert.equal(bete.ok, true);
+    await attendre(100);
+    const biblio = mj2.recu.filter((x) => x.evenement === "pnj").at(-1)!.donnees as { id: string; nom: string }[];
+    assert.deepEqual(biblio.map((f) => f.nom), ["Bête", "Garde"]);
+    assert.ok(!j1.recu.some((x) => x.evenement === "pnj"), "un joueur a reçu la bibliothèque");
+    // Réimporter ne crée pas de doublon.
+    assert.deepEqual((await demander<R>(mj.socket, "mj:pnj:importer", { contenu: JSON.stringify({ pnj: [{ ...garde, ps: 10 }] }) })).ids, [creee.id]);
+
+    // Placer : trois gardes numérotés, une bête de 2 × 2 cases ; PS portés par le pion.
+    assert.equal((await demander<R>(mj.socket, "mj:creerScene", { nom: "Corps de garde", type: "immersive", imageId: "a".repeat(32) })).ok, true);
+    await attendre(100);
+    type PionRecu = { id: string; nom: string; taille: number; pnjId: string | null; ps: { actuels: number; max: number } | null; etat: string };
+    const scenes = () => mj.recu.filter((x) => x.evenement === "scenes").at(-1)!.donnees as { id: string; nom: string; pions: PionRecu[] }[];
+    const scene = scenes().find((x) => x.nom === "Corps de garde")!;
+    assert.deepEqual(await demander(mj.socket, "mj:pnj:placer", { sceneId: scene.id, pnjId: creee.id, nombre: 3, col: 2, lig: 2 }), { ok: true });
+    assert.deepEqual(await demander(mj.socket, "mj:pnj:placer", { sceneId: scene.id, pnjId: bete.ids![0], nombre: 1, col: 8, lig: 2 }), { ok: true });
+    await attendre(100);
+    const pions = scenes().find((x) => x.id === scene.id)!.pions.filter((p) => p.pnjId);
+    assert.deepEqual(pions.map((p) => [p.nom, p.taille, p.ps?.max]), [["Garde 1", 1, 10], ["Garde 2", 1, 10], ["Garde 3", 1, 10], ["Bête 1", 2, 9]]);
+    // La partie retient ses PNJ (onglet PNJ du MJ), dans l'ordre où ils sont arrivés ; les joueurs n'en savent rien.
+    const pnjPartie = () => mj.recu.filter((x) => x.evenement === "pnj:partie").at(-1)!.donnees as string[];
+    assert.deepEqual(pnjPartie(), [creee.id, bete.ids![0]]);
+    assert.ok(!j1.recu.some((x) => x.evenement === "pnj:partie"));
+    assert.equal((await demander<R>(j1.socket, "mj:pnj:oublier", { id: creee.id })).ok, false);
+    assert.deepEqual(await demander(mj.socket, "mj:pnj:oublier", { id: bete.ids![0] }), { ok: true });
+    await attendre(100);
+    assert.deepEqual(pnjPartie(), [creee.id]);
+    assert.deepEqual(await demander(mj.socket, "mj:pnj:placer", { sceneId: scene.id, pnjId: bete.ids![0], nombre: 1, col: 12, lig: 2 }), { ok: true });
+    assert.deepEqual(await demander(mj.socket, "mj:retirerPion", { id: (await attendre(100), scenes()).find((x) => x.id === scene.id)!.pions.find((p) => p.nom === "Bête 2")!.id }), { ok: true });
+    await attendre(100);
+    assert.deepEqual(pnjPartie(), [creee.id, bete.ids![0]], "retirer un pion ne retire pas le PNJ de la liste");
+
+    // Les joueurs ne reçoivent ni la fiche ni les PS des PNJ.
+    assert.deepEqual(await demander(mj.socket, "mj:montrerScene", { id: scene.id }), { ok: true });
+    await attendre(100);
+    const vueJoueur = j1.recu.filter((x) => x.evenement === "scene").at(-1)!.donnees as { pions: PionRecu[] };
+    assert.ok(vueJoueur.pions.filter((p) => p.nom.startsWith("Garde")).every((p) => p.ps === null && p.pnjId === null));
+
+    // Combat : les gardes sur une carte, la bête tire autant de cartes que sa Férocité.
+    await demander(mj.socket, "mj:combat:finir", {});
+    assert.deepEqual(await demander(mj.socket, "mj:combat:commencer", {}), { ok: true });
+    assert.deepEqual(await demander(mj.socket, "mj:combat:ajouterPionsScene", { grouper: true }), { ok: true });
+    await attendre(100);
+    type CombatRecu = { combattants: { id: string; nom: string; nbCartes: number; pionIds?: string[] }[] };
+    const combat = () => mj.recu.filter((x) => x.evenement === "combat").at(-1)!.donnees as CombatRecu;
+    const groupe = combat().combattants.find((x) => x.nom === "Garde ×3")!;
+    assert.equal(groupe.pionIds?.length, 3);
+    assert.equal(combat().combattants.find((x) => x.nom === "Bête 1")!.nbCartes, 2);
+    assert.deepEqual(await demander(mj.socket, "mj:combat:separer", { id: groupe.id }), { ok: true });
+    await attendre(100);
+    assert.deepEqual(combat().combattants.filter((x) => x.nom.startsWith("Garde")).map((x) => x.nom), ["Garde 1", "Garde 2", "Garde 3"]);
+    // Renommer un pion (MJ seul) : son nom change aussi dans l'ordre du combat.
+    assert.equal((await demander<R>(j1.socket, "mj:modifierPion", { id: pions[1].id, nom: "Sergent" })).ok, false);
+    assert.deepEqual(await demander(mj.socket, "mj:modifierPion", { id: pions[1].id, nom: "  Sergent  " }), { ok: true });
+    await attendre(100);
+    assert.equal(scenes().find((x) => x.id === scene.id)!.pions.find((p) => p.id === pions[1].id)!.nom, "Sergent");
+    assert.ok(combat().combattants.some((x) => x.nom === "Sergent"));
+    assert.equal((await demander<R>(mj.socket, "mj:modifierPion", { id: pions[1].id, nom: " " })).ok, false);
+    assert.deepEqual(await demander(mj.socket, "mj:combat:grouper", { pnjId: creee.id }), { ok: true });
+    await demander(mj.socket, "mj:combat:finir", {});
+
+    // Jets : attaque avec une arme (dégâts proposés), attaque monstrueuse ; refusés aux joueurs.
+    const garde1 = pions[0];
+    assert.equal((await demander<R>(j1.socket, "jet:pnj", { pionId: garde1.id, cible: { type: "attaque", index: 0 } })).ok, false);
+    assert.deepEqual(await demander(mj.socket, "jet:pnj", { pionId: garde1.id, cible: { type: "attaque", index: 0 } }), { ok: true });
+    await attendre(100);
+    type Entree = { libelle: string; resultat: { type: string; valeur?: number; arme?: { degats: string; bonus: string | null }; de?: number; titre?: string; repetee?: boolean } };
+    const journal = () => mj.recu.filter((x) => x.evenement === "journal:entree").map((x) => x.donnees as Entree);
+    const attaque = journal().at(-1)!;
+    assert.equal(attaque.libelle, "Garde 1 : Lance");
+    assert.deepEqual([attaque.resultat.valeur, attaque.resultat.arme?.degats, attaque.resultat.arme?.bonus], [12, "2D8", "1D4"]);
+    assert.match((await demander<R>(mj.socket, "jet:attaqueMonstre", { pionId: garde1.id })).erreur ?? "", /pas un monstre/);
+    const titres: string[] = [];
+    for (let k = 0; k < 8; k++) {
+      assert.deepEqual(await demander(mj.socket, "jet:attaqueMonstre", { pionId: pions[3].id, secret: true }), { ok: true });
+      await attendre(30);
+      titres.push(journal().at(-1)!.resultat.titre!);
+    }
+    for (let k = 1; k < titres.length; k++) assert.notEqual(titres[k], titres[k - 1], "même attaque deux fois de suite");
+
+    // PS du pion : à 0, il est mort ; s'ils remontent, il revient.
+    assert.deepEqual(await demander(mj.socket, "mj:pion:ps", { id: garde1.id, actuels: 0 }), { ok: true });
+    await attendre(100);
+    assert.equal(scenes().find((x) => x.id === scene.id)!.pions.find((p) => p.id === garde1.id)!.etat, "mort");
+    assert.deepEqual(await demander(mj.socket, "mj:pion:ps", { id: garde1.id, actuels: 4 }), { ok: true });
+    await attendre(100);
+    assert.equal(scenes().find((x) => x.id === scene.id)!.pions.find((p) => p.id === garde1.id)!.etat, "normal");
+
+    // Supprimer la fiche : les pions restent, sans fiche.
+    assert.deepEqual(await demander(mj.socket, "mj:pnj:supprimer", { id: creee.id }), { ok: true });
+    await attendre(100);
+    assert.equal(scenes().find((x) => x.id === scene.id)!.pions.find((p) => p.id === garde1.id)!.pnjId, null);
+    assert.deepEqual(pnjPartie(), [bete.ids![0]], "une fiche supprimée quitte la liste de la partie");
+    await demander(mj.socket, "mj:montrerScene", { id: null });
+  });
 });

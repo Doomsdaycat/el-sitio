@@ -1,0 +1,242 @@
+// Fiche d'un pion de PNJ en jeu (MJ) : s'ouvre à droite de la carte d'un clic sur le pion, ou
+// depuis le combat. PS du pion, jets de compétence, attaques et parades avec ses armes, attaques
+// monstrueuses (D6, jamais deux fois de suite la même). La fiche se modifie dans Gestion › PNJ.
+
+import { useState } from "react";
+import { NOM_PION_MAX } from "../../shared/carte.ts";
+import type { Pion } from "../../shared/carte.ts";
+import type { Reponse } from "../../shared/messages.ts";
+import { bonusEnDes, CATEGORIES_PNJ, ESQUIVE_MONSTRE, NIVEAU_PAR_DEFAUT, TAILLES_PNJ, type FichePnj } from "../../shared/pnj.ts";
+import { Bascule } from "./Bascule.tsx";
+import { socket } from "./connexion.ts";
+import { editerPnj, ouvrirFichePion, ouvrirGestion, useEtat } from "./etat.ts";
+import { MedaillonPnj } from "./GestionPnj.tsx";
+import { Infobulle } from "./Infobulle.tsx";
+import { ReglagePs } from "./ReglagePs.tsx";
+
+/** PS d'un pion de PNJ : − / + (rester appuyé pour aller plus vite). */
+export function PsPion({ pion }: { pion: Pion }) {
+  const [erreur, setErreur] = useState<string | null>(null);
+  if (!pion.ps) return null;
+  const changer = (n: number) => socket.emit("mj:pion:ps", { id: pion.id, actuels: n }, (r: Reponse) => setErreur(r.ok ? null : r.erreur));
+  return (
+    <div className="ps-pion">
+      <ReglagePs actuels={pion.ps.actuels} max={pion.ps.max} changer={changer} suffixe=" PS" />
+      {erreur && <p className="erreur">{erreur}</p>}
+    </div>
+  );
+}
+
+/** Nom d'un pion de PNJ : un clic pour le modifier (Entrée ou clic ailleurs : enregistrer ; Échap : annuler). */
+export function NomPionModifiable({ pion }: { pion: Pion }) {
+  const [saisie, setSaisie] = useState<string | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  if (saisie === null) {
+    return (
+      <button type="button" className="nom-modifiable" title="Clic pour renommer ce pion" onClick={() => setSaisie(pion.nom)}>
+        {pion.nom}
+        {erreur && <span className="erreur petit"> {erreur}</span>}
+      </button>
+    );
+  }
+  const valider = () => {
+    const nom = saisie.trim();
+    setSaisie(null);
+    if (nom === "" || nom === pion.nom) return;
+    socket.emit("mj:modifierPion", { id: pion.id, nom }, (r: Reponse) => setErreur(r.ok ? null : r.erreur));
+  };
+  return (
+    <input
+      className="saisie-nom-pion"
+      value={saisie}
+      maxLength={NOM_PION_MAX}
+      aria-label={`Nouveau nom de ${pion.nom}`}
+      autoFocus
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => setSaisie(e.target.value)}
+      onBlur={valider}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          setSaisie(null);
+        }
+      }}
+    />
+  );
+}
+
+/** Boutons de jet d'un PNJ : attaques (monstre) ou armes, esquive. `avecAttaques` : la table
+ *  d'attaques du monstre juste sous son bouton (fiche du pion). */
+export function ActionsPnj({
+  fiche,
+  pionId,
+  secret,
+  compact = false,
+  avecAttaques = false,
+}: {
+  fiche: FichePnj;
+  pionId: string | null;
+  secret: boolean;
+  compact?: boolean;
+  avecAttaques?: boolean;
+}) {
+  const [erreur, setErreur] = useState<string | null>(null);
+  const repondre = (r: Reponse) => setErreur(r.ok ? null : r.erreur);
+  const qui = { pionId, pnjId: pionId ? null : fiche.id, secret };
+  const jet = (cible: { type: "attaque" | "parade"; index: number } | { type: "esquive" }) => socket.emit("jet:pnj", { ...qui, cible }, repondre);
+  const esquive = fiche.competences.find((c) => c.nom.toLowerCase() === "esquive")?.niveau ?? (fiche.categorie === "monstre" ? ESQUIVE_MONSTRE : NIVEAU_PAR_DEFAUT);
+  return (
+    <div className={compact ? "actions-pnj-jeu compact" : "actions-pnj-jeu"}>
+      {fiche.categorie === "monstre" ? (
+        <>
+          <button
+            type="button"
+            className="secondaire"
+            title="1D6 dans sa table d'attaques ; jamais deux fois de suite la même. Toujours réussie (esquivable)."
+            onClick={() => socket.emit("jet:attaqueMonstre", qui, repondre)}
+          >
+            🐾 Attaque monstrueuse
+          </button>
+          {avecAttaques && fiche.attaques.length > 0 && (
+            <ol className="attaques-pnj">
+              {fiche.attaques.map((l) => (
+                <li key={l.min}>
+                  <span className="de-attaque">{l.min === l.max ? l.min : `${l.min}-${l.max}`}</span>
+                  <Infobulle libelle={`${l.titre} : ${l.texte}`} bulle={l.texte}>
+                    {l.titre || l.texte.slice(0, 40)}
+                  </Infobulle>
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
+      ) : (
+        fiche.armes.map((a, i) => (
+          <span key={i} className="arme-pnj-jeu">
+            <button type="button" className="secondaire" title={`Attaque : ${a.niveau}, dégâts ${a.degats}${bonusEnDes(fiche) ? `+${bonusEnDes(fiche)}` : ""}`} onClick={() => jet({ type: "attaque", index: i })}>
+              ⚔️ {a.nom}
+            </button>
+            {!compact && (
+              <button type="button" className="secondaire" title={`Parade : ${a.niveau}`} onClick={() => jet({ type: "parade", index: i })}>
+                🛡️ Parer
+              </button>
+            )}
+          </span>
+        ))
+      )}
+      <button type="button" className="secondaire" title={`Esquive : ${esquive}`} onClick={() => jet({ type: "esquive" })}>
+        💨 Esquive {esquive}
+      </button>
+      {erreur && <p className="erreur">{erreur}</p>}
+    </div>
+  );
+}
+
+/**
+ * Corps d'une fiche de PNJ en jeu : chiffres, jets (compétences, attaques, esquive), armes,
+ * capacités, notes. Les jets se font pour un pion (ses PS, sa dernière attaque) ou, sans pion,
+ * pour la fiche elle-même.
+ */
+export function DetailFichePnj({ fiche, pionId }: { fiche: FichePnj; pionId: string | null }) {
+  const [secret, setSecret] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const jetCompetence = (nom: string) =>
+    socket.emit("jet:pnj", { pionId, pnjId: pionId ? null : fiche.id, cible: { type: "competence", nom }, secret }, (r: Reponse) =>
+      setErreur(r.ok ? null : r.erreur),
+    );
+  return (
+    <>
+      <ul className="chiffres-pnj">
+        <li title="Armure">🛡️ {fiche.armure}</li>
+        <li title={fiche.categorie === "monstre" ? "Déplacement par tour" : "Déplacement"}>🥾 {fiche.deplacement} m</li>
+        {fiche.pv !== null && <li title="Points de volonté">✨ {fiche.pv} PV</li>}
+        {fiche.categorie === "monstre" && <li title="Férocité : cartes d'initiative par round">🔥 Férocité {fiche.ferocite}</li>}
+        {fiche.bonusDegats && <li title="Bonus aux dégâts">💪 +{fiche.bonusDegats}</li>}
+      </ul>
+      <div className="ligne-secret">
+        <Bascule petit actif={secret} aide="Les jets de cette fiche sont secrets (tu les révèles dans le journal)" surChangement={setSecret}>
+          🥷 Jets secrets
+        </Bascule>
+      </div>
+      <ActionsPnj fiche={fiche} pionId={pionId} secret={secret} avecAttaques />
+      {fiche.armes.length > 0 && (
+        <ul className="armes-pnj">
+          {fiche.armes.map((a, i) => (
+            <li key={i}>
+              <strong>{a.nom}</strong>{" "}
+              <span className="discret">
+                📖 {a.niveau} · 💥 {a.degats}
+                {bonusEnDes(fiche) ? `+${fiche.bonusDegats}` : ""}
+                {a.portee ? ` · 📏 ${a.portee}` : ""}
+              </span>
+              {a.traits && <span className="discret petit"> · {a.traits}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="competences-pnj">
+        {fiche.competences.map((c) => (
+          <button key={c.nom} type="button" className="secondaire" title={`Jet de ${c.nom} : ${c.niveau}`} onClick={() => jetCompetence(c.nom)}>
+            {c.nom} {c.niveau}
+          </button>
+        ))}
+        <button type="button" className="secondaire" title="Une compétence que le PNJ n'a pas notée vaut 5" onClick={() => jetCompetence("Autre compétence")}>
+          🎲 Autre ({NIVEAU_PAR_DEFAUT})
+        </button>
+      </div>
+      {erreur && <p className="erreur">{erreur}</p>}
+      {fiche.capacites && <p className="texte-pnj">{fiche.capacites}</p>}
+      {fiche.notes && <p className="texte-pnj discret">{fiche.notes}</p>}
+      <button
+        type="button"
+        className="lien"
+        onClick={() => {
+          editerPnj(fiche.id);
+          ouvrirGestion("pnj");
+        }}
+      >
+        ✏️ Modifier la fiche
+      </button>
+    </>
+  );
+}
+
+/** Panneau à droite de la carte : la fiche du pion ouvert (`pionFiche`). */
+export function PanneauFichePion() {
+  const pionId = useEtat("pionFiche");
+  const scenes = useEtat("scenes") ?? [];
+  const bibliotheque = useEtat("pnj");
+  const pion = scenes.flatMap((s) => s.pions).find((p) => p.id === pionId);
+  const fiche = pion?.pnjId ? bibliotheque.find((f) => f.id === pion.pnjId) : undefined;
+  if (!pion) return null;
+  const categorie = fiche && CATEGORIES_PNJ.find((c) => c.id === fiche.categorie);
+  const taille = fiche && TAILLES_PNJ.find((t) => t.id === fiche.taille);
+
+  return (
+    <aside className="panneau-reglages fiche-pnj-jeu defile" aria-label={`Fiche de ${pion.nom}`}>
+      <div className="panneau-reglages-entete">
+        <MedaillonPnj nom={pion.nom} image={pion.image} />
+        <div className="titre-fiche-pnj">
+          <h3>{pion.type === "pnj" ? <NomPionModifiable pion={pion} /> : pion.nom}</h3>
+          {fiche && (
+            <span className="discret petit">
+              {categorie?.nom}
+              {taille && fiche.taille !== "normale" ? ` · ${taille.nom}` : ""}
+              {fiche.nom !== pion.nom && !pion.nom.startsWith(fiche.nom) ? ` · ${fiche.nom}` : ""}
+            </span>
+          )}
+        </div>
+        <button type="button" className="secondaire fermer-reglages" aria-label="Fermer la fiche" onClick={() => ouvrirFichePion(null)}>
+          ✕
+        </button>
+      </div>
+      <PsPion pion={pion} />
+      {!fiche ? (
+        <p className="discret petit">Ce pion n'a pas (ou plus) de fiche dans la bibliothèque.</p>
+      ) : (
+        <DetailFichePnj key={fiche.id} fiche={fiche} pionId={pion.id} />
+      )}
+    </aside>
+  );
+}

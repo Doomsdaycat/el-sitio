@@ -12,6 +12,7 @@ import {
   deplacementRestant,
   NB_CARTES,
   NOM_COMBATTANT_MAX,
+  pionsDuCombattant,
   surpriseEnAttente,
   type Combat as DonneesCombat,
   type Combattant,
@@ -19,10 +20,32 @@ import {
 import { deplacement, possede, psMax } from "../../shared/fiche.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { socket } from "./connexion.ts";
-import { preparerScene, useEtat } from "./etat.ts";
+import { ouvrirFichePion, preparerScene, useEtat } from "./etat.ts";
 import { Bascule } from "./Bascule.tsx";
 import { JetsMort } from "./JetsMort.tsx";
 import { nomPersonnage } from "./noms.ts";
+import { ActionsPnj, PsPion } from "./FichePnjJeu.tsx";
+import { ReglagePs } from "./ReglagePs.tsx";
+import type { Pion } from "../../shared/carte.ts";
+import type { FichePnj } from "../../shared/pnj.ts";
+
+/** MJ : pions de la scène montrée et fiches de la bibliothèque, pour les PNJ du combat. */
+function usePnjDuCombat() {
+  const scene = useEtat("scene");
+  const bibliotheque = useEtat("pnj");
+  const pions = (x: Combattant): Pion[] =>
+    pionsDuCombattant(x)
+      .map((id) => scene?.pions.find((p) => p.id === id))
+      .filter((p): p is Pion => !!p);
+  const fiche = (x: Combattant): FichePnj | undefined => (x.pnjId ? bibliotheque.find((f) => f.id === x.pnjId) : undefined);
+  /** Tous ses pions à 0 PS (ou morts) : hors de combat. */
+  const horsCombat = (x: Combattant): boolean => {
+    const liste = pions(x);
+    if (liste.length > 0 && liste.every((p) => p.ps)) return liste.every((p) => p.ps!.actuels === 0 || p.etat === "mort");
+    return x.ps?.actuels === 0;
+  };
+  return { pions, fiche, horsCombat };
+}
 
 type Emettre = (evenement: string, donnees?: object) => void;
 
@@ -81,6 +104,8 @@ function ChampPsMax(props: { x: Combattant; emettre: Emettre }) {
 function Participants(props: { combat: DonneesCombat; emettre: Emettre }) {
   const { combat, emettre } = props;
   const { nom } = useNoms();
+  const { pions, fiche } = usePnjDuCombat();
+  const [grouper, setGrouper] = useState(true);
   const [nomPnj, setNomPnj] = useState("");
   const [cartes, setCartes] = useState(1);
   const [ps, setPs] = useState("");
@@ -116,7 +141,28 @@ function Participants(props: { combat: DonneesCombat; emettre: Emettre }) {
                 ))}
               </select>
             )}
-            {x.type === "pnj" && <ChampPsMax x={x} emettre={emettre} />}
+            {x.type === "pnj" &&
+              (pions(x).some((p) => p.ps) ? (
+                <span className="discret petit" title="PS portés par le pion (fiche de la bibliothèque)">
+                  PS sur {pions(x).length > 1 ? "les pions" : "le pion"}
+                </span>
+              ) : (
+                <ChampPsMax x={x} emettre={emettre} />
+              ))}
+            {(x.pionIds?.length ?? 0) > 1 && (
+              <button type="button" className="lien" title="Chaque suppôt aura sa propre carte" onClick={() => emettre("mj:combat:separer", { id: x.id })}>
+                Séparer
+              </button>
+            )}
+            {!x.pionIds &&
+              x.pnjId &&
+              fiche(x)?.categorie === "suppot" &&
+              combat.combattants.filter((y) => y.pnjId === x.pnjId && !y.pionIds).length > 1 &&
+              combat.combattants.find((y) => y.pnjId === x.pnjId && !y.pionIds)?.id === x.id && (
+                <button type="button" className="lien" title="Tous les suppôts de cette fiche sur une seule carte" onClick={() => emettre("mj:combat:grouper", { pnjId: x.pnjId })}>
+                  Grouper
+                </button>
+              )}
             {combat.phase === "preparation" && (
               <Bascule
                 petit
@@ -138,9 +184,12 @@ function Participants(props: { combat: DonneesCombat; emettre: Emettre }) {
         {total > NB_CARTES && " : regroupe des PNJ (une carte pour un groupe)."}
       </p>
       <div className="boutons-participants">
-        <button type="button" className="secondaire" onClick={() => emettre("mj:combat:ajouterPionsScene")}>
+        <button type="button" className="secondaire" onClick={() => emettre("mj:combat:ajouterPionsScene", { grouper })}>
           Ajouter les PNJ de la scène
         </button>
+        <Bascule petit actif={grouper} aide="Les suppôts d'une même fiche partagent une carte d'initiative (tu peux les séparer ensuite)" surChangement={setGrouper}>
+          Suppôts groupés
+        </Bascule>
         <button type="button" className="secondaire" onClick={() => emettre("mj:combat:ajouterJoueurs")}>
           Ajouter les joueurs manquants
         </button>
@@ -212,25 +261,6 @@ function ChoixSurprise(props: { combat: DonneesCombat; moiId: number; estMj: boo
   );
 }
 
-/** Boutons − / + autour d'un nombre de PS. */
-function ReglagePs(props: { actuels: number; max: number; changer: (n: number) => void; libelle?: string }) {
-  const { actuels, max, changer, libelle = "" } = props;
-  return (
-    <span className="ps-pnj">
-      <button type="button" className="secondaire" aria-label="Moins 1 PS" disabled={actuels <= 0} onClick={() => changer(actuels - 1)}>
-        −
-      </button>
-      <span className={actuels === 0 ? "ps-combat zero" : "ps-combat"} title="Points de santé">
-        {actuels}/{max}
-        {libelle}
-      </span>
-      <button type="button" className="secondaire" aria-label="Plus 1 PS" disabled={actuels >= max} onClick={() => changer(actuels + 1)}>
-        +
-      </button>
-    </span>
-  );
-}
-
 /**
  * Ordre du round : une ligne courte par carte (numéro, nom, où en est son tour). Un clic sur le
  * nom déplie le détail : PS à régler, et pour le MJ le déplacement restant et la réaction d'un joueur.
@@ -238,6 +268,8 @@ function ReglagePs(props: { actuels: number; max: number; changer: (n: number) =
 function Ordre(props: { combat: DonneesCombat; moiId: number; estMj: boolean; emettre: Emettre }) {
   const { combat, moiId, estMj, emettre } = props;
   const { nom, fiche } = useNoms();
+  const pnj = usePnjDuCombat();
+  const secret = useEtat("reglages").secret;
   const [deplie, setDeplie] = useState<string | null>(null);
   const courante = carteCourante(combat);
   const cartes = [...combat.cartes].sort((a, b) => a.valeur - b.valeur);
@@ -257,7 +289,7 @@ function Ordre(props: { combat: DonneesCombat; moiId: number; estMj: boolean; em
         const estMoi = x.type === "pj" && x.joueurId === moiId;
         // État marquant (pas de chiffres sur la ligne) : à terre (joueur), hors de combat (PNJ, MJ seulement).
         const aTerre = !!f && f.psActuels === 0;
-        const horsCombat = estMj && x.type === "pnj" && x.ps?.actuels === 0;
+        const horsCombat = estMj && x.type === "pnj" && pnj.horsCombat(x);
         const classes = ["ligne-ordre", x.type === "pj" ? "pj" : "pnj"];
         if (carte.jouee) classes.push("jouee");
         if (estCourante) classes.push("courante");
@@ -323,7 +355,7 @@ function Ordre(props: { combat: DonneesCombat; moiId: number; estMj: boolean; em
                   <ReglagePs
                     actuels={f.psActuels}
                     max={psMax(f)}
-                    libelle=" PS"
+                    suffixe=" PS"
                     changer={(n) => emettre("fiche:modifier", { joueurId: f.joueurId, modification: { champ: "ps", valeur: n } })}
                   />
                 )}
@@ -331,10 +363,11 @@ function Ordre(props: { combat: DonneesCombat; moiId: number; estMj: boolean; em
                   <ReglagePs
                     actuels={x.ps.actuels}
                     max={x.ps.max}
-                    libelle=" PS"
+                    suffixe=" PS"
                     changer={(n) => emettre("mj:combat:modifier", { id: x.id, ps: { ...x.ps!, actuels: n } })}
                   />
                 )}
+                {estMj && x.type === "pnj" && <DetailPnjMj combattant={x} pions={pnj.pions(x)} fiche={pnj.fiche(x)} secret={secret} />}
                 {estMj && x.type === "pj" && (
                   <DetailJoueurMj combat={combat} combattant={x} deplacementFiche={f ? deplacement(f) : null} emettre={emettre} />
                 )}
@@ -345,6 +378,28 @@ function Ordre(props: { combat: DonneesCombat; moiId: number; estMj: boolean; em
         );
       })}
     </ol>
+  );
+}
+
+/** MJ, dans le détail d'un PNJ de la bibliothèque : PS de chaque pion, fiche, attaques. */
+function DetailPnjMj(props: { combattant: Combattant; pions: Pion[]; fiche: FichePnj | undefined; secret: boolean }) {
+  const { pions, fiche, secret } = props;
+  if (pions.length === 0 && !fiche) return null;
+  return (
+    <div className="detail-pnj-combat">
+      {pions.map((p) => (
+        <div key={p.id} className="pion-pnj-combat">
+          <span className="nom-pion-combat">{p.nom}</span>
+          <PsPion pion={p} />
+          {p.pnjId && (
+            <button type="button" className="secondaire" title="Ouvrir sa fiche à côté de la carte" aria-label={`Fiche de ${p.nom}`} onClick={() => ouvrirFichePion(p.id)}>
+              📜
+            </button>
+          )}
+          {fiche && <ActionsPnj fiche={fiche} pionId={p.id} secret={secret} compact />}
+        </div>
+      ))}
+    </div>
   );
 }
 

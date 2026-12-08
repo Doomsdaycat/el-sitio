@@ -23,11 +23,15 @@ import {
   peutForcerPar,
   peutLancerDegatsPar,
   type EntreeJournal,
+  type ResultatCompetence,
 } from "../shared/jets.ts";
 import type { MessagesClient, Reponse } from "../shared/messages.ts";
 import { ErreurJet, jetCompetence, jetLibre, tirageSur } from "./des.ts";
 import { estCleTable, ligneDuDe, tableProposee, type ResultatTable } from "../shared/tables.ts";
 import { lireUneTable } from "./tables.ts";
+import { lirePnj } from "./pnj.ts";
+import { base } from "./base.ts";
+import { attaqueMonstre, bonusEnDes, ErreurPnj, ESQUIVE_MONSTRE, NIVEAU_PAR_DEFAUT, type FichePnj } from "../shared/pnj.ts";
 import {
   derniersJets,
   enregistrerJet,
@@ -84,10 +88,13 @@ function progressionSiBesoin(io: Io, partieId: number, entree: EntreeJournal): v
   diffuserFiche(io, partieId, apres);
 }
 
+/** Dernière attaque d'un monstre lancé depuis sa fiche, sans pion (le temps de la séance). */
+const dernieresAttaques = new Map<string, number>();
+
 export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number): void {
   /** Les refus des règles (jet, fiche) sont renvoyés tels quels à l'interface. */
   const proteger = <D>(action: (demande: D) => Reponse) =>
-    protegerAction(socket, action, { attendues: [ErreurJet, ErreurFiche] });
+    protegerAction(socket, action, { attendues: [ErreurJet, ErreurFiche, ErreurPnj] });
   const moi = () => socket.data.participant;
   const estMj = () => moi().role === "mj";
 
@@ -459,6 +466,86 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       const resultat = tirer();
       if (typeof resultat === "string") return { ok: false, erreur: resultat };
       enregistrerEtDiffuser(table.nom, d?.secret === true, resultat, pour);
+      return { ok: true };
+    }),
+  );
+
+  /**
+   * PNJ d'un jet du MJ : le pion (son nom, sa fiche) ou directement la fiche de la bibliothèque.
+   */
+  function lirePnjDuJet(d: { pionId?: unknown; pnjId?: unknown }): { fiche: FichePnj; nom: string; pionId: string | null; derniere: number | null } {
+    if (!estMj()) throw new ErreurPnj("Seul le Meneur de jeu lance pour un PNJ.");
+    if (typeof d?.pionId === "string") {
+      const pion = base
+        .prepare("SELECT nom, pnj_id AS pnjId, derniere_attaque AS derniere FROM pion WHERE partie_id = ? AND id = ? AND type = 'pnj'")
+        .get(partieId, d.pionId) as { nom: string; pnjId: string | null; derniere: number | null } | undefined;
+      if (!pion) throw new ErreurPnj("Ce pion n'existe plus.");
+      const fiche = lirePnj(pion.pnjId);
+      if (!fiche) throw new ErreurPnj(`« ${pion.nom} » n'a pas de fiche dans la bibliothèque.`);
+      return { fiche, nom: pion.nom, pionId: d.pionId, derniere: pion.derniere };
+    }
+    const fiche = lirePnj(d?.pnjId);
+    if (!fiche) throw new ErreurPnj("Ce PNJ n'est plus dans la bibliothèque.");
+    return { fiche, nom: fiche.nom, pionId: null, derniere: dernieresAttaques.get(fiche.id) ?? null };
+  }
+
+  // Jet d'un PNJ : compétence, attaque ou parade avec une arme, esquive d'un monstre. Comme un jet
+  // de PNJ ordinaire (pas de chance forcée) ; une attaque réussie propose ensuite ses dégâts.
+  socket.on(
+    "jet:pnj",
+    proteger((d: Parameters<MessagesClient["jet:pnj"]>[0]) => {
+      const { fiche, nom } = lirePnjDuJet(d);
+      const cible = d?.cible;
+      let libelle: string;
+      let valeur: number;
+      let arme: ResultatCompetence["arme"] = null;
+      if (cible?.type === "competence") {
+        const c = fiche.competences.find((x) => x.nom.toLowerCase() === String(cible.nom).toLowerCase());
+        libelle = c?.nom ?? String(cible.nom).slice(0, 30);
+        valeur = c?.niveau ?? NIVEAU_PAR_DEFAUT;
+      } else if (cible?.type === "esquive") {
+        const c = fiche.competences.find((x) => x.nom.toLowerCase() === "esquive");
+        libelle = "Esquive";
+        valeur = c?.niveau ?? (fiche.categorie === "monstre" ? ESQUIVE_MONSTRE : NIVEAU_PAR_DEFAUT);
+      } else if (cible?.type === "attaque" || cible?.type === "parade") {
+        const a = fiche.armes[Number(cible.index)];
+        if (!a) throw new ErreurPnj("Cette arme n'est plus sur la fiche.");
+        libelle = cible.type === "parade" ? `Parade : ${a.nom}` : a.nom;
+        valeur = a.niveau;
+        arme = { action: cible.type, nom: a.nom, competence: "", degats: a.degats, bonus: bonusEnDes(fiche), degatsLances: false };
+      } else {
+        throw new ErreurPnj("Jet inconnu.");
+      }
+      const resultat = jetCompetence({ valeur, faveurs: Number(d?.faveurs ?? 0), fleaux: Number(d?.fleaux ?? 0) });
+      if (arme) resultat.arme = arme;
+      enregistrerEtDiffuser(`${nom} : ${libelle}`, d?.secret === true, resultat, null);
+      return { ok: true };
+    }),
+  );
+
+  // Attaque monstrueuse : 1D6 dans la table du monstre ; jamais deux fois de suite la même
+  // (on prend l'attaque suivante, le 6 devient le 1). Toujours réussie : rien d'autre à lancer ici.
+  socket.on(
+    "jet:attaqueMonstre",
+    proteger((d: Parameters<MessagesClient["jet:attaqueMonstre"]>[0]) => {
+      const { fiche, nom, pionId, derniere } = lirePnjDuJet(d);
+      if (fiche.categorie !== "monstre") throw new ErreurPnj(`« ${fiche.nom} » n'est pas un monstre.`);
+      if (fiche.attaques.length === 0) throw new ErreurPnj(`Remplis d'abord les attaques de « ${fiche.nom} » (Gestion › PNJ).`);
+      const de = tirageSur(6);
+      const { ligne, repetee } = attaqueMonstre(fiche.attaques, de, derniere);
+      if (pionId) base.prepare("UPDATE pion SET derniere_attaque = ? WHERE id = ?").run(ligne.min, pionId);
+      else dernieresAttaques.set(fiche.id, ligne.min);
+      const resultat: ResultatTable = {
+        type: "table",
+        cle: null,
+        nom: fiche.nom,
+        faces: 6,
+        de,
+        titre: ligne.titre,
+        texte: ligne.texte,
+        ...(repetee ? { repetee: true } : {}),
+      };
+      enregistrerEtDiffuser(`${nom} : attaque`, d?.secret === true, resultat, null);
       return { ok: true };
     }),
   );

@@ -7,7 +7,7 @@
 import { COMPETENCES_DISTANCE } from "./fiche.ts";
 
 /** Groupes de tables, dans l'ordre d'affichage. */
-export const GROUPES_TABLES = ["Combat", "Voyage"] as const;
+export const GROUPES_TABLES = ["Combat", "Voyage", "PNJ"] as const;
 export type GroupeTable = (typeof GROUPES_TABLES)[number];
 
 /** Les tables connues de l'outil, dans l'ordre d'affichage. */
@@ -19,6 +19,13 @@ export const TABLES = [
   { cle: "incident-magique", nom: "Incident magique", faces: 20, groupe: "Combat" },
   { cle: "incident-voyage", nom: "Incident de voyage", faces: 12, groupe: "Voyage" },
   { cle: "chasse", nom: "Chasse", faces: 6, groupe: "Voyage" },
+  // Créer un PNJ : une table par trait (le bouton « PNJ au hasard » les lance toutes).
+  { cle: "pnj-attitude", nom: "Attitude d'un PNJ", faces: 4, groupe: "PNJ" },
+  { cle: "pnj-famille", nom: "Famille d'un PNJ", faces: 6, groupe: "PNJ" },
+  { cle: "pnj-motivation", nom: "Motivation d'un PNJ", faces: 8, groupe: "PNJ" },
+  { cle: "pnj-profession", nom: "Profession d'un PNJ", faces: 10, groupe: "PNJ" },
+  { cle: "pnj-trait", nom: "Trait d'un PNJ", faces: 12, groupe: "PNJ" },
+  { cle: "pnj-nom", nom: "Nom d'un PNJ", faces: 20, groupe: "PNJ" },
 ] as const satisfies readonly { cle: string; nom: string; faces: number; groupe: GroupeTable }[];
 
 export type CleTable = (typeof TABLES)[number]["cle"];
@@ -49,12 +56,15 @@ export interface TableAleatoire {
 /** Résultat d'un tirage sur une table, rangé dans le journal comme les autres jets. */
 export interface ResultatTable {
   type: "table";
-  cle: CleTable;
+  /** Table lancée (null : attaque monstrueuse, tirée dans la fiche du monstre). */
+  cle: CleTable | null;
   nom: string;
   faces: number;
   de: number;
   titre: string;
   texte: string;
+  /** Attaque monstrueuse : le dé donnait la même attaque que la précédente, on a pris la suivante. */
+  repetee?: boolean;
 }
 
 export const TITRE_MAX = 60;

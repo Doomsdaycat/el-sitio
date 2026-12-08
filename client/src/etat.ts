@@ -3,6 +3,7 @@
 // même si un message arrive avant que l'écran correspondant soit affiché.
 
 import type { TableAleatoire } from "../../shared/tables.ts";
+import type { FichePnj } from "../../shared/pnj.ts";
 import { useSyncExternalStore } from "react";
 import type { Case } from "../../shared/carte.ts";
 import type { Combat } from "../../shared/combat.ts";
@@ -13,8 +14,8 @@ import type { ImageBibliotheque, PortraitPnj, Scene } from "../../shared/scenes.
 import { socket } from "./connexion.ts";
 
 /** Onglets du panneau Gestion (MJ). */
-export type OngletGestion = "invitations" | "scenes" | "images" | "tables" | "parties" | "export";
-const ONGLETS_GESTION: OngletGestion[] = ["invitations", "scenes", "images", "tables", "parties", "export"];
+export type OngletGestion = "invitations" | "scenes" | "images" | "tables" | "pnj" | "parties" | "export";
+const ONGLETS_GESTION: OngletGestion[] = ["invitations", "scenes", "images", "tables", "pnj", "parties", "export"];
 const CLE_ONGLET_GESTION = "brumeland.gestion.onglet";
 
 function ongletGestionMemorise(): OngletGestion {
@@ -83,6 +84,14 @@ interface Etat {
   portraits: PortraitPnj[];
   /** Tables aléatoires (communes à toutes les parties). */
   tables: TableAleatoire[];
+  /** Bibliothèque de PNJ et de monstres (MJ seulement). */
+  pnj: FichePnj[];
+  /** MJ : ids des fiches placées dans cette partie (onglet PNJ), dans l'ordre d'arrivée. */
+  pnjPartie: string[];
+  /** MJ : fiche de PNJ dépliée dans Gestion › PNJ. */
+  pnjEdite: string | null;
+  /** MJ : pion de PNJ dont la fiche est ouverte à côté de la carte. */
+  pionFiche: string | null;
   reglages: ReglagesJet;
   /** Une fiche par joueur, dans l'ordre des invitations. */
   fiches: Fiche[] | null;
@@ -112,6 +121,10 @@ let etat: Etat = {
   images: null,
   portraits: [],
   tables: [],
+  pnj: [],
+  pnjPartie: [],
+  pnjEdite: null,
+  pionFiche: null,
   reglages: { faveurs: 0, fleaux: 0, secret: false, ouverte: false },
   fiches: null,
   cibleOpposition: null,
@@ -146,6 +159,8 @@ socket.on("carte:revelation", ({ sceneId, pionId }) => {
 socket.on("images", (images) => modifier({ images }));
 socket.on("portraits", (portraits) => modifier({ portraits }));
 socket.on("tables", (tables) => modifier({ tables }));
+socket.on("pnj", (pnj) => modifier({ pnj }));
+socket.on("pnj:partie", (pnjPartie) => modifier({ pnjPartie }));
 socket.on("scenes", (scenes) => {
   // Si la scène en préparation a été supprimée, on la ferme.
   const preparee = etat.scenePreparee && scenes.some((s) => s.id === etat.scenePreparee) ? etat.scenePreparee : null;
@@ -178,7 +193,17 @@ export function choisirOngletGestion(onglet: OngletGestion): void {
 
 /** MJ : ouvre ou ferme le panneau « Réglages de la scène ». */
 export function ouvrirReglages(ouverts: boolean): void {
-  modifier({ reglagesOuverts: ouverts });
+  modifier({ reglagesOuverts: ouverts, ...(ouverts ? { pionFiche: null } : {}) });
+}
+
+/** MJ : déplie une fiche de PNJ dans Gestion › PNJ (null : tout replier). */
+export function editerPnj(id: string | null): void {
+  modifier({ pnjEdite: id });
+}
+
+/** MJ : ouvre la fiche d'un pion de PNJ à côté de la carte (null : la ferme). */
+export function ouvrirFichePion(pionId: string | null): void {
+  modifier({ pionFiche: pionId });
 }
 
 /** MJ : prépare la création d'une scène avec cette image (ou null une fois le formulaire rempli). */
