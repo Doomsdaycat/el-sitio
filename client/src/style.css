@@ -1968,6 +1968,7 @@ textarea {
 .scene-affichage {
   margin: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-4);
   background: var(--fond);
   border-radius: var(--arrondi-m);
@@ -2151,9 +2152,12 @@ textarea {
   gap: var(--esp-7);
 }
 
+/* Une seule colonne qui ne dépasse jamais la place donnée : une barre trop longue passe à la
+   ligne ou se coupe, elle n'élargit pas la carte (sinon la carte passait sous les réglages). */
 .carte-cadre {
   margin: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-4);
 }
 
@@ -2645,6 +2649,7 @@ button.nom-depliable {
 
 .barres-scene {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-3);
 }
 
@@ -3811,6 +3816,9 @@ button.choix-scene.actuelle {
 
 /* Le panneau prend la hauteur de la scène (sans l'agrandir) et défile à l'intérieur. */
 .panneau-reglages {
+  /* Toujours au-dessus de la scène, même si quelque chose y déborde. */
+  position: relative;
+  z-index: var(--plan-panneau);
   contain: size;
   min-height: 0;
   overflow-y: auto;
@@ -3841,10 +3849,114 @@ button.choix-scene.actuelle {
   margin: var(--esp-2) 0 var(--esp-4);
 }
 
+/* Réglages ouverts : ils remplacent la scène. Seule la barre du nom de la scène reste au-dessus. */
+.reglages-plein {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+.carte-combat.reglages-plein > figure,
+.scene-et-reglages.reglages-plein > figure {
+  flex: 0 0 auto;
+}
+
+.reglages-plein > figure > :not(.barres-scene),
+.reglages-plein > figure > .barres-scene > :not(.barre-scene) {
+  display: none;
+}
+
+.panneau-reglages.plein {
+  flex: 1 1 auto;
+  padding: var(--esp-6) var(--esp-7);
+}
+
+.panneau-reglages.plein .panneau-reglages-entete {
+  align-items: baseline;
+  margin-bottom: var(--esp-6);
+}
+
+/* Blocs en colonnes (deux ou plus selon la largeur), chacun dans sa carte. */
+.blocs-reglages {
+  columns: 2 24rem;
+  column-gap: var(--esp-6);
+}
+
+.bloc-panneau {
+  break-inside: avoid;
+  margin: 0 0 var(--esp-6);
+  padding: var(--esp-5) var(--esp-6);
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-m);
+}
+
+h4.titre-bloc {
+  margin: 0 0 var(--esp-3);
+  font-size: var(--texte-m);
+}
+
+/* Panneau d'un pion (clic sur le pion) : ses actions, puis sa fiche. */
+.actions-pion-panneau {
+  display: grid;
+  gap: var(--esp-3);
+  margin: var(--esp-4) 0;
+}
+
+.actions-pion-panneau .actions-pion {
+  margin-left: 0;
+  flex-wrap: wrap;
+}
+
+.etat-pion-panneau {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+/* Outil Grille : les réglages sur une ligne, compacts (nom à gauche de − valeur +), un
+   séparateur fin entre chaque réglage. */
+.options-grille {
+  gap: var(--esp-5);
+}
+
+.options-grille .nom-options,
+.options-grille .reglage > span:first-child {
+  white-space: nowrap;
+}
+
+.options-grille .reglage {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  padding-left: var(--esp-5);
+  border-left: 1px solid var(--bordure);
+}
+
+.options-grille .reglage-valeurs {
+  gap: var(--esp-1);
+}
+
+.options-grille .reglage-valeurs button {
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  line-height: 1;
+}
+
+.options-grille .reglage-valeurs .champ-nombre {
+  width: 3rem;
+  padding: var(--esp-1) var(--esp-2);
+}
+
+.options-grille .bascule {
+  margin-left: auto;
+}
+
 .bloc-panneau-contenu {
   display: grid;
   gap: var(--esp-4);
-  padding: var(--esp-3) 0 var(--esp-2);
 }
 
 .champ-panneau {
@@ -3866,30 +3978,6 @@ button.choix-scene.actuelle {
 .panneau-reglages .ligne-reglages {
   display: grid;
   gap: var(--esp-3);
-}
-
-/* Panneau Réglages : un bloc à la fois, titre cliquable. */
-.bloc-panneau {
-  border-top: 1px solid var(--bordure);
-  padding: var(--esp-3) 0;
-}
-
-button.titre-bloc {
-  display: flex;
-  align-items: center;
-  gap: var(--esp-3);
-  width: 100%;
-  padding: var(--esp-3) 0;
-  font-weight: 700;
-  text-align: left;
-  color: var(--texte);
-  background: none;
-  border: none;
-  border-radius: 0;
-}
-
-.bloc-panneau.ouvert > .titre-bloc {
-  color: var(--accent);
 }
 
 /* Listes de pions dans le panneau : nom à gauche, petits boutons à droite, sans chevauchement. */
@@ -3923,16 +4011,15 @@ button.titre-bloc {
   object-fit: cover;
 }
 
-.liste-pions-panneau li.choix-image-pion {
-  display: grid;
-  gap: var(--esp-2);
+.liste-pions-panneau li.detail-pion {
+  display: block;
   padding: 0 0 var(--esp-3);
 }
 
-.liste-pions-panneau li.choix-marqueurs {
+.choix-image-pion,
+.choix-marqueurs {
   display: grid;
   gap: var(--esp-2);
-  padding: 0 0 var(--esp-3);
 }
 
 .choix-marqueurs p {
@@ -5046,7 +5133,3 @@ button:hover > .chevron-depliant.petit {
   background: none;
 }
 
-/* Bloc ouvert du panneau de réglages : la flèche prend l'accent, comme le titre. */
-.bloc-panneau.ouvert > .titre-bloc .chevron-depliant {
-  color: var(--accent);
-}

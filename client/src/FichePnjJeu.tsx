@@ -2,6 +2,8 @@
 // depuis le combat. PS du pion, jets de compétence, attaques et parades avec ses armes, attaques
 // monstrueuses (D6, jamais deux fois de suite la même). La fiche se modifie dans Gestion › PNJ.
 
+import { ActionsPion, DetailActionsPion, IconesMarqueurs, type ExtensionPion } from "./ActionsPion.tsx";
+import { nomPersonnage } from "./noms.ts";
 import { useState } from "react";
 import { NOM_PION_MAX } from "../../shared/carte.ts";
 import type { Pion } from "../../shared/carte.ts";
@@ -261,23 +263,33 @@ function ModifierFiche({ fiche, pionId }: { fiche: FichePnj; pionId: string | nu
   );
 }
 
-/** Panneau à droite de la carte : la fiche du pion ouvert (`pionFiche`). */
+/**
+ * Panneau à droite de la carte, ouvert d'un clic sur un pion (`pionFiche`) : ses actions (marqueurs,
+ * cacher, mort ou à terre, portrait, retirer), puis sa fiche quand c'est un PNJ de la bibliothèque.
+ */
 export function PanneauFichePion() {
   const pionId = useEtat("pionFiche");
   const scenes = useEtat("scenes") ?? [];
   const bibliotheque = useEtat("pnj");
-  const pion = scenes.flatMap((s) => s.pions).find((p) => p.id === pionId);
+  const fiches = useEtat("fiches");
+  const presents = useEtat("presents");
+  const [extension, setExtension] = useState<ExtensionPion>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const scene = scenes.find((s) => s.pions.some((p) => p.id === pionId));
+  const pion = scene?.pions.find((p) => p.id === pionId);
   const fiche = pion?.pnjId ? bibliotheque.find((f) => f.id === pion.pnjId) : undefined;
-  if (!pion) return null;
+  if (!pion || !scene) return null;
+  const nom = pion.type === "pj" && pion.joueurId !== null ? nomPersonnage(fiches, pion.joueurId, presents?.find((x) => x.id === pion.joueurId)?.nom ?? pion.nom) : pion.nom;
+  const repondre = (r: Reponse) => setErreur(r.ok ? null : r.erreur);
   const categorie = fiche && CATEGORIES_PNJ.find((c) => c.id === fiche.categorie);
   const taille = fiche && TAILLES_PNJ.find((t) => t.id === fiche.taille);
 
   return (
-    <aside className="panneau-reglages fiche-pnj-jeu defile" aria-label={`Fiche de ${pion.nom}`}>
+    <aside className="panneau-reglages fiche-pnj-jeu defile" aria-label={`Pion ${nom}`}>
       <div className="panneau-reglages-entete">
-        <MedaillonPnj nom={pion.nom} image={pion.image} />
+        <MedaillonPnj nom={nom} image={pion.image} />
         <div className="titre-fiche-pnj">
-          <h3>{pion.type === "pnj" ? <NomPionModifiable pion={pion} /> : pion.nom}</h3>
+          <h3>{pion.type === "pnj" ? <NomPionModifiable pion={pion} /> : nom}</h3>
           {fiche && (
             <span className="discret petit">
               {categorie?.nom}
@@ -290,9 +302,23 @@ export function PanneauFichePion() {
           ✕
         </button>
       </div>
+      {/* Actions sur le pion lui-même (comme dans la liste des réglages de la scène). */}
+      <div className="actions-pion-panneau">
+        <ActionsPion pion={pion} nom={nom} sceneId={scene.id} extension={extension} changerExtension={setExtension} repondre={repondre} portrait={pion.type === "pnj"} />
+        {(pion.etat !== "normal" || pion.cache || pion.marqueurs.length > 0) && (
+          <span className="etat-pion-panneau">
+            {pion.etat === "mort" && <span className="etiquette danger plein">mort</span>}
+            {pion.etat === "a-terre" && <span className="etiquette danger plein">à terre</span>}
+            {pion.cache && <span className="etiquette pointilles">caché</span>}
+            <IconesMarqueurs pion={pion} />
+          </span>
+        )}
+        <DetailActionsPion pion={pion} extension={extension} repondre={repondre} />
+        {erreur && <p className="erreur">{erreur}</p>}
+      </div>
       <PsPion pion={pion} />
-      {!fiche ? (
-        <p className="discret petit">Ce pion n'a pas (ou plus) de fiche dans la bibliothèque.</p>
+      {pion.type === "pj" ? null : !fiche ? (
+        <p className="discret petit">{pion.pnjId ? "Ce pion n'a plus de fiche dans la bibliothèque." : "Pion simple, sans fiche."}</p>
       ) : (
         <DetailFichePnj key={fiche.id} fiche={fiche} pionId={pion.id} />
       )}

@@ -72,7 +72,7 @@ export function Scene({ estMj, moiId }: { estMj: boolean; moiId: number }) {
       ) : affichee.type === "immersive" ? (
         <Carte key={affichee.id} scene={affichee} moiId={moiId} estMj={estMj} bandeau={bandeau} entete={entete} />
       ) : (
-        <div className={reglagesOuverts ? "scene-et-reglages avec-reglages" : "scene-et-reglages"}>
+        <div className={estMj && reglagesOuverts ? "scene-et-reglages reglages-plein" : "scene-et-reglages"}>
           <Affichage
             id={affichee.image.id}
             titre={affichee.nom}

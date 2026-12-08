@@ -1,32 +1,20 @@
-// MJ : panneau « Réglages de la scène », à droite de la scène (il la rétrécit, sans la recouvrir).
-// Il réunit tout ce qui règle une scène : nom, type, image et suppression (bloc « Scène »), puis
-// les blocs propres au type de scène (brouillard, grille, pions…). Un seul bloc ouvert à la fois.
+// MJ : panneau « Réglages de la scène », à la place de la scène quand il est ouvert. Il réunit
+// tout ce qui règle une scène : nom, type, image et suppression (bloc « Scène »), puis les blocs
+// propres au type de scène (personnages, pions, brouillard), tous visibles, en colonnes.
 
-import { Chevron } from "./Chevron.tsx";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import type { Reponse } from "../../shared/messages.ts";
 import { SCENE_NOM_MAX, TYPES_SCENE, type Scene, type TypeScene } from "../../shared/scenes.ts";
 import { socket } from "./connexion.ts";
 import { ouvrirReglages, useEtat } from "./etat.ts";
 
-/** Bloc ouvert du panneau (un seul à la fois, pour ne pas s'y perdre). */
-const BlocOuvert = createContext<{ ouvert: string | null; basculer: (titre: string) => void }>({
-  ouvert: null,
-  basculer: () => undefined,
-});
-
-/** Un bloc du panneau : l'ouvrir referme les autres. */
+/** Un bloc du panneau : une carte avec son titre (tous les blocs sont visibles, sur plusieurs colonnes). */
 export function BlocReglages({ titre, children }: { titre: string; children: ReactNode }) {
-  const { ouvert, basculer } = useContext(BlocOuvert);
-  const estOuvert = ouvert === titre;
   return (
-    <section className={estOuvert ? "bloc-panneau ouvert" : "bloc-panneau"}>
-      <button type="button" className="titre-bloc" aria-expanded={estOuvert} onClick={() => basculer(titre)}>
-        <Chevron ouvert={estOuvert} />
-        {titre}
-      </button>
-      {estOuvert && <div className="bloc-panneau-contenu">{children}</div>}
+    <section className="bloc-panneau">
+      <h4 className="titre-bloc">{titre}</h4>
+      <div className="bloc-panneau-contenu">{children}</div>
     </section>
   );
 }
@@ -93,26 +81,44 @@ function BlocScene({ scene }: { scene: Scene }) {
   );
 }
 
-/** Panneau des réglages : `avant` passe avant le bloc « Scène » (personnages et PNJ d'une scène immersive). */
+/**
+ * Panneau des réglages : il prend toute la place de la scène (la carte ne sert qu'à la grille,
+ * réglée avec l'outil « 📐 Grille »). `avant` passe avant le bloc « Scène » (personnages et PNJ
+ * d'une scène immersive). Échap ou ✕ : retour à la scène.
+ */
 export function PanneauReglages({ scene, avant, children }: { scene: Scene; avant?: ReactNode; children?: ReactNode }) {
-  const [ouvert, setOuvert] = useState<string | null>("Scène");
-  // Autre scène : on repart du bloc « Scène ».
-  useEffect(() => setOuvert("Scène"), [scene.id]);
+  const gestionOuverte = useEtat("gestionOuverte");
+  useEffect(() => {
+    const surTouche = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || gestionOuverte) return;
+      const cible = e.target as HTMLElement | null;
+      if (cible && (cible.tagName === "INPUT" || cible.tagName === "TEXTAREA" || cible.tagName === "SELECT" || cible.isContentEditable)) return;
+      ouvrirReglages(false);
+    };
+    window.addEventListener("keydown", surTouche);
+    return () => window.removeEventListener("keydown", surTouche);
+  }, [gestionOuverte]);
   return (
-    <BlocOuvert.Provider value={{ ouvert, basculer: (titre) => setOuvert((o) => (o === titre ? null : titre)) }}>
-      <aside className="panneau-reglages defile" aria-label="Réglages de la scène">
-        <div className="panneau-reglages-entete">
-          <h3>Réglages de la scène</h3>
-          <button type="button" className="secondaire fermer-reglages" aria-label="Fermer les réglages" onClick={() => ouvrirReglages(false)}>
-            ✕
-          </button>
-        </div>
-        <p className="discret petit">Toi seul vois ces réglages.</p>
+    <aside className="panneau-reglages plein defile" aria-label="Réglages de la scène">
+      <div className="panneau-reglages-entete">
+        <h3>Réglages de la scène</h3>
+        <span className="discret petit">Toi seul vois ces réglages.</span>
+        <button
+          type="button"
+          className="secondaire fermer-reglages"
+          aria-label="Fermer les réglages"
+          title="Revenir à la scène (Échap)"
+          onClick={() => ouvrirReglages(false)}
+        >
+          ✕
+        </button>
+      </div>
+      <div className="blocs-reglages">
         {avant}
         <BlocScene scene={scene} />
         {children}
-      </aside>
-    </BlocOuvert.Provider>
+      </div>
+    </aside>
   );
 }
 
@@ -125,7 +131,7 @@ export function BoutonReglages() {
       className={ouverts ? "secondaire actif" : "secondaire"}
       aria-expanded={ouverts}
       aria-label="Réglages de la scène"
-      title="Réglages de la scène : nom, type, image, brouillard, grille, pions"
+      title="Réglages de la scène : nom, type, image, personnages, pions, brouillard"
       onClick={() => ouvrirReglages(!ouverts)}
     >
       ⚙️

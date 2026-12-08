@@ -90,8 +90,7 @@ vide de la même largeur (`.place-chevron`) pour que les noms restent alignés.
 
 - **Normal** (`<Chevron ouvert={…} />`) : dans un carré de 1,75 rem, arrondi `--arrondi-s`,
   couleur `--discret`, qui prend le fond `--bordure` et la couleur `--texte` au survol de sa
-  ligne. Lignes dépliables (PNJ de Gestion, combattants), blocs des réglages de la scène
-  (accent quand le bloc est ouvert), tables aléatoires (`<details>` : l'ouverture suit `[open]`,
+  ligne. Lignes dépliables (PNJ de Gestion, combattants), tables aléatoires (`<details>` : l'ouverture suit `[open]`,
   marqueur du navigateur masqué).
 - **Petit** (`<Chevron petit ouvert={…} />`) : sans carré, juste avant le texte d'un lien
   (« › Options », « › Lire tout »).

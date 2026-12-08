@@ -5,7 +5,7 @@
 import Konva from "konva";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Group, Image as ImageKonva, Layer, Stage } from "react-konva";
-import { caseSous, coinCase, type Case, type Pion } from "../../shared/carte.ts";
+import { caseSous, coinCase, TAILLE_CASE_MAX, TAILLE_CASE_MIN, type Case, type Grille, type Pion } from "../../shared/carte.ts";
 import { carteCourante, deplacementDuRound, deplacementRestant, estSonTour, pionsDuCombattant } from "../../shared/combat.ts";
 import { deplacement, psMax } from "../../shared/fiche.ts";
 import { ETATS } from "../../shared/jets.ts";
@@ -30,9 +30,10 @@ import {
   useReglagesDessin,
   useSelectionDessin,
 } from "./Dessin.tsx";
-import { ReglagesMj } from "./ReglagesCarte.tsx";
+import { Reglage, ReglagesMj } from "./ReglagesCarte.tsx";
+import { Bascule } from "./Bascule.tsx";
 
-type Outil = "deplacer" | "regle" | "pointeur" | "dessin" | "brouillard";
+type Outil = "deplacer" | "regle" | "pointeur" | "dessin" | "brouillard" | "grille";
 
 const ZOOM_MAX = 8;
 const ZOOM_MIN = 0.5;
@@ -261,6 +262,9 @@ export function Carte(props: {
   );
 
   const grille = scene.grille;
+  /** Outil Grille (MJ) : la grille est enregistrée avec l'image. */
+  const changerGrille = (changement: Partial<Grille>) =>
+    socket.emit("mj:grille", { imageId: scene.image.id, grille: { ...grille, ...changement } }, (r: Reponse) => setErreur(r.ok ? null : r.erreur));
   // Règles et pointeurs des autres : seulement ceux de la scène affichée ici.
   const reglesIci = reglesDistantes.filter((r) => r.sceneId === scene.id);
   const pointeursIci = pointeurs.filter((p) => p.sceneId === scene.id);
@@ -305,7 +309,9 @@ export function Carte(props: {
   }
 
   return (
-    <div className={estMj && (reglagesOuverts || ficheOuverte) ? "carte-combat avec-reglages" : "carte-combat"}>
+    // Réglages ouverts : ils prennent toute la place de la scène (seule la barre du nom reste) ;
+    // la fiche d'un pion, elle, s'ouvre à droite de la carte.
+    <div className={!estMj ? "carte-combat" : ficheOuverte ? "carte-combat avec-reglages" : reglagesOuverts ? "carte-combat reglages-plein" : "carte-combat"}>
       <figure className={pleinEcran ? "carte-cadre plein" : "carte-cadre"} ref={cadre}>
         <div className="barres-scene">
           {/* Ligne 1 : la scène (nom, la montrer ou non) et le plein écran. */}
@@ -325,6 +331,7 @@ export function Carte(props: {
                   ...(estMj && scene.brouillard.actif
                     ? ([["brouillard", "☁️ Brouillard", "Révéler ou recouvrir des zones de la carte"]] as const)
                     : []),
+                  ...(estMj ? ([["grille", "📐 Grille", "Caler la grille sur celle dessinée sur l'image"]] as const) : []),
                 ] as const
               ).map(([id, nom, aide]) => (
                 <Fragment key={id}>
@@ -385,6 +392,22 @@ export function Carte(props: {
               surReglages={setReglagesDessin}
               surErreur={setErreur}
             />
+          )}
+          {outil === "grille" && (
+            <div className="barre barre-options options-grille">
+              <span
+                className="nom-options"
+                title={`La grille est liée à l'image « ${scene.image.nom} » : elle vaut pour toutes les scènes qui l'utilisent. 1 case = 2 m.`}
+              >
+                Grille :
+              </span>
+              <Reglage nom="Case (px)" valeur={grille.taille} pas={1} min={TAILLE_CASE_MIN} max={TAILLE_CASE_MAX} surChangement={(v) => changerGrille({ taille: v })} />
+              <Reglage nom="Décalage ↔" valeur={grille.decalageX} pas={1} surChangement={(v) => changerGrille({ decalageX: v })} />
+              <Reglage nom="Décalage ↕" valeur={grille.decalageY} pas={1} surChangement={(v) => changerGrille({ decalageY: v })} />
+              <Bascule petit actif={grille.visible} aide="Montrer ou cacher les lignes de la grille (à tous)" surChangement={(visible) => changerGrille({ visible })}>
+                # Visible
+              </Bascule>
+            </div>
           )}
           {outil === "brouillard" && (
             <div className="barre barre-options">
@@ -589,7 +612,7 @@ export function Carte(props: {
                       revele={revelationsIci.some((r) => r.pionId === p.id)}
                       survole={pionSurvole === p.id}
                       surSurvol={(oui) => setPionSurvole((avant) => (oui ? p.id : avant === p.id ? null : avant))}
-                      surClic={estMj && p.pnjId && outil === "deplacer" ? () => ouvrirFichePion(p.id) : undefined}
+                      surClic={estMj && outil === "deplacer" ? () => ouvrirFichePion(p.id) : undefined}
                       surErreur={setErreur}
                     />
                   ))}
@@ -617,7 +640,7 @@ export function Carte(props: {
           )}
         </div>
       </figure>
-      {estMj && ficheOuverte && <PanneauFichePion />}
+      {estMj && ficheOuverte && <PanneauFichePion key={pionFiche} />}
       {estMj && reglagesOuverts && !ficheOuverte && (
         <ReglagesMj
           scene={scene}
