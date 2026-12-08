@@ -565,7 +565,23 @@ describe("plusieurs parties sur un même serveur", () => {
     assert.ok(combat().combattants.some((x) => x.nom === "Sergent"));
     assert.equal((await demander<R>(mj.socket, "mj:modifierPion", { id: pions[1].id, nom: " " })).ok, false);
     assert.deepEqual(await demander(mj.socket, "mj:combat:grouper", { pnjId: creee.id }), { ok: true });
+    // Fiche propre : refusée pour un pion qui partage la carte d'un groupe.
+    assert.match((await demander<R>(mj.socket, "mj:pnj:fichePropre", { pionId: pions[1].id })).erreur ?? "", /sépare/);
     await demander(mj.socket, "mj:combat:finir", {});
+
+    // « Ce pion seulement » : copie au nom du pion, étiquetée « en jeu », rattachée au seul pion.
+    assert.equal((await demander<R>(j1.socket, "mj:pnj:fichePropre", { pionId: pions[1].id })).ok, false);
+    const propre = await demander<R>(mj.socket, "mj:pnj:fichePropre", { pionId: pions[1].id });
+    assert.equal(propre.ok, true);
+    await attendre(100);
+    const biblioApres = mj.recu.filter((x) => x.evenement === "pnj").at(-1)!.donnees as { id: string; nom: string; etiquettes: string[]; ps: number }[];
+    const copie = biblioApres.find((f) => f.id === propre.id)!;
+    assert.deepEqual([copie.nom, copie.etiquettes, copie.ps], ["Sergent", ["en jeu"], 10]);
+    assert.equal(biblioApres.find((f) => f.id === creee.id)!.etiquettes.length, 0, "le modèle a changé");
+    const apres = scenes().find((x) => x.id === scene.id)!.pions;
+    assert.equal(apres.find((p) => p.id === pions[1].id)!.pnjId, propre.id);
+    assert.equal(apres.find((p) => p.id === pions[0].id)!.pnjId, creee.id);
+    assert.ok(pnjPartie().includes(propre.id!));
 
     // Jets : attaque avec une arme (dégâts proposés), attaque monstrueuse ; refusés aux joueurs.
     const garde1 = pions[0];
@@ -598,7 +614,7 @@ describe("plusieurs parties sur un même serveur", () => {
     assert.deepEqual(await demander(mj.socket, "mj:pnj:supprimer", { id: creee.id }), { ok: true });
     await attendre(100);
     assert.equal(scenes().find((x) => x.id === scene.id)!.pions.find((p) => p.id === garde1.id)!.pnjId, null);
-    assert.deepEqual(pnjPartie(), [bete.ids![0]], "une fiche supprimée quitte la liste de la partie");
+    assert.deepEqual(pnjPartie(), [bete.ids![0], propre.id], "une fiche supprimée quitte la liste de la partie (sa copie reste)");
     await demander(mj.socket, "mj:montrerScene", { id: null });
   });
 });

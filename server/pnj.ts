@@ -4,7 +4,7 @@
 
 import { randomBytes, randomInt } from "node:crypto";
 import type { Reponse } from "../shared/messages.ts";
-import { ErreurPnj, fichePnjVide, lireFichePnj, PNJ_MAX, type FichePnj } from "../shared/pnj.ts";
+import { ErreurPnj, ficheDuPion, fichePnjVide, lireFichePnj, PNJ_MAX, type FichePnj } from "../shared/pnj.ts";
 import { ligneDuDe, type CleTable } from "../shared/tables.ts";
 import { base } from "./base.ts";
 import { salleMj } from "./salles.ts";
@@ -12,6 +12,7 @@ import { proteger as protegerAction, type Io, type SocketBrumeland } from "./soc
 import { lireUneTable } from "./tables.ts";
 // (Import croisé avec scenes.ts : les fonctions ne servent qu'après le chargement.)
 import { diffuserScenes } from "./scenes.ts";
+import { diffuserCombat, rattacherDansCombat } from "./combat.ts";
 
 /** Fiche telle qu'elle est rangée dans la base (« etiquettes » ajouté après coup : peut manquer). */
 type Enregistree = Omit<FichePnj, "id" | "etiquettes"> & { etiquettes?: string[] };
@@ -164,6 +165,40 @@ export function brancherPnj(io: Io, socket: SocketBrumeland, partieId: number): 
       base.prepare("DELETE FROM partie_pnj WHERE partie_id = ? AND pnj_id = ?").run(partieId, String(d?.id));
       diffuserPnjPartie(io, partieId);
       return { ok: true };
+    }),
+  );
+
+  // « Ce pion seulement » : copie la fiche du pion (nom du pion, étiquette « en jeu ») et y
+  // rattache le pion ; le modèle et les autres pions ne changent pas.
+  socket.on(
+    "mj:pnj:fichePropre",
+    proteger((d: { pionId: string }) => {
+      const pion = base.prepare("SELECT nom, pnj_id AS pnjId FROM pion WHERE partie_id = ? AND id = ? AND type = 'pnj'").get(partieId, String(d?.pionId)) as
+        | { nom: string; pnjId: string | null }
+        | undefined;
+      if (!pion) throw new ErreurPnj("Ce pion n'existe plus.");
+      const modele = lirePnj(pion.pnjId);
+      if (!modele) throw new ErreurPnj("Ce pion n'a pas de fiche dans la bibliothèque.");
+      verifierPlace(1);
+      const { id: _id, ...reste } = modele;
+      const id = nouvelId();
+      base.exec("BEGIN");
+      let combatChange = false;
+      try {
+        combatChange = rattacherDansCombat(partieId, String(d.pionId), id);
+        ecrire(id, ficheDuPion(reste, pion.nom));
+        base.prepare("UPDATE pion SET pnj_id = ? WHERE id = ?").run(id, String(d.pionId));
+        noterPnjDansPartie(partieId, id);
+        base.exec("COMMIT");
+      } catch (e) {
+        base.exec("ROLLBACK");
+        throw e;
+      }
+      diffuserPnj(io);
+      diffuserPnjPartie(io, partieId);
+      diffuserScenes(io, partieId);
+      if (combatChange) diffuserCombat(io, partieId);
+      return { ok: true, id };
     }),
   );
 

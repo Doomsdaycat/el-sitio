@@ -9,7 +9,7 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 
 1. **Prochain** : séance test avec un cobaye, puis finitions de l'interface (R3) et « Voir en joueur ». → **v1**
 2. Création de personnage.
-3. PNJ : fiche propre à un pion (sans toucher au modèle), puis présentation d'un PNJ aux joueurs.
+3. Présentation d'un PNJ aux joueurs.
 4. Carte : horloge.
 5. Sorts, tables aléatoires.
 6. Habillage : parcours d'accueil, dés 3D.
@@ -37,7 +37,6 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 | Création de personnage pas à pas | à faire | Famille, profession, âge, caractéristiques, compétences, équipement de départ, guidés étape par étape et calculés par l'outil. Après la fiche améliorée. |
 | Armes improvisées | à faire | Reste de « Attaques depuis la fiche » (faite en F4) : choisir une arme improvisée et attaquer avec. Données dans `regles/`. |
 | Présenter un PNJ aux joueurs | à faire | Le MJ choisit un PNJ dans sa liste : une fenêtre s'ouvre chez tous avec son illustration ou un GIF, son nom, et une petite musique. Va avec la bibliothèque de PNJ et les avatars. |
-| Fiche propre à un pion de PNJ (instance) | à faire | Aujourd'hui, modifier une fiche de la bibliothèque change tous ses pions (seuls nom, PS, portrait, marqueurs et état sont propres au pion). Proposé le 8 décembre : depuis la fiche d'un pion, « ✏️ Modifier » demande « le modèle (N pions) » ou « ce pion seulement » ; le second crée une copie (nom du pion, mêmes étiquettes) et y rattache le pion. La copie apparaît dans l'onglet PNJ. À valider par Antoine. |
 | Export d'une partie avec ses fiches de PNJ | à faire | L'export d'une seule partie ne contient pas encore les fiches de la bibliothèque utilisées par ses pions. |
 | Sorts | à faire | Niveau de puissance, PV retirés automatiquement ; Démon : table des incidents magiques ; Dragon : les trois choix proposés. |
 | Tables aléatoires | en cours | Combat et voyage faits (terreur, blessures graves, incidents, incidents de voyage, chasse ; voir CLAUDE.md). Tables de création de PNJ faites (« PNJ au hasard »). Ensuite possibles : rencontres par région (à remplir par le MJ), tables de création de personnage. |

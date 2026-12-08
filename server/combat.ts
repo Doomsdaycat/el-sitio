@@ -32,7 +32,7 @@ import { diffuserFiche } from "./fiches-socket.ts";
 import { enregistrerFiche, lireFiche } from "./fiches.ts";
 import { etatSelonPs, pionsInvisiblesPourJoueurs } from "./scenes.ts";
 import { lirePnj } from "./pnj.ts";
-import { FEROCITE_MAX } from "../shared/pnj.ts";
+import { ErreurPnj, FEROCITE_MAX } from "../shared/pnj.ts";
 import { salleJoueurs, salleMj } from "./salles.ts";
 import { nettoyerTexte, proteger, type Io, type SocketBrumeland } from "./socket.ts";
 
@@ -73,6 +73,21 @@ export function renommerDansCombat(partieId: number, pionId: string, nom: string
   const c = lireCombat(partieId);
   if (!c || !c.combattants.some((x) => x.pionId === pionId && !x.pionIds)) return false;
   ecrireCombat(partieId, { ...c, combattants: c.combattants.map((x) => (x.pionId === pionId && !x.pionIds ? { ...x, nom } : x)) });
+  return true;
+}
+
+/**
+ * Un pion passe sur une autre fiche (« ce pion seulement ») : son combattant suit. Refusé si le
+ * pion partage la carte d'un groupe (il faut l'en séparer d'abord). Renvoie vrai si le combat a changé.
+ */
+export function rattacherDansCombat(partieId: number, pionId: string, pnjId: string): boolean {
+  const c = lireCombat(partieId);
+  if (!c) return false;
+  if (c.combattants.some((x) => x.pionIds?.includes(pionId))) {
+    throw new ErreurPnj("Ce pion partage la carte d'un groupe : sépare d'abord le groupe dans le combat.");
+  }
+  if (!c.combattants.some((x) => x.pionId === pionId)) return false;
+  ecrireCombat(partieId, { ...c, combattants: c.combattants.map((x) => (x.pionId === pionId ? { ...x, pnjId } : x)) });
   return true;
 }
 

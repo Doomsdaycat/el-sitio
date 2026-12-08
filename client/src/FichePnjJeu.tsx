@@ -6,7 +6,7 @@ import { useState } from "react";
 import { NOM_PION_MAX } from "../../shared/carte.ts";
 import type { Pion } from "../../shared/carte.ts";
 import type { Reponse } from "../../shared/messages.ts";
-import { bonusEnDes, CATEGORIES_PNJ, ESQUIVE_MONSTRE, NIVEAU_PAR_DEFAUT, TAILLES_PNJ, type FichePnj } from "../../shared/pnj.ts";
+import { bonusEnDes, CATEGORIES_PNJ, ESQUIVE_MONSTRE, ETIQUETTE_EN_JEU, NIVEAU_PAR_DEFAUT, TAILLES_PNJ, type FichePnj } from "../../shared/pnj.ts";
 import { Bascule } from "./Bascule.tsx";
 import { socket } from "./connexion.ts";
 import { editerPnj, ouvrirFichePion, ouvrirGestion, useEtat } from "./etat.ts";
@@ -188,17 +188,76 @@ export function DetailFichePnj({ fiche, pionId }: { fiche: FichePnj; pionId: str
       {erreur && <p className="erreur">{erreur}</p>}
       {fiche.capacites && <p className="texte-pnj">{fiche.capacites}</p>}
       {fiche.notes && <p className="texte-pnj discret">{fiche.notes}</p>}
-      <button
-        type="button"
-        className="lien"
-        onClick={() => {
-          editerPnj(fiche.id);
-          ouvrirGestion("pnj");
-        }}
-      >
+      <ModifierFiche fiche={fiche} pionId={pionId} />
+    </>
+  );
+}
+
+/**
+ * « ✏️ Modifier la fiche ». Depuis un pion dont la fiche sert de modèle, on choisit : modifier le
+ * modèle (tous ses pions changent) ou « ce pion seulement » (le serveur crée une copie au nom du
+ * pion, étiquetée « en jeu », et y rattache le pion). Une fiche « en jeu » d'un seul pion s'ouvre
+ * directement.
+ */
+function ModifierFiche({ fiche, pionId }: { fiche: FichePnj; pionId: string | null }) {
+  const scenes = useEtat("scenes") ?? [];
+  const [choix, setChoix] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const nbPions = scenes.flatMap((s) => s.pions).filter((p) => p.pnjId === fiche.id).length;
+  const propre = fiche.etiquettes.some((e) => e.toLowerCase() === ETIQUETTE_EN_JEU) && nbPions <= 1;
+  const editer = (id: string) => {
+    editerPnj(id);
+    ouvrirGestion("pnj");
+  };
+  if (pionId === null || propre) {
+    return (
+      <button type="button" className="lien" onClick={() => editer(fiche.id)}>
         ✏️ Modifier la fiche
       </button>
-    </>
+    );
+  }
+  if (!choix) {
+    return (
+      <button type="button" className="lien" onClick={() => setChoix(true)}>
+        ✏️ Modifier la fiche…
+      </button>
+    );
+  }
+  return (
+    <div className="choix-modifier-fiche encadre">
+      <div className="entete-choix">
+        <span className="petit">Que veux-tu modifier ?</span>
+        <button type="button" className="lien" onClick={() => setChoix(false)}>
+          Annuler
+        </button>
+      </div>
+      <button
+        type="button"
+        className="secondaire choix"
+        title={`Change la fiche « ${fiche.nom} » de la bibliothèque, donc tous ses pions, dans toutes les parties`}
+        onClick={() => editer(fiche.id)}
+      >
+        📚 Le modèle
+        <span className="discret petit">
+          {nbPions} pion{nbPions > 1 ? "s" : ""} ici
+        </span>
+      </button>
+      <button
+        type="button"
+        className="secondaire choix"
+        title={`Crée une fiche à part pour ce pion (étiquette « ${ETIQUETTE_EN_JEU} ») ; le modèle ne change pas`}
+        onClick={() =>
+          socket.emit("mj:pnj:fichePropre", { pionId }, (r: Reponse) => {
+            if (!r.ok) return setErreur(r.erreur);
+            if (r.id) editer(r.id);
+          })
+        }
+      >
+        🎭 Ce pion seulement
+        <span className="discret petit">copie « {ETIQUETTE_EN_JEU} »</span>
+      </button>
+      {erreur && <p className="erreur">{erreur}</p>}
+    </div>
   );
 }
 

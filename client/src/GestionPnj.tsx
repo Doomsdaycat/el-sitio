@@ -2,7 +2,7 @@
 // parties. Suppôts, champions, monstres ; création à la main, au hasard (tables du groupe PNJ)
 // ou par l'import d'un bestiaire (fichier préparé dans regles/, jamais dans le dépôt).
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Reponse } from "../../shared/messages.ts";
 import {
   ARMES_PNJ_MAX,
@@ -511,6 +511,30 @@ export function GestionPnj() {
     );
   }, [pnj, recherche, filtresEtiquettes]);
 
+  // Fiche ouverte (bouton « Modifier » d'un pion, copie, nouvelle fiche) : on lève les filtres qui
+  // la cacheraient, puis l'ascenseur l'amène au milieu de la fenêtre (ou en haut si elle est plus
+  // haute que la fenêtre).
+  const racine = useRef<HTMLDivElement>(null);
+  const visible = edite !== null && filtres.some((f) => f.id === edite);
+  const existe = edite !== null && pnj.some((f) => f.id === edite);
+  useEffect(() => {
+    if (existe && !visible) {
+      setRecherche("");
+      setFiltresEtiquettes([]);
+    }
+  }, [existe, visible]);
+  useEffect(() => {
+    if (!visible) return;
+    const image = requestAnimationFrame(() => {
+      const li = racine.current?.querySelector<HTMLElement>(`[data-pnj="${edite}"]`);
+      const defile = li?.closest<HTMLElement>(".defile");
+      if (!li || !defile) return;
+      const haute = li.offsetHeight > defile.clientHeight - 32;
+      li.scrollIntoView({ behavior: "smooth", block: haute ? "start" : "center" });
+    });
+    return () => cancelAnimationFrame(image);
+  }, [edite, visible]);
+
   async function importer(f: File) {
     const contenu = await f.text();
     socket.emit("mj:pnj:importer", { contenu }, (r: Reponse) => {
@@ -520,7 +544,7 @@ export function GestionPnj() {
   }
 
   return (
-    <div className="gestion-pnj">
+    <div className="gestion-pnj" ref={racine}>
       <p className="discret petit">
         Communs à toutes les parties, visibles de toi seul. Place-les dans une scène depuis ses réglages (« Pions de PNJ et de
         monstres »), puis clique sur un pion pour ouvrir sa fiche.
@@ -613,7 +637,7 @@ export function GestionPnj() {
               {liste.map((f) => {
                 const ouvert = edite === f.id;
                 return (
-                  <li key={f.id} className={ouvert ? "ouvert" : undefined}>
+                  <li key={f.id} data-pnj={f.id} className={ouvert ? "ouvert" : undefined}>
                     <button type="button" className="ligne-pnj" aria-expanded={ouvert} onClick={() => editerPnj(ouvert ? null : f.id)}>
                       <MedaillonPnj nom={f.nom} image={f.image} />
                       <span className="nom-pnj">{f.nom}</span>

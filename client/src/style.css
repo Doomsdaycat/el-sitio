@@ -296,6 +296,7 @@ button.danger {
 .barre-pnj button,
 .actions-pnj-jeu button,
 .competences-pnj button,
+.choix-modifier-fiche button:not(.lien),
 .bloc-pnj > button.secondaire {
   padding: var(--esp-2) var(--esp-5);
 }
@@ -3448,9 +3449,11 @@ button.entree-gestion.actif {
 }
 
 /* Le haut de la page laisse la place à la croix : le titre de la rubrique vient dessous. */
+/* La zone qui défile commence sous la croix : rien ne passe jamais dessous. */
 .page-gestion {
   overflow-y: auto;
-  padding: calc(var(--esp-9) + var(--esp-6)) var(--esp-9) var(--esp-9);
+  margin-top: calc(var(--esp-9) + var(--esp-6));
+  padding: 0 var(--esp-9) var(--esp-9);
 }
 
 h3.gestion-entete {
@@ -4963,6 +4966,35 @@ input.saisie-nom-pion {
 .nom-pion-combat {
   min-width: 6rem;
   font-size: var(--texte-s);
+}
+
+.choix-modifier-fiche {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+.choix-modifier-fiche .entete-choix {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.choix-modifier-fiche button.choix {
+  display: flex;
+  align-items: baseline;
+  gap: var(--esp-3);
+  width: 100%;
+  text-align: left;
+}
+
+.choix-modifier-fiche button.choix .discret {
+  margin-left: auto;
+}
+
+.choix-modifier-fiche .erreur {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 .actions-pnj-jeu.compact button {

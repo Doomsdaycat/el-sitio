@@ -293,6 +293,8 @@ export interface MessagesClient {
   "mj:pnj:supprimer": (d: { id: string }, reponse: (r: Reponse) => void) => void;
   /** Retire un PNJ de la liste de la partie (onglet PNJ) ; sa fiche reste dans la bibliothèque. */
   "mj:pnj:oublier": (d: { id: string }, reponse: (r: Reponse) => void) => void;
+  /** « Ce pion seulement » : copie de la fiche (étiquette « en jeu ») rattachée au pion ; renvoie son id. */
+  "mj:pnj:fichePropre": (d: { pionId: string }, reponse: (r: Reponse) => void) => void;
   /** Crée un PNJ en lançant les six tables de création (groupe PNJ). */
   "mj:pnj:auHasard": (d: Record<string, never>, reponse: (r: Reponse) => void) => void;
   /** Importe un bestiaire (JSON : liste de fiches) ; une fiche du même nom est remplacée. */
