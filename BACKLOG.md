@@ -11,7 +11,7 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 2. Création de personnage.
 3. Carte : horloge.
 4. Sorts, tables aléatoires.
-5. Habillage : parcours d'accueil, dés 3D.
+5. Habillage : parcours d'accueil.
 
 ## Outillage
 
@@ -52,6 +52,5 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 | Idée | Statut | Notes |
 |---|---|---|
 | Bustes illustrés pour PNJ et joueurs | à faire | Générés avec un outil externe (Claude ne génère pas d'images), puis déposés comme avatars. |
-| Dés 3D animés lors d'un jet | plus tard | Le tirage reste fait par le serveur, l'animation montre le résultat reçu. Alourdit le chargement : à la fin. |
 | Lecteur de musique synchronisé | plus tard | Antoine utilise Kenku FM pour l'instant. |
 | Présentation d'un PNJ, V2 | plus tard | La V1 est faite (8 décembre). Idées gardées, pas de V2 pour l'instant (choix d'Antoine) : son de présentation (avec le lecteur de musique), illustration à part du portrait (buste, en pied), présenter à un seul joueur, phrase d'accroche préparée sur la fiche. |

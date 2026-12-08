@@ -1,0 +1,255 @@
+// Animation des lancers de dés : fenêtre au centre de l'écran, chez tous, à chaque jet. Les dés
+// (déjà tirés par le serveur) roulent un peu plus d'une seconde puis se posent sur leur valeur ;
+// le verdict s'affiche, le jet entre alors au journal, et la fenêtre se ferme seule (ou d'un clic,
+// ou avec Échap). Jet secret vu par un joueur : les dés roulent sans résultat.
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { EntreeJournal } from "../../shared/jets.ts";
+import {
+  CHIFFRE_DEMON,
+  CHIFFRE_ECHEC,
+  CHIFFRE_REUSSITE,
+  dessinerDe,
+  dessinerEtincelles,
+  dessinerFlamme,
+  dessinerPlaque,
+  formeDuDe,
+  IVOIRE,
+  nouveauRoulis,
+  OR,
+  orientation,
+  orientationRepos,
+  SANG,
+  TAILLE_DE,
+  TERNE,
+  type Forme,
+} from "./desPixels.ts";
+import { fermerLancer, publierLancer, useEtat } from "./etat.ts";
+import { nomAuteur, nomPour } from "./noms.ts";
+
+/** Durée du roulis (ms), et temps d'affichage une fois les dés posés. */
+const DUREE_ROULIS = 1250;
+const DUREE_VERDICT = 4200;
+/** Au-delà, les dés suivants ne sont pas dessinés (« +N dés »). */
+const DES_MAX = 12;
+
+interface DeAnime {
+  forme: Forme;
+  faces: number;
+  valeur: number | null;
+  /** Dé écarté (faveur ou fléau) : grisé et barré une fois posé. */
+  ecarte?: boolean;
+}
+
+type Verdict =
+  | { genre: "dragon" | "demon" | "reussite" | "echec" }
+  | { genre: "total"; texte: string; detail: string | null }
+  | { genre: "secret" };
+
+interface Mise {
+  des: DeAnime[];
+  plaques: string[];
+  caches: number;
+  sousTitre: string | null;
+  verdict: Verdict;
+}
+
+function signe(n: number, premier: boolean): string {
+  if (n < 0) return `-${-n}`;
+  return premier ? String(n) : `+${n}`;
+}
+
+/** Ce que la fenêtre montre pour ce jet : les dés, les valeurs fixes, le verdict. */
+function miseEnScene(entree: EntreeJournal): Mise {
+  const r = entree.resultat;
+  if (r === null) return { des: [{ forme: 20, faces: 20, valeur: null }], plaques: [], caches: 0, sousTitre: null, verdict: { genre: "secret" } };
+  if (r.type === "competence") {
+    const bonus = [r.faveurs > 0 && `${r.faveurs} faveur${r.faveurs > 1 ? "s" : ""}`, r.fleaux > 0 && `${r.fleaux} fléau${r.fleaux > 1 ? "x" : ""}`].filter(Boolean);
+    const sousTitre = r.contreLaMort ? "jet contre la mort" : [`valeur ${r.valeur}`, ...bonus].join(" · ");
+    return {
+      des: r.des.map((v, i) => ({ forme: 20, faces: 20, valeur: v, ecarte: r.des.length > 1 && i !== r.indexGarde })),
+      plaques: [],
+      caches: 0,
+      sousTitre,
+      verdict: { genre: r.dragon ? "dragon" : r.demon ? "demon" : r.reussi ? "reussite" : "echec" },
+    };
+  }
+  if (r.type === "table") {
+    return {
+      des: [{ forme: formeDuDe(r.faces), faces: r.faces, valeur: r.de }],
+      plaques: [],
+      caches: 0,
+      sousTitre: `${r.nom} (D${r.faces})`,
+      verdict: { genre: "total", texte: `= ${r.de}`, detail: r.titre || null },
+    };
+  }
+  if (r.type === "libre") {
+    const tous: DeAnime[] = r.termes.flatMap((t) => t.des.map((v) => ({ forme: formeDuDe(t.faces === 3 ? 6 : t.faces), faces: t.faces, valeur: v })));
+    const plaques = r.termes.filter((t) => t.nombre === 0).map((t) => signe(t.signe * t.fixe, false));
+    const morceaux = r.termes.flatMap((t, i) => (t.nombre === 0 ? [signe(t.signe * t.fixe, i === 0)] : t.des.map((v, j) => signe(t.signe * v, i === 0 && j === 0))));
+    const detail = morceaux.length > 1 ? morceaux.join(" ").replace(/ \+/g, " + ").replace(/ -/g, " − ") : null;
+    return {
+      des: tous.slice(0, DES_MAX),
+      plaques,
+      caches: Math.max(0, tous.length - DES_MAX),
+      sousTitre: r.formule,
+      verdict: { genre: "total", texte: `= ${r.total}`, detail },
+    };
+  }
+  return { des: [], plaques: [], caches: 0, sousTitre: null, verdict: { genre: "secret" } };
+}
+
+/** Ornement de coin du cadre, en pixels (retourné pour les trois autres coins). */
+function Coin({ place }: { place: "hg" | "hd" | "bg" | "bd" }) {
+  return (
+    <svg className={`coin-lancer ${place}`} viewBox="0 0 10 10" shapeRendering="crispEdges" aria-hidden="true">
+      <rect x="0" y="0" width="5" height="5" fill="var(--lancer-ombre)" />
+      <rect x="1" y="1" width="3" height="3" fill="var(--lancer-cadre)" />
+      <rect x="2" y="2" width="1" height="1" fill="var(--accent)" />
+      <rect x="4" y="2" width="5" height="1" fill="var(--lancer-cadre)" />
+      <rect x="2" y="4" width="1" height="5" fill="var(--lancer-cadre)" />
+      <rect x="5" y="4" width="1" height="1" fill="var(--accent)" />
+    </svg>
+  );
+}
+
+const MOTS: Record<"dragon" | "demon" | "reussite" | "echec", string> = { dragon: "Dragon", demon: "Démon", reussite: "Réussite", echec: "Échec" };
+
+export function AnimationDes() {
+  const lancer = useEtat("lancer");
+  if (!lancer) return null;
+  return <Fenetre key={lancer.entree.id} entree={lancer.entree} />;
+}
+
+function Fenetre({ entree }: { entree: EntreeJournal }) {
+  const fiches = useEtat("fiches");
+  const mise = useMemo(() => miseEnScene(entree), [entree]);
+  const toiles = useRef<(HTMLCanvasElement | null)[]>([]);
+  const plaques = useRef<(HTMLCanvasElement | null)[]>([]);
+  const effets = useRef<(HTMLCanvasElement | null)[]>([]);
+  const [pose, setPose] = useState(false);
+
+  // Roulis des dés, puis position finale et couleurs du verdict.
+  useEffect(() => {
+    const roulis = mise.des.map(() => ({ ...nouveauRoulis(), retard: Math.random() * 0.15 }));
+    const debut = performance.now();
+    let image = 0;
+    const pas = (t: number) => {
+      let fini = true;
+      mise.des.forEach((d, i) => {
+        const cv = toiles.current[i];
+        if (!cv) return;
+        const k = Math.max(0, Math.min(1, ((t - debut) / DUREE_ROULIS - roulis[i].retard) / (1 - roulis[i].retard)));
+        if (k < 1) fini = false;
+        const e = 1 - Math.pow(1 - k, 3);
+        const saut = Math.abs(Math.sin(k * Math.PI * 3)) * (1 - k);
+        const affiche = d.valeur === null ? null : String(k < 1 ? 1 + Math.floor(Math.random() * d.faces) : d.valeur);
+        if (k < 1) dessinerDe(cv, d.forme, orientation(d.forme, roulis[i], e), IVOIRE, affiche, { saut });
+      });
+      if (!fini) {
+        image = requestAnimationFrame(pas);
+        return;
+      }
+      // Posés : couleurs du verdict.
+      const v = mise.verdict;
+      mise.des.forEach((d, i) => {
+        const cv = toiles.current[i];
+        if (!cv) return;
+        const m = orientationRepos(d.forme);
+        const texte = d.valeur === null ? "?" : String(d.valeur);
+        if (d.ecarte) dessinerDe(cv, d.forme, m, TERNE, texte, { barre: true });
+        else if (v.genre === "dragon") dessinerDe(cv, d.forme, m, OR, texte);
+        else if (v.genre === "demon") dessinerDe(cv, d.forme, m, SANG, texte, { chiffre: CHIFFRE_DEMON });
+        else if (v.genre === "reussite") dessinerDe(cv, d.forme, m, IVOIRE, texte, { chiffre: CHIFFRE_REUSSITE });
+        else if (v.genre === "echec") dessinerDe(cv, d.forme, m, IVOIRE, texte, { chiffre: CHIFFRE_ECHEC });
+        else dessinerDe(cv, d.forme, m, IVOIRE, texte);
+      });
+      setPose(true);
+      publierLancer();
+    };
+    image = requestAnimationFrame(pas);
+    return () => cancelAnimationFrame(image);
+  }, [mise]);
+
+  // Valeurs fixes (« +8 ») : dessinées une fois.
+  useEffect(() => {
+    mise.plaques.forEach((p, i) => {
+      const cv = plaques.current[i];
+      if (cv) dessinerPlaque(cv, p);
+    });
+  }, [mise]);
+
+  // Fermeture : seule après le verdict, d'un clic ou avec Échap.
+  useEffect(() => {
+    const touche = (e: KeyboardEvent) => e.key === "Escape" && fermerLancer();
+    window.addEventListener("keydown", touche);
+    return () => window.removeEventListener("keydown", touche);
+  }, []);
+  useEffect(() => {
+    if (!pose) return;
+    const minuterie = window.setTimeout(fermerLancer, DUREE_VERDICT);
+    return () => window.clearTimeout(minuterie);
+  }, [pose]);
+
+  // Étincelles (Dragon) ou flammes (Démon) de chaque côté du verdict.
+  const genre = mise.verdict.genre;
+  useEffect(() => {
+    if (!pose || (genre !== "dragon" && genre !== "demon")) return;
+    let image = 0;
+    const boucle = (t: number) => {
+      effets.current.forEach((cv, i) => {
+        if (!cv) return;
+        if (genre === "dragon") dessinerEtincelles(cv, t, i === 0 ? 0.5 : 0);
+        else dessinerFlamme(cv, t, i === 0 ? 0 : 0.37);
+      });
+      image = requestAnimationFrame(boucle);
+    };
+    image = requestAnimationFrame(boucle);
+    return () => cancelAnimationFrame(image);
+  }, [pose, genre]);
+
+  const pour = nomPour(entree, fiches);
+  const v = mise.verdict;
+  const taille = mise.des.length === 1 ? "un" : mise.des.length === 2 ? "deux" : mise.des.length <= 4 ? "quatre" : "beaucoup";
+
+  return (
+    <div className="fond-lancer" onClick={fermerLancer}>
+      <div className={pose && genre === "demon" ? "fenetre-lancer secoue" : "fenetre-lancer"} role="status" aria-live="polite">
+        <Coin place="hg" />
+        <Coin place="hd" />
+        <Coin place="bg" />
+        <Coin place="bd" />
+        <p className="qui-lancer">
+          {nomAuteur(entree, fiches)}
+          {entree.libelle && <> · {entree.libelle}</>}
+        </p>
+        {(pour || mise.sousTitre) && <p className="sous-titre-lancer">{[pour && `pour ${pour}`, mise.sousTitre].filter(Boolean).join(" · ")}</p>}
+        <div className={`des-lancer ${taille}`}>
+          {mise.des.map((_, i) => (
+            <canvas key={i} ref={(c) => void (toiles.current[i] = c)} width={TAILLE_DE} height={TAILLE_DE} aria-hidden="true" />
+          ))}
+          {mise.plaques.map((_, i) => (
+            <canvas key={`p${i}`} className="plaque-lancer" ref={(c) => void (plaques.current[i] = c)} width={(mise.plaques[i].length * 4 - 1) * 2 + 8} height={14} aria-hidden="true" />
+          ))}
+          {mise.caches > 0 && <span className="discret">+{mise.caches} dés</span>}
+        </div>
+        <div className={pose ? "verdict-lancer vu" : "verdict-lancer"}>
+          {v.genre === "secret" ? (
+            <span className="discret secret-lancer">Le MJ lance les dés en secret…</span>
+          ) : v.genre === "total" ? (
+            <>
+              <span className="total-lancer">{v.texte}</span>
+              {v.detail && <span className="detail-lancer">{v.detail}</span>}
+            </>
+          ) : (
+            <span className={`mot-verdict ${v.genre}`}>
+              {(v.genre === "dragon" || v.genre === "demon") && <canvas className={v.genre === "dragon" ? "effet-verdict miroir" : "effet-verdict"} ref={(c) => void (effets.current[0] = c)} width={16} height={16} />}
+              {MOTS[v.genre]}
+              {(v.genre === "dragon" || v.genre === "demon") && <canvas className={v.genre === "demon" ? "effet-verdict miroir" : "effet-verdict"} ref={(c) => void (effets.current[1] = c)} width={16} height={16} />}
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

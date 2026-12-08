@@ -64,7 +64,26 @@ export interface Presentation {
   phrase: string | null;
 }
 
+/** Jet en cours d'animation : il n'entre dans le journal qu'une fois les dés posés (`publie`). */
+export interface LancerAnime {
+  entree: EntreeJournal;
+  publie: boolean;
+}
+
+const CLE_ANIMATION_DES = "brumeland.des.animation";
+function lireAnimationDes(): boolean {
+  try {
+    return localStorage.getItem(CLE_ANIMATION_DES) !== "non";
+  } catch {
+    return true;
+  }
+}
+
 interface Etat {
+  /** Jet dont les dés roulent à l'écran (null : aucun). */
+  lancer: LancerAnime | null;
+  /** Ce navigateur montre l'animation des dés (réglage de chacun). */
+  animationDes: boolean;
   /** PNJ présenté à l'instant (null : pas de fenêtre de présentation). */
   presentation: Presentation | null;
   /** Nombre de mes déplacements de pion que je peux annuler. */
@@ -136,6 +155,8 @@ let etat: Etat = {
   pnjEdite: null,
   pionFiche: null,
   presentation: null,
+  lancer: null,
+  animationDes: lireAnimationDes(),
   reglages: { faveurs: 0, fleaux: 0, secret: false, ouverte: false },
   fiches: null,
   cibleOpposition: null,
@@ -156,7 +177,7 @@ const TAILLE_MAX_JOURNAL = 200;
 socket.on("presents", (presents) => modifier({ presents }));
 socket.on("invitations", (invitations) => modifier({ invitations }));
 socket.on("parties", (parties) => modifier({ parties }));
-socket.on("journal", (journal) => modifier({ journal }));
+socket.on("journal", (journal) => modifier({ journal, lancer: null }));
 socket.on("fiches", (fiches) => modifier({ fiches }));
 socket.on("scene", (scene) => modifier({ scene }));
 socket.on("combat", (combat) => modifier({ combat }));
@@ -253,15 +274,65 @@ socket.on("fiche", (fiche) => {
 socket.on("fiche:supprimee", (joueurId) =>
   modifier({ fiches: (etat.fiches ?? []).filter((f) => f.joueurId !== joueurId) }),
 );
-socket.on("journal:vide", () => modifier({ journal: [], cibleOpposition: null }));
-socket.on("journal:entree", (entree) => {
+socket.on("journal:vide", () => modifier({ journal: [], cibleOpposition: null, lancer: null }));
+
+/** Ajoute (ou remplace) une ligne du journal. */
+function verserAuJournal(entree: EntreeJournal): void {
   const avant = etat.journal ?? [];
   const existe = avant.some((e) => e.id === entree.id);
-  const journal = existe
-    ? avant.map((e) => (e.id === entree.id ? entree : e))
-    : [...avant, entree].slice(-TAILLE_MAX_JOURNAL);
+  const journal = existe ? avant.map((e) => (e.id === entree.id ? entree : e)) : [...avant, entree].slice(-TAILLE_MAX_JOURNAL);
   modifier({ journal });
+}
+
+/** Un jet qui fait rouler des dés (pas la présentation d'un PNJ). */
+function aDesDes(entree: EntreeJournal): boolean {
+  const r = entree.resultat;
+  if (r === null) return true; // jet secret vu par un joueur : les dés roulent sans résultat
+  if (r.type === "libre") return r.termes.some((t) => t.nombre > 0);
+  return r.type === "competence" || r.type === "table";
+}
+
+socket.on("journal:entree", (entree) => {
+  const enCours = etat.lancer;
+  // Le jet qui roule a changé (révélé, chance forcée…) avant d'entrer au journal : on garde la nouvelle version.
+  if (enCours && !enCours.publie && enCours.entree.id === entree.id) {
+    modifier({ lancer: { ...enCours, entree } });
+    return;
+  }
+  const nouveau = !(etat.journal ?? []).some((e) => e.id === entree.id);
+  if (nouveau && etat.animationDes && etat.journal !== null && aDesDes(entree)) {
+    // Un jet arrive pendant qu'un autre roule : l'ancien entre tout de suite au journal.
+    if (enCours && !enCours.publie) verserAuJournal(enCours.entree);
+    modifier({ lancer: { entree, publie: false } });
+    return;
+  }
+  verserAuJournal(entree);
 });
+
+/** Les dés sont posés : le jet entre au journal (la fenêtre reste encore un instant). */
+export function publierLancer(): void {
+  const l = etat.lancer;
+  if (!l || l.publie) return;
+  verserAuJournal(l.entree);
+  modifier({ lancer: { ...l, publie: true } });
+}
+
+/** Ferme la fenêtre des dés (le jet entre au journal s'il n'y était pas encore). */
+export function fermerLancer(): void {
+  publierLancer();
+  modifier({ lancer: null });
+}
+
+/** Réglage de chacun : montrer ou non l'animation des dés. */
+export function changerAnimationDes(actif: boolean): void {
+  try {
+    localStorage.setItem(CLE_ANIMATION_DES, actif ? "oui" : "non");
+  } catch {
+    // Navigation privée : le réglage vaut pour cette visite seulement.
+  }
+  if (!actif) fermerLancer();
+  modifier({ animationDes: actif });
+}
 
 /** Choisit le jet auquel s'opposer (ou null pour annuler). */
 export function choisirCibleOpposition(cible: EntreeJournal | null): void {

@@ -18,7 +18,7 @@ import { GROUPES_TABLES } from "../../shared/tables.ts";
 import { Bascule } from "./Bascule.tsx";
 import { socket } from "./connexion.ts";
 import { nomCampAffiche } from "./noms.ts";
-import { apresJet, changerReglages, choisirCibleOpposition, useEtat } from "./etat.ts";
+import { apresJet, changerAnimationDes, changerReglages, choisirCibleOpposition, useEtat } from "./etat.ts";
 
 type Mode = "competence" | "libre" | "table";
 
@@ -73,6 +73,7 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
   const [valeur, setValeur] = useState(String(VALEUR_DEFAUT));
   // Faveurs, fléaux et « secret » sont partagés avec les jets en un clic depuis la fiche.
   const { faveurs, fleaux, secret, ouverte } = useEtat("reglages");
+  const animationDes = useEtat("animationDes");
   const setOuverte = (o: boolean) => changerReglages({ ouverte: o });
   const setFaveurs = (n: number) => changerReglages({ faveurs: n });
   const setFleaux = (n: number) => changerReglages({ fleaux: n });
@@ -247,6 +248,9 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
                 🥷 Jet secret
               </Bascule>
             )}
+            <Bascule actif={animationDes} aide="Montrer les dés qui roulent au milieu de l'écran (réglage de ce navigateur)" surChangement={changerAnimationDes}>
+              🎲 Animation des dés
+            </Bascule>
           </div>
         )}
         <div className="ligne-jet">

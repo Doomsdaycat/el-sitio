@@ -8,6 +8,7 @@ import { ColonneDroite } from "./ColonneDroite.tsx";
 import { fermerGestion, ouvrirGestion, useEtat } from "./etat.ts";
 import { Gestion } from "./Gestion.tsx";
 import { Presentation } from "./Presentation.tsx";
+import { AnimationDes } from "./AnimationDes.tsx";
 import { Installation } from "./Import.tsx";
 
 type EtatConnexion =
@@ -131,6 +132,7 @@ export function App() {
 
           {estMj && gestion && <Gestion />}
           <Presentation estMj={estMj} />
+          <AnimationDes />
         </>
       )}
     </main>
