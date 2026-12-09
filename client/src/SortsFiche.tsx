@@ -6,7 +6,7 @@ import { useState } from "react";
 import { armureMetallique, sortsPrepares, sortsPreparesMax, type Fiche, type ModificationFiche } from "../../shared/fiche.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { coutSort, ecolePourSort, estTour, formuleSort, NIVEAU_PUISSANCE_MAX, nomEcole, SORTS_MAX, type SortFiche } from "../../shared/sorts.ts";
-import { Bascule } from "./Bascule.tsx";
+import { BasculeIcone } from "./Bascule.tsx";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import { socket } from "./connexion.ts";
 import { apresJet, useEtat } from "./etat.ts";
@@ -115,17 +115,22 @@ function LigneSort(p: {
   return (
     <li className={classes.join(" ")}>
       {tour ? (
-        <span className="etiquette sans-cadre petit" title="Un tour de magie est toujours préparé">tour</span>
+        <BasculeIcone actif icone="🪄" libelle="Tour de magie" aide="Toujours préparé, réussi d'office pour 1 PV." desactive surChangement={() => undefined} />
       ) : (
-        <Bascule
-          petit
+        <BasculeIcone
           actif={s.prepare}
+          icone="✨"
+          libelle={s.prepare ? "Préparé" : "Au grimoire"}
           desactive={!modifiable || plein}
-          aide={s.prepare ? "Préparé : clic pour le laisser au grimoire" : plein ? "Plus de place : retire d'abord la préparation d'un autre sort" : "Au grimoire (temps d'incantation doublé) : clic pour le préparer"}
+          aide={
+            s.prepare
+              ? `Prêt à lancer.${modifiable ? " Clic pour le laisser au grimoire." : ""}`
+              : plein
+                ? "Temps d'incantation doublé. Plus de place : retire d'abord la préparation d'un autre sort."
+                : `Temps d'incantation doublé.${modifiable ? " Clic pour le préparer." : ""}`
+          }
           surChangement={(v) => modifier({ champ: "preparerSort", id: s.id, prepare: v })}
-        >
-          {s.prepare ? "préparé" : "grimoire"}
-        </Bascule>
+        />
       )}
       <div className="arme-corps">
         <div className="arme-ligne">
@@ -146,8 +151,10 @@ function LigneSort(p: {
           >
             <strong>{s.nom}</strong>
           </Infobulle>
-          <span className="arme-chiffres">
-            {!tour && (
+          <span className="arme-chiffres chiffres-sort">
+            {tour ? (
+              <span />
+            ) : (
               <Infobulle
                 libelle={ecole ? `${ecole.nom} : ${ecole.niveau}` : "Pas d'école"}
                 bulle={<strong>{ecole ? `${ecole.nom} : le d20 doit faire ${ecole.niveau} ou moins.` : `Pas d'école pour ${nomEcole(s.ecole)} sur la fiche.`}</strong>}
@@ -160,17 +167,21 @@ function LigneSort(p: {
               <span aria-hidden="true">💧</span>
               {cout} PV
             </Infobulle>
-            {formule && (
+            {!formule ? (
+              <span />
+            ) : (
               <Infobulle libelle={`${s.effet === "soins" ? "Soins" : "Dégâts"} : ${formule}`} bulle={<strong>{s.effet === "soins" ? "Soins" : "Dégâts"} : {formule}{s.parNiveau ? ` (+${s.parNiveau} par niveau au-delà du 1er)` : ""}</strong>}>
                 <span aria-hidden="true">{s.effet === "soins" ? "❤️" : "💥"}</span>
                 {formule}
               </Infobulle>
             )}
-            {s.portee && (
+            {s.portee ? (
               <Infobulle libelle={`Portée : ${s.portee}`} bulle={<strong>Portée : {s.portee}</strong>}>
                 <span aria-hidden="true">📏</span>
                 {s.portee}
               </Infobulle>
+            ) : (
+              <span />
             )}
           </span>
           {lancer && (

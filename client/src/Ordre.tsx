@@ -64,8 +64,11 @@ export function useOrdre<T extends { id: string }>(liste: T[], envoyer: (ids: st
   };
 }
 
-/** Poignée à glisser et flèches ↑ ↓, en colonne à gauche de la ligne. */
-export function CommandesOrdre({ commandes: c }: { commandes: OrdreLigne["commandes"] }) {
+/**
+ * Poignée à glisser et flèches ↑ ↓, en colonne à gauche de la ligne. `fleches={false}` : la
+ * poignée seule, là où la ligne est basse (fiche).
+ */
+export function CommandesOrdre({ commandes: c, fleches = true }: { commandes: OrdreLigne["commandes"]; fleches?: boolean }) {
   return (
     <div className="ordre-scene">
       <span
@@ -82,12 +85,22 @@ export function CommandesOrdre({ commandes: c }: { commandes: OrdreLigne["comman
       >
         ⋮⋮
       </span>
-      <button type="button" className="fleche" aria-label={`Monter « ${c.nom} »`} disabled={c.rang === 0} onClick={() => c.deplacer(c.rang - 1)}>
-        ↑
-      </button>
-      <button type="button" className="fleche" aria-label={`Descendre « ${c.nom} »`} disabled={c.rang === c.total - 1} onClick={() => c.deplacer(c.rang + 1)}>
-        ↓
-      </button>
+      {fleches && (
+        <>
+          <button type="button" className="fleche" aria-label={`Monter « ${c.nom} »`} disabled={c.rang === 0} onClick={() => c.deplacer(c.rang - 1)}>
+            ↑
+          </button>
+          <button
+            type="button"
+            className="fleche"
+            aria-label={`Descendre « ${c.nom} »`}
+            disabled={c.rang === c.total - 1}
+            onClick={() => c.deplacer(c.rang + 1)}
+          >
+            ↓
+          </button>
+        </>
+      )}
     </div>
   );
 }

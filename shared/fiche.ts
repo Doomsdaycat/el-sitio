@@ -35,8 +35,16 @@ export const FAMILLES = [
   { id: "elfe", nom: "Elfe", feminin: null, deplacement: 10 },
   { id: "colvert", nom: "Colvert", feminin: null, deplacement: 8 },
   { id: "lupin", nom: "Lupin", feminin: null, deplacement: 12 },
-  // Ajoutée à la demande d'Antoine (9 décembre 2026).
-  { id: "grenouille", nom: "Grenouille", feminin: null, deplacement: 12 },
+  // Familles ajoutées à la demande d'Antoine (9 décembre 2026), toutes à 10 de déplacement.
+  { id: "grenouille", nom: "Grenouille", feminin: null, deplacement: 10 },
+  { id: "gobelin", nom: "Gobelin", feminin: "Gobeline", deplacement: 10 },
+  { id: "hobgobelin", nom: "Hobgobelin", feminin: "Hobgobeline", deplacement: 10 },
+  { id: "orc", nom: "Orc", feminin: "Orquesse", deplacement: 10 },
+  { id: "ogre", nom: "Ogre", feminin: "Ogresse", deplacement: 10 },
+  { id: "karkion", nom: "Karkion", feminin: "Karkionne", deplacement: 10 },
+  { id: "felin", nom: "Félin", feminin: "Féline", deplacement: 10 },
+  { id: "lezard", nom: "Lézard", feminin: "Lézarde", deplacement: 10 },
+  { id: "satyre", nom: "Satyre", feminin: null, deplacement: 10 },
 ] as const;
 
 /** Suffixe de la famille choisie au féminin : « humain:f » = Humaine. */
@@ -53,7 +61,7 @@ export function familleDe(valeur: string): (typeof FAMILLES)[number] | undefined
 /**
  * Personnage au féminin : famille ou profession choisie au féminin (si l'une est au masculin
  * et l'autre au féminin, le féminin l'emporte, choix d'Antoine). Barde, Mage, Elfe, Colvert,
- * Lupin et Grenouille ne changent pas : ils ne disent rien du genre.
+ * Lupin, Grenouille et Satyre ne changent pas : ils ne disent rien du genre.
  */
 export function estFeminin(f: { famille: string; profession: string }): boolean {
   return f.famille.endsWith(FAMILLE_FEMININ) || PROFESSIONS.some((p) => p.feminin !== null && p.feminin === f.profession);

@@ -13,6 +13,8 @@
 | Onglet | `button.onglet`, `button.onglet-droite` | Souligné d'accent quand actif | Onglets |
 | Bascule | composant `Bascule` (`button.bascule`) | Éteint : contour gris et texte `--discret` (texte normal au survol, depuis le 9 décembre 2026) ; allumé : contour et texte accent, fond `--accent-voile`, coche « ✓ » ; ton `danger` en rouge | **Remplace toutes les cases à cocher** (29 novembre 2026) : Jet secret, Course, Garder ma carte, Surprend, états de la fiche, Vétéran, Brouillard, Grille visible, Caché aux joueurs |
 
+| Bascule icône | composant `BasculeIcone` (`button.bascule-icone`, dans `Bascule.tsx`) | Carré de 2 rem, icône seule ; éteinte : icône grisée et estompée ; allumée : contour accent, fond `--accent-voile` | Là où la place manque, dans les lignes de la fiche : ✋ en main (armes), 🛡️ ⛑️ porté (protections), ✨ préparé, 🪄 tour (sorts). La même icône allumée ou éteinte (grisée), jamais une autre icône pour l'état éteint. Le texte est dans l'infobulle maison (`Infobulle`) : nom de l'état en gras, puis ce que fait le clic (9 décembre 2026) |
+
 **Pas de case à cocher dans l'outil** : un réglage oui / non est toujours un bouton bascule, avec
 un texte court et, si besoin, l'explication dans la bulle au survol (`aide`). Une bascule prend la
 largeur de son texte (`width: fit-content`), jamais celle de son conteneur. Une bascule allumée
@@ -108,7 +110,8 @@ le nouvel ordre (la liste ne bouge qu'à sa réponse) ; `<CommandesOrdre>` place
 poignée `⋮⋮` (`.poignee`) et les flèches `↑` `↓` (`.fleche`), en colonne (`.ordre-scene`).
 Pendant le glisser, la ligne prise est estompée (`.glissee`) et un trait d'accent montre où elle
 viendra (`.survolee-dessus`, `.survolee-dessous`). Utilisé pour les scènes (Gestion), les armes et
-les protections de la fiche ; les invitations ont encore leur propre code, mêmes classes.
+les protections de la fiche (poignée seule, `fleches={false}` : les lignes de la fiche sont trop
+basses pour trois éléments empilés) ; les invitations ont encore leur propre code, mêmes classes.
 
 ## Dépliants
 

@@ -64,7 +64,7 @@ import { MenuGenre } from "./MenuGenre.tsx";
 import { Compteur } from "./PanneauJet.tsx";
 import { useReglageAppuye } from "./ReglagePs.tsx";
 import { groupesArmes } from "./GestionArmes.tsx";
-import { Bascule } from "./Bascule.tsx";
+import { Bascule, BasculeIcone } from "./Bascule.tsx";
 import { Repos } from "./Repos.tsx";
 import { SortsFiche } from "./SortsFiche.tsx";
 import { CommandesOrdre, useOrdre, type OrdreLigne } from "./Ordre.tsx";
@@ -613,16 +613,25 @@ function LigneArme(p: {
   if (ordre) classes.push("ordonnable", ...ordre.classes);
   return (
     <li className={classes.join(" ")} onDragOver={ordre?.surDragOver} onDrop={ordre?.surDrop}>
-      {ordre && <CommandesOrdre commandes={ordre.commandes} />}
-      <Bascule
-        petit
+      {ordre && <CommandesOrdre commandes={ordre.commandes} fleches={false} />}
+      <BasculeIcone
         actif={a.enMain}
+        icone="✋"
+        libelle={a.enMain ? "En main" : "Au sac"}
         desactive={!modifiable || (!a.enMain && enMain >= ARMES_EN_MAIN_MAX)}
-        aide={a.enMain ? "À portée de main (hors encombrement) : clic pour la ranger au sac" : `Au sac (compte dans l'inventaire) : clic pour l'avoir en main (${ARMES_EN_MAIN_MAX} au plus)`}
+        aide={
+          !modifiable
+            ? a.enMain
+              ? "À portée de main, hors encombrement."
+              : "Compte dans l'encombrement."
+            : a.enMain
+              ? "À portée de main, hors encombrement. Clic pour la ranger au sac."
+              : enMain >= ARMES_EN_MAIN_MAX
+                ? `Compte dans l'encombrement. Déjà ${ARMES_EN_MAIN_MAX} armes en main : range-en une d'abord.`
+                : `Compte dans l'encombrement. Clic pour l'avoir en main (${ARMES_EN_MAIN_MAX} au plus).`
+        }
         surChangement={(v) => modifier({ champ: "armeEnMain", id: a.id, actif: v })}
-      >
-        {a.enMain ? "en main" : "au sac"}
-      </Bascule>
+      />
       {/* Nom, chiffres (détail au survol), fléaux, puis Attaquer et Parer ; les fléaux passent
           à la ligne quand la place manque (requête de conteneur « arme » dans style.css). */}
       <div className="arme-corps">
@@ -671,17 +680,22 @@ function LigneArme(p: {
               {a.degats}
               {bonus && `+${bonusCourt}`}
             </Infobulle>
-            {a.portee && (
+            {/* Case vide si la valeur manque : les colonnes restent alignées d'une arme à l'autre. */}
+            {a.portee ? (
               <Infobulle libelle={`Portée : ${a.portee}`} bulle={<strong>Portée : {a.portee}</strong>}>
                 <span aria-hidden="true">📏</span>
                 {a.portee}
               </Infobulle>
+            ) : (
+              <span />
             )}
-            {a.solidite !== null && (
+            {a.solidite !== null ? (
               <Infobulle libelle={`Solidité : ${a.solidite}`} bulle={<strong>Solidité : {a.solidite}</strong>}>
                 <span aria-hidden="true">🔨</span>
                 {a.solidite}
               </Infobulle>
+            ) : (
+              <span />
             )}
           </span>
           {force === "inutilisable" ? (
@@ -894,20 +908,19 @@ function LigneProtection(p: {
     (!x.portee ? " (au sac : ne protège pas)" : x.genre === "heaume" ? " (heaume : s'ajoute à l'armure)" : "");
   return (
     <li className={classes.join(" ")} onDragOver={ordre?.surDragOver} onDrop={ordre?.surDrop}>
-      {ordre && <CommandesOrdre commandes={ordre.commandes} />}
-      <Bascule
-        petit
+      {ordre && <CommandesOrdre commandes={ordre.commandes} fleches={false} />}
+      <BasculeIcone
         actif={x.portee}
+        icone={x.genre === "heaume" ? "⛑️" : "🛡️"}
+        libelle={x.portee ? "Porté" : "Au sac"}
         desactive={!modifiable}
         aide={
           x.portee
-            ? "Porté : protège, et gêne les compétences indiquées. Clic pour le ranger au sac"
-            : `Au sac (compte dans l'inventaire). Clic pour le porter (${x.genre === "armure" ? "l'armure portée" : "le heaume porté"} part au sac)`
+            ? `Protège, et gêne les compétences indiquées.${modifiable ? " Clic pour le ranger au sac." : ""}`
+            : `Compte dans l'encombrement.${modifiable ? ` Clic pour le porter (${x.genre === "armure" ? "l'armure portée" : "le heaume porté"} part au sac).` : ""}`
         }
         surChangement={(v) => modifier({ champ: "protectionPortee", id: x.id, actif: v })}
-      >
-        {x.portee ? "porté" : "au sac"}
-      </Bascule>
+      />
       <div className="protection-detail">
         <span className="protection-ligne">
           <strong>{x.nom}</strong>

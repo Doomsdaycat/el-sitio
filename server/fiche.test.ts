@@ -52,7 +52,9 @@ describe("Valeurs calculées (livre, chapitre 2)", () => {
     assert.equal(avec("humain", 6), 6);
     assert.equal(avec("nain", 8), 6);
     assert.equal(avec("lupin", 14), 14);
-    assert.equal(avec("grenouille", 10), 12);
+    assert.equal(avec("grenouille", 10), 10);
+    assert.equal(avec("orc", 14), 12);
+    assert.equal(avec("lezard:f", 10), 10);
     // Saisi à la main : remplace le calcul ; vide revient au calcul.
     const fixe = modifier(ficheVide(1), { champ: "famille", valeur: "humain" }, { champ: "deplacement", valeur: 14 });
     assert.equal(deplacement(fixe), 14);

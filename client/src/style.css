@@ -1498,7 +1498,7 @@ button.progression:disabled {
 
 .ligne-arme {
   display: grid;
-  grid-template-columns: 4.6rem minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
   gap: var(--esp-4);
   margin: 0 calc(-1 * var(--esp-3));
@@ -1508,20 +1508,25 @@ button.progression:disabled {
 
 /* Ligne réordonnable : poignée et flèches en tête (Ordre.tsx). */
 .ligne-arme.ordonnable {
-  grid-template-columns: auto 4.6rem minmax(0, 1fr) auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
 }
 
+/* Dans la fiche : la poignée seule (sans flèches), à la hauteur du bouton et du nom (2 rem),
+   sans marge propre : l'écart entre poignée, bouton et nom vient du seul `gap` de la ligne. */
 .ligne-arme .ordre-scene {
-  gap: 0;
+  align-self: start;
+}
+
+.ligne-arme .poignee {
+  display: grid;
+  place-items: center;
+  height: 2rem;
+  padding: 0;
+  font-size: var(--texte-xl);
 }
 
 .ligne-arme:last-child {
   border-bottom: none;
-}
-
-.ligne-arme > button.bascule {
-  width: 100%;
-  justify-content: center;
 }
 
 .ligne-arme.au-sac .protection-ligne strong {
@@ -1539,6 +1544,9 @@ button.progression:disabled {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
+  /* Première rangée à la hauteur du bouton 🛡️ : le nom est aligné sur la poignée et le bouton. */
+  min-height: 2rem;
+  align-content: center;
   column-gap: var(--esp-3);
   row-gap: var(--esp-1);
 }
@@ -1552,34 +1560,45 @@ button.progression:disabled {
 .arme-corps {
   container: arme / inline-size;
   min-width: 0;
-  align-self: center;
+  align-self: start;
 }
 
-/* Une ligne : nom, chiffres, fléaux, puis Attaquer et Parer à droite. */
+/* Une ligne : nom, chiffres, fléaux, puis Attaquer et Parer à droite. Colonnes de largeur fixe,
+   pour que les chiffres s'alignent d'une arme à l'autre (une case vide garde la place). */
 .arme-ligne {
   display: grid;
-  grid-template-columns: 9rem auto auto minmax(0, 1fr) auto;
+  grid-template-columns: 9rem auto minmax(0, 1fr) auto;
+  grid-template-areas: "nom chiffres fleaux boutons";
+  /* Chaque rangée fait au moins la hauteur du bouton (2 rem) : le nom est centré sur la poignée
+     et sur le bouton ✋ de la ligne. */
+  grid-auto-rows: minmax(2rem, auto);
   align-items: center;
   gap: var(--esp-2) var(--esp-5);
 }
 
-.arme-ligne > * {
-  grid-row: 1;
-}
-
 .arme-nom {
-  grid-column: 1;
+  grid-area: nom;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
+/* Prise, niveau, dégâts, portée, solidité ; pour un sort : école, PV, effet, portée. */
 .arme-chiffres {
-  grid-column: 2;
-  display: flex;
+  grid-area: chiffres;
+  display: grid;
+  grid-template-columns: 2rem 2.6rem 5.6rem 3.6rem 2.6rem;
   align-items: center;
-  gap: var(--esp-5);
+  column-gap: var(--esp-4);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.arme-chiffres.chiffres-sort {
+  grid-template-columns: 2.6rem 3.6rem 5.6rem 5rem;
+}
+
+.arme-chiffres > .avec-infobulle {
+  justify-self: start;
 }
 
 .arme-chiffres .avec-infobulle {
@@ -1607,61 +1626,53 @@ button.progression:disabled {
 }
 
 .arme-fleaux {
-  grid-column: 3;
+  grid-area: fleaux;
   justify-self: start;
   white-space: nowrap;
 }
 
 .boutons-arme {
-  grid-column: 5;
+  grid-area: boutons;
   display: inline-flex;
   gap: var(--esp-3);
+  justify-self: end;
 }
 
-/* Pas assez de place : les fléaux passent seuls à la ligne, sous les chiffres. */
-@container arme (max-width: 40rem) {
+/* Pas assez de place en largeur : carte sur deux lignes. En haut le nom et les boutons, en
+   dessous les chiffres (toujours alignés) puis les fléaux. */
+@container arme (max-width: 48rem) {
   .arme-ligne {
-    grid-template-columns: 9rem auto minmax(0, 1fr) auto;
-  }
-
-  .boutons-arme {
-    grid-column: 4;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "nom nom boutons"
+      "chiffres fleaux fleaux";
   }
 
   .arme-fleaux {
-    grid-column: 2 / -1;
-    grid-row: 2;
+    white-space: normal;
   }
 }
 
-/* Très étroit : le nom seul, puis chiffres et boutons, puis les fléaux. */
-@container arme (max-width: 26rem) {
+/* Très étroit : les chiffres passent eux-mêmes à la ligne plutôt que de déborder. */
+@container arme (max-width: 24rem) {
   .arme-ligne {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-
-  .arme-nom {
-    grid-column: 1 / -1;
+    grid-template-areas:
+      "nom nom boutons"
+      "chiffres chiffres chiffres"
+      "fleaux fleaux fleaux";
   }
 
   .arme-chiffres {
-    grid-column: 1;
-    grid-row: 2;
-  }
-
-  .boutons-arme {
-    grid-column: 3;
-    grid-row: 2;
-  }
-
-  .arme-fleaux {
-    grid-column: 1 / -1;
-    grid-row: 3;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--esp-2) var(--esp-5);
   }
 }
 
 .actions-ligne {
   display: flex;
+  align-items: center;
+  min-height: 2rem;
   gap: var(--esp-3);
 }
 
@@ -4775,6 +4786,43 @@ button.bascule {
 
 button.bascule:hover:not(:disabled) {
   color: var(--texte);
+}
+
+/* Bascule en icône seule (BasculeIcone) : le texte est dans l'infobulle. */
+.porte-bascule-icone {
+  align-self: start;
+  display: inline-flex;
+}
+
+button.bascule-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  font-size: var(--texte-m);
+  line-height: 1;
+  background: transparent;
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-s);
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+button.bascule-icone:hover:not(:disabled) {
+  border-color: var(--discret);
+  opacity: 0.9;
+}
+
+button.bascule-icone.allume {
+  filter: none;
+  opacity: 1;
+  border-color: var(--accent);
+  background: var(--accent-voile);
+}
+
+button.bascule-icone:disabled {
+  cursor: default;
 }
 
 button.bascule.petit {

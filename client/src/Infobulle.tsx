@@ -11,6 +11,8 @@ export function Infobulle(p: {
   /** Texte lu par les lecteurs d'écran (la bulle elle-même leur est cachée). */
   libelle: string;
   className?: string;
+  /** L'enfant se prend déjà au clavier (un bouton) : la bulle ne crée pas un second arrêt. */
+  sansFocus?: boolean;
   children: ReactNode;
 }) {
   const [pointeur, setPointeur] = useState<{ x: number; y: number } | null>(null);
@@ -20,8 +22,8 @@ export function Infobulle(p: {
   return (
     <span
       className={p.className ? `avec-infobulle ${p.className}` : "avec-infobulle"}
-      tabIndex={0}
-      aria-label={p.libelle}
+      tabIndex={p.sansFocus ? undefined : 0}
+      aria-label={p.sansFocus ? undefined : p.libelle}
       onMouseMove={(e) => setPointeur({ x: e.clientX, y: e.clientY })}
       onMouseLeave={() => setPointeur(null)}
       onFocus={(e) => {
