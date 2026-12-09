@@ -128,7 +128,7 @@ export function BoutonReglages() {
   return (
     <button
       type="button"
-      className={ouverts ? "secondaire actif" : "secondaire"}
+      className={ouverts ? "bouton-reglages secondaire actif" : "bouton-reglages secondaire"}
       aria-expanded={ouverts}
       aria-label="Réglages de la scène"
       title="Réglages de la scène : nom, type, image, personnages, pions, brouillard"

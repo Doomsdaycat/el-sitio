@@ -70,6 +70,10 @@
   --arrondi-l: 8px;
   --arrondi-pilule: 999px;
 
+  /* Hauteurs communes : barre du haut (= onglets de la colonne de droite) et ses boutons. */
+  --hauteur-barre: 3.4rem;
+  --hauteur-bouton-barre: 2.2rem;
+
   /* Plans de superposition (du plus bas au plus haut). */
   --plan-panneau: 20;
   --plan-menu: 25;
@@ -425,7 +429,7 @@ button.lien {
 .onglets-droite {
   display: flex;
   flex: 0 0 auto;
-  height: 2.9rem;
+  height: var(--hauteur-barre);
   border-bottom: 1px solid var(--bordure);
 }
 
@@ -1278,6 +1282,12 @@ select option {
 .onglets-fiche {
   flex-wrap: wrap;
   margin-bottom: var(--esp-4);
+  /* Reste visible en haut de la zone qui défile quand on descend dans la fiche (même fond que la
+     carte du centre, au-dessus du contenu qui passe dessous). */
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--fond-carte);
 }
 
 .onglets-fiche .onglet {
@@ -1502,7 +1512,8 @@ button.progression:disabled {
   align-items: start;
   gap: var(--esp-4);
   margin: 0 calc(-1 * var(--esp-3));
-  padding: var(--esp-3);
+  /* Un peu plus d'air en haut : les boutons ne touchent pas le trait de la ligne précédente. */
+  padding: var(--esp-5) var(--esp-3) var(--esp-3);
   border-bottom: 1px solid var(--bordure);
 }
 
@@ -1527,33 +1538,6 @@ button.progression:disabled {
 
 .ligne-arme:last-child {
   border-bottom: none;
-}
-
-.ligne-arme.au-sac .protection-ligne strong {
-  color: var(--discret);
-}
-
-/* Ligne d'une armure ou d'un heaume : nom, bouclier, matière et fléaux (passe à la ligne si besoin). */
-.protection-detail {
-  display: grid;
-  gap: var(--esp-2);
-  min-width: 0;
-}
-
-.protection-ligne {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  /* Première rangée à la hauteur du bouton 🛡️ : le nom est aligné sur la poignée et le bouton. */
-  min-height: 2rem;
-  align-content: center;
-  column-gap: var(--esp-3);
-  row-gap: var(--esp-1);
-}
-
-.protection-ligne .etiquette,
-.protection-ligne .bouclier {
-  align-self: center;
 }
 
 /* Corps de la ligne d'arme : conteneur pour que la disposition suive sa propre largeur. */
@@ -1595,6 +1579,19 @@ button.progression:disabled {
 
 .arme-chiffres.chiffres-sort {
   grid-template-columns: 2.6rem 3.6rem 5.6rem 5rem;
+}
+
+/* Armure ou heaume : indice (bouclier) puis matière. */
+.arme-chiffres.chiffres-protection {
+  grid-template-columns: 2.6rem 5.6rem;
+}
+
+/* Fléaux d'une protection : plusieurs étiquettes, qui passent à la ligne entre elles. */
+.arme-fleaux.fleaux-protection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+  white-space: normal;
 }
 
 .arme-chiffres > .avec-infobulle {
@@ -1667,6 +1664,42 @@ button.progression:disabled {
     flex-wrap: wrap;
     gap: var(--esp-2) var(--esp-5);
   }
+}
+
+/* Sorts et protections : sur une ligne tant que tout tient, sinon ce qui dépasse passe dessous
+   (largeurs fixes : les colonnes restent alignées d'une ligne à l'autre). Pas de seuil fixe. */
+.corps-sort .arme-ligne,
+.corps-protection .arme-ligne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* Le nom prend au moins 9 rem (colonnes alignées) ; plus long, il pousse la suite vers la droite
+   au lieu de s'enrouler dans sa colonne, et ne passe à la ligne que s'il dépasse toute la largeur. */
+.corps-sort .arme-nom,
+.corps-protection .arme-nom {
+  flex: 0 1 auto;
+  min-width: 9rem;
+  max-width: 100%;
+  min-height: 2rem;
+  display: flex;
+  align-items: center;
+}
+
+.corps-sort .arme-chiffres,
+.corps-protection .arme-chiffres {
+  flex: none;
+}
+
+.corps-sort .boutons-arme {
+  margin-left: auto;
+}
+
+/* Le conteneur « arme » (seuils des armes) ne s'applique pas aux sorts ni aux protections. */
+.arme-corps.corps-sort,
+.arme-corps.corps-protection {
+  container-name: ligne-fiche;
 }
 
 .actions-ligne {
@@ -3398,9 +3431,9 @@ button.segment.avec-texte {
   display: flex;
   align-items: center;
   gap: var(--esp-5);
-  min-height: 2.5rem;
+  min-height: var(--hauteur-barre);
   margin-bottom: var(--esp-5);
-  padding: var(--esp-3) var(--esp-5);
+  padding: var(--esp-3) var(--esp-6);
   background: var(--fond-carte);
   border: 1px solid var(--bordure);
   border-radius: var(--arrondi-l);
@@ -3414,14 +3447,16 @@ button.segment.avec-texte {
 }
 
 .barre-partie .choix-partie {
-  padding: var(--esp-2) var(--esp-8) var(--esp-2) var(--esp-4);
+  box-sizing: border-box;
+  height: var(--hauteur-bouton-barre);
+  padding: 0 var(--esp-8) 0 var(--esp-4);
   background-position: right var(--esp-4) center;
 }
 
 .barre-droite {
   display: flex;
   align-items: center;
-  gap: var(--esp-4);
+  gap: var(--esp-5);
   margin-left: auto;
 }
 
@@ -3430,13 +3465,12 @@ button.segment.avec-texte {
   position: relative;
   display: flex;
   align-items: center;
-  margin-right: var(--esp-5);
 }
 
 .horloge,
 .bouton-horloge {
-  gap: var(--esp-4);
-  font-size: var(--texte-s);
+  gap: var(--esp-5);
+  font-size: var(--texte-m);
   white-space: nowrap;
 }
 
@@ -3447,7 +3481,18 @@ button.segment.avec-texte {
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--arrondi-m);
-  padding: var(--esp-1) var(--esp-4) var(--esp-1) var(--esp-1);
+  box-sizing: border-box;
+  height: var(--hauteur-bouton-barre);
+  padding: 0 var(--esp-5) 0 0;
+}
+
+/* Le ciel prend toute la hauteur des boutons de la barre (proportions 2 : 1 gardées). */
+.bouton-horloge .ciel-pixels,
+.horloge > .ciel-pixels {
+  box-sizing: border-box;
+  /* Moins le contour du bouton (1 px en haut et en bas). */
+  width: calc(2 * (var(--hauteur-bouton-barre) - 2px));
+  height: calc(var(--hauteur-bouton-barre) - 2px);
 }
 
 .bouton-horloge:hover,
@@ -3522,7 +3567,9 @@ button.segment.avec-texte {
   background: transparent;
   border: 1px solid var(--bordure);
   border-radius: var(--arrondi-pilule);
-  padding: var(--esp-2) var(--esp-5);
+  box-sizing: border-box;
+  height: var(--hauteur-bouton-barre);
+  padding: 0 var(--esp-5);
   font-size: var(--texte-m);
 }
 
@@ -3600,12 +3647,20 @@ button.segment.avec-texte {
   font-size: var(--texte-s);
 }
 
-.bouton-gestion {
-  padding: var(--esp-2) var(--esp-4);
+/* Bouton ⚙️ : le même pour Gestion (barre du haut) et les réglages de la scène (taille fixe,
+   quelle que soit la barre où il se trouve). */
+button.bouton-reglages {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 2.6rem;
+  height: var(--hauteur-bouton-barre);
+  padding: 0;
+  font-size: var(--texte-m);
   line-height: 1;
 }
 
-button.bouton-gestion.actif {
+button.bouton-reglages.actif {
   color: var(--accent);
   background: transparent;
   border-color: var(--accent);
@@ -4674,8 +4729,8 @@ button.entree-pnj-partie.actif {
 .colonne-gauche > .barre-haut {
   margin-bottom: 0;
   box-sizing: border-box;
-  height: 2.9rem;
-  min-height: 2.9rem;
+  height: var(--hauteur-barre);
+  min-height: var(--hauteur-barre);
   flex: 0 0 auto;
   padding-top: 0;
   padding-bottom: 0;

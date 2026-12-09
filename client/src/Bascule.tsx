@@ -42,7 +42,7 @@ export function Bascule(props: {
 export function BasculeIcone(props: {
   actif: boolean;
   surChangement: (actif: boolean) => void;
-  /** Icône affichée, la même allumée ou éteinte (grisée) : ✋ en main, ✨ préparé… */
+  /** Icône affichée, la même allumée ou éteinte (grisée) : 🗡️ en main, ✨ préparé… */
   icone: string;
   /** Nom de l'état, en gras dans la bulle et lu par les lecteurs d'écran. */
   libelle: string;

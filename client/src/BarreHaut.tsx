@@ -63,7 +63,7 @@ export function BarreHaut({ identite, connecte, libelle, classeStatut, gestionOu
         {estMj && (
           <button
             type="button"
-            className={gestionOuverte ? "bouton-gestion actif" : "bouton-gestion secondaire"}
+            className={gestionOuverte ? "bouton-gestion bouton-reglages secondaire actif" : "bouton-gestion bouton-reglages secondaire"}
             aria-expanded={gestionOuverte}
             aria-label="Gestion"
             title="Gestion : invitations, parties, export et import"

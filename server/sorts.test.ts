@@ -74,6 +74,12 @@ describe("sorts", () => {
     assert.equal(preparerSort({ ...f, ecoles: [] }, tour.id, 1).duJet.pv, 1, "un tour se lance sans école");
   });
 
+  it("sorts réordonnables", () => {
+    const f = mage();
+    const ids = f.sorts.map((x) => x.id).reverse();
+    assert.deepEqual(appliquerModification(f, { champ: "ordreSorts", ids }).sorts.map((x) => x.nom), ["Pichenette", "Éclair"]);
+  });
+
   it("armure métallique signalée ; Démon sur un sort : incident magique", () => {
     const f = mage({ protections: [{ id: "p", genre: "armure", nom: "Cotte", matiere: "mailles", indice: 4, fleaux: [], portee: true }] });
     assert.equal(preparerSort(f, f.sorts[0].id, 1).duJet.metal, true);

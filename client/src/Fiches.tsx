@@ -616,7 +616,7 @@ function LigneArme(p: {
       {ordre && <CommandesOrdre commandes={ordre.commandes} fleches={false} />}
       <BasculeIcone
         actif={a.enMain}
-        icone="✋"
+        icone="🗡️"
         libelle={a.enMain ? "En main" : "Au sac"}
         desactive={!modifiable || (!a.enMain && enMain >= ARMES_EN_MAIN_MAX)}
         aide={
@@ -921,17 +921,25 @@ function LigneProtection(p: {
         }
         surChangement={(v) => modifier({ champ: "protectionPortee", id: x.id, actif: v })}
       />
-      <div className="protection-detail">
-        <span className="protection-ligne">
-          <strong>{x.nom}</strong>
-          <Bouclier indice={x.indice} aide={aide} eteint={!x.portee} />
-          <EtiquetteMatiere matiere={x.matiere} />
-          {x.fleaux.map((id) => (
-            <span key={id} className={x.portee ? "etiquette danger" : "etiquette"}>
-              fléau {nomFleau(id)}
+      {/* Même disposition qu'une arme : nom, chiffres en colonnes (indice, matière), puis les
+          fléaux ; sur deux lignes quand la place manque. */}
+      <div className="arme-corps corps-protection">
+        <div className="arme-ligne">
+          <strong className="arme-nom">{x.nom}</strong>
+          <span className="arme-chiffres chiffres-protection">
+            <Bouclier indice={x.indice} aide={aide} eteint={!x.portee} />
+            {x.matiere ? <EtiquetteMatiere matiere={x.matiere} /> : <span />}
+          </span>
+          {x.fleaux.length > 0 && (
+            <span className="arme-fleaux fleaux-protection">
+              {x.fleaux.map((id) => (
+                <span key={id} className={x.portee ? "etiquette danger" : "etiquette"}>
+                  fléau {nomFleau(id)}
+                </span>
+              ))}
             </span>
-          ))}
-        </span>
+          )}
+        </div>
       </div>
       {modifiable && (
         <span className="actions-ligne">
@@ -1610,14 +1618,14 @@ function FicheVue(props: {
         )}
         {onglet === "capacites" && (
           <section className="carte fiche-bloc">
-            <h3>Capacités et sorts</h3>
+            <h3>Capacités</h3>
             <ChampTexte
-              label="Capacités et sorts"
+              label="Capacités"
               valeur={fiche.textes.capacites}
               max={TEXTE_LONG_MAX}
               multiligne
               desactive={!modifiable}
-              placeholder={modifiable ? "Capacité innée, capacités héroïques, sorts et tours de magie…" : ""}
+              placeholder={modifiable ? "Capacité innée, capacités héroïques…" : ""}
               surValider={(v) => modifier({ champ: "texte", id: "capacites", valeur: v })}
             />
             <div className="ligne-heroique">

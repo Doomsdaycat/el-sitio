@@ -590,7 +590,7 @@ export type ModificationFiche =
   | { champ: "arme"; arme: Omit<Arme, "id" | "enMain" | "mains"> & { id?: string; mains?: 1 | 2 } }
   | { champ: "retirerArme"; id: string }
   /** Nouvel ordre des armes ou des protections : tous les identifiants, chacun une fois. */
-  | { champ: "ordreArmes" | "ordreProtections"; ids: string[] }
+  | { champ: "ordreArmes" | "ordreProtections" | "ordreSorts"; ids: string[] }
   | { champ: "ajouterSort"; sort: ModeleSort }
   | { champ: "retirerSort"; id: string }
   | { champ: "preparerSort"; id: string; prepare: boolean }
@@ -885,6 +885,9 @@ export function appliquerModification(
       break;
     case "ordreProtections":
       f.protections = reordonner(f.protections, m.ids);
+      break;
+    case "ordreSorts":
+      f.sorts = reordonner(f.sorts, m.ids);
       break;
     case "armeEnMain": {
       const arme = f.armes.find((a) => a.id === m.id);

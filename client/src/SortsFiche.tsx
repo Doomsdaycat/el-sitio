@@ -12,6 +12,7 @@ import { socket } from "./connexion.ts";
 import { apresJet, useEtat } from "./etat.ts";
 import { groupesSorts, rangSort } from "./GestionSorts.tsx";
 import { Infobulle } from "./Infobulle.tsx";
+import { CommandesOrdre, useOrdre, type OrdreLigne } from "./Ordre.tsx";
 
 export function SortsFiche(p: {
   fiche: Fiche;
@@ -23,8 +24,11 @@ export function SortsFiche(p: {
   const modeles = useEtat("sorts");
   const reglages = useEtat("reglages");
   const max = sortsPreparesMax(fiche);
+  // Dans l'ordre de la fiche (réordonnable à la poignée), les tours de magie à part.
   const tours = fiche.sorts.filter(estTour);
-  const sorts = fiche.sorts.filter((s) => !estTour(s)).sort((a, b) => a.rang - b.rang || a.nom.localeCompare(b.nom));
+  const sorts = fiche.sorts.filter((s) => !estTour(s));
+  const ordreSorts = useOrdre(sorts, (ids) => modifier({ champ: "ordreSorts", ids: [...ids, ...tours.map((t) => t.id)] }));
+  const ordreTours = useOrdre(tours, (ids) => modifier({ champ: "ordreSorts", ids: [...sorts.map((x) => x.id), ...ids] }));
   const dejaLa = new Set(fiche.sorts.map((s) => s.nom.toLowerCase()));
   const disponibles = modeles.filter((m) => !dejaLa.has(m.nom.toLowerCase()));
 
@@ -39,7 +43,11 @@ export function SortsFiche(p: {
     );
   }
 
-  const ligne = (s: SortFiche) => <LigneSort key={s.id} fiche={fiche} sort={s} modifiable={modifiable} modifier={modifier} lancer={modifiable ? lancer : null} />;
+  const ligne = (s: SortFiche) => {
+    const groupe = estTour(s) ? tours : sorts;
+    const ordre = modifiable && groupe.length > 1 ? (estTour(s) ? ordreTours : ordreSorts)(s, s.nom) : null;
+    return <LigneSort key={s.id} fiche={fiche} sort={s} modifiable={modifiable} modifier={modifier} lancer={modifiable ? lancer : null} ordre={ordre} />;
+  };
 
   return (
     <section className="carte fiche-bloc">
@@ -100,8 +108,10 @@ function LigneSort(p: {
   modifiable: boolean;
   modifier: (m: ModificationFiche) => void;
   lancer: ((s: SortFiche, niveau: number) => void) | null;
+  /** Poignée pour réordonner (null : pas de réordonnancement). */
+  ordre: OrdreLigne | null;
 }) {
-  const { fiche, sort: s, modifiable, modifier, lancer } = p;
+  const { fiche, sort: s, modifiable, modifier, lancer, ordre } = p;
   const [niveau, setNiveau] = useState(1);
   const tour = estTour(s);
   const ecole = ecolePourSort(fiche.ecoles, s.ecole);
@@ -110,10 +120,12 @@ function LigneSort(p: {
   const plein = !tour && !s.prepare && sortsPrepares(fiche) >= sortsPreparesMax(fiche);
   const classes = ["ligne-arme"];
   if (!tour && !s.prepare) classes.push("au-sac");
+  if (ordre) classes.push("ordonnable", ...ordre.classes);
   const details = [s.prerequis && `Prérequis : ${s.prerequis}`, s.temps && `Temps : ${s.temps}`, s.duree && `Durée : ${s.duree}`].filter(Boolean) as string[];
 
   return (
-    <li className={classes.join(" ")}>
+    <li className={classes.join(" ")} onDragOver={ordre?.surDragOver} onDrop={ordre?.surDrop}>
+      {ordre && <CommandesOrdre commandes={ordre.commandes} fleches={false} />}
       {tour ? (
         <BasculeIcone actif icone="🪄" libelle="Tour de magie" aide="Toujours préparé, réussi d'office pour 1 PV." desactive surChangement={() => undefined} />
       ) : (
@@ -132,7 +144,7 @@ function LigneSort(p: {
           surChangement={(v) => modifier({ champ: "preparerSort", id: s.id, prepare: v })}
         />
       )}
-      <div className="arme-corps">
+      <div className="arme-corps corps-sort">
         <div className="arme-ligne">
           <Infobulle
             className="arme-nom"
