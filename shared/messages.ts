@@ -2,6 +2,7 @@
 // Ce fichier est partagé : le serveur et l'interface utilisent les mêmes définitions.
 
 import type { TableAleatoire } from "./tables.ts";
+import type { ActionHorloge, EtatHorloge, Meteo } from "./horloge.ts";
 import type { Cadrage } from "./cadrage.ts";
 import type { FichePnj, SaisiePnj } from "./pnj.ts";
 import type { TraitDessin } from "./dessin.ts";
@@ -97,6 +98,8 @@ export interface MessagesServeur {
   armes: (armes: ModeleArme[]) => void;
   /** Cadrage des avatars et portraits dans leur cadre rond, par identifiant d'image. */
   cadrages: (cadrages: Record<string, Cadrage>) => void;
+  /** Horloge du jour de la partie (périodes depuis le jour 1 à 6 h 00). */
+  horloge: (horloge: EtatHorloge) => void;
   /** Bibliothèque de PNJ et de monstres (MJ seulement, commune à toutes les parties). */
   pnj: (pnj: FichePnj[]) => void;
   /** MJ : les fiches de la bibliothèque placées dans cette partie (onglet PNJ), dans l'ordre d'arrivée. */
@@ -290,6 +293,10 @@ export interface MessagesClient {
   "mj:importerArmes": (demande: { contenu: string }, reponse: (r: Reponse) => void) => void;
   "mj:viderArmes": (demande: Record<string, never>, reponse: (r: Reponse) => void) => void;
   /** Recadrer un avatar (joueur de la fiche ou MJ) ou un portrait de PNJ (MJ). */
+  /** Le MJ avance (sens 1) ou recule (sens −1) l'horloge du jour. */
+  "mj:horloge": (demande: { action: ActionHorloge; sens: 1 | -1 }, reponse: (r: Reponse) => void) => void;
+  /** Le MJ choisit la météo du ciel de l'horloge. */
+  "mj:meteo": (demande: { meteo: Meteo }, reponse: (r: Reponse) => void) => void;
   "image:cadrer": (demande: { id: string; cadrage: Cadrage }, reponse: (r: Reponse) => void) => void;
   /**
    * Tirage sur une table aléatoire. `depuis` : le jet du journal dont on suit la proposition

@@ -297,13 +297,15 @@ button.danger {
 .actions-pnj-jeu button,
 .competences-pnj button,
 .choix-modifier-fiche button:not(.lien),
-.bloc-pnj > button.secondaire {
+.bloc-pnj > button.secondaire,
+.horloge-avancer button {
   padding: var(--esp-2) var(--esp-5);
 }
 
 .entree-actions button,
 .actions-pion button,
-.boutons-arme button {
+.boutons-arme button,
+.horloge-corriger button {
   padding: var(--esp-1) var(--esp-4);
 }
 
@@ -3338,6 +3340,82 @@ button.segment.avec-texte {
   align-items: center;
   gap: var(--esp-4);
   margin-left: auto;
+}
+
+/* Horloge du jour : petit ciel en pixels, jour et intervalle ; le MJ l'ouvre d'un clic. */
+.horloge {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-right: var(--esp-5);
+}
+
+.horloge,
+.bouton-horloge {
+  gap: var(--esp-4);
+  font-size: var(--texte-s);
+  white-space: nowrap;
+}
+
+.bouton-horloge {
+  display: inline-flex;
+  align-items: center;
+  color: var(--texte);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--arrondi-m);
+  padding: var(--esp-1) var(--esp-4) var(--esp-1) var(--esp-1);
+}
+
+.bouton-horloge:hover,
+.bouton-horloge.actif {
+  border-color: var(--bordure);
+  background: var(--accent-voile-leger);
+}
+
+.ciel-pixels {
+  display: block;
+  width: 4rem;
+  height: 2rem;
+  image-rendering: pixelated;
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-s);
+}
+
+.horloge-detail {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: var(--plan-detail);
+  display: grid;
+  gap: var(--esp-5);
+  width: max-content;
+  margin-top: var(--esp-3);
+  padding: var(--esp-5);
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-l);
+  box-shadow: var(--ombre-flottante);
+  white-space: normal;
+}
+
+.apercu-horloge {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-4);
+  margin-top: var(--esp-2);
+}
+
+.horloge-detail p {
+  margin: 0;
+}
+
+.horloge-avancer,
+.horloge-corriger,
+.horloge-meteo {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-4);
 }
 
 /* Pastille de connexion : se déplie au survol (ou au clavier) pour montrer qui est là. */

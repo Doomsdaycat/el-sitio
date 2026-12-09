@@ -2,7 +2,7 @@
 // par le serveur, échec automatique quand il reçoit des dégâts, et « Sauvé par des Soins ».
 
 import { useState } from "react";
-import { JETS_MORT_LIMITE, type Fiche } from "../../shared/fiche.ts";
+import { accorder, JETS_MORT_LIMITE, type Fiche } from "../../shared/fiche.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { socket } from "./connexion.ts";
 
@@ -31,7 +31,7 @@ export function JetsMort({ fiche, peutLancer, estMj, compact = false }: { fiche:
   if (fiche.decede) {
     return (
       <div className="encadre danger jets-mort decede">
-        <strong>† Mort</strong>
+        <strong>† {accorder(fiche, "Mort", "Morte")}</strong>
         <span className="discret petit">Trois jets contre la mort ratés.</span>
         {estMj && !compact && (
           <button type="button" className="lien" onClick={() => socket.emit("fiche:modifier", { joueurId: fiche.joueurId, modification: { champ: "mortRemiseAZero" } }, repondre)}>
@@ -82,7 +82,7 @@ export function JetsMort({ fiche, peutLancer, estMj, compact = false }: { fiche:
           title="Quelqu'un a réussi un jet de SOINS (ou un sort) : fin des jets, 1D6 PS rendus"
           onClick={() => socket.emit("mort:sauver", { joueurId: fiche.joueurId }, repondre)}
         >
-          ❤️ Sauvé par des Soins (+1D6 PS)
+          ❤️ {accorder(fiche, "Sauvé", "Sauvée")} par des Soins (+1D6 PS)
         </button>
       )}
       {erreur && <p className="erreur">{erreur}</p>}

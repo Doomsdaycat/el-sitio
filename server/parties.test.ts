@@ -144,6 +144,33 @@ describe("plusieurs parties sur un même serveur", () => {
     assert.ok(!j1.recu.some((r) => r.evenement === "journal:entree"), "le jet est arrivé dans l'autre partie");
   });
 
+  it("horloge du jour : avancée par le MJ, propre à la partie, nouvel intervalle au journal", async () => {
+    const mj1 = await ouvrir(jetons.mj1);
+    const j1 = await ouvrir(jetons.joueur1);
+    const mj2 = await ouvrir(jetons.mj2);
+    const refus = await demander<{ ok: boolean }>(j1.socket, "mj:horloge", { action: "periode", sens: 1 });
+    assert.equal(refus.ok, false, "un joueur ne fait pas passer le temps");
+    assert.equal((await demander<{ ok: boolean }>(mj1.socket, "mj:horloge", { action: "periode", sens: 1 })).ok, true);
+    await attendre(150);
+    assert.deepEqual(j1.recu.filter((r) => r.evenement === "horloge").at(-1)!.donnees, { valeur: 1, meteo: "degage" });
+    assert.ok(!j1.recu.some((r) => r.evenement === "journal:entree"), "une période seule n'entre pas au journal");
+    await demander(mj1.socket, "mj:horloge", { action: "intervalle", sens: 1 });
+    await attendre(150);
+    assert.equal((j1.recu.filter((r) => r.evenement === "horloge").at(-1)!.donnees as { valeur: number }).valeur, 25);
+    const entree = j1.recu.find((r) => r.evenement === "journal:entree")!.donnees as { libelle: string };
+    assert.equal(entree.libelle, "Journée du jour 1");
+    assert.ok(!mj2.recu.some((r) => r.evenement === "horloge" && (r.donnees as { valeur: number }).valeur !== 0), "l'horloge de l'autre partie a bougé");
+    assert.equal((await demander<{ ok: boolean }>(j1.socket, "mj:meteo", { meteo: "pluvieux" })).ok, false);
+    assert.equal((await demander<{ ok: boolean }>(mj1.socket, "mj:meteo", { meteo: "grele" })).ok, false);
+    assert.equal((await demander<{ ok: boolean }>(mj1.socket, "mj:meteo", { meteo: "pluvieux" })).ok, true);
+    await attendre(150);
+    assert.equal((j1.recu.filter((r) => r.evenement === "horloge").at(-1)!.donnees as { meteo: string }).meteo, "pluvieux");
+    await demander(mj1.socket, "mj:meteo", { meteo: "degage" });
+    // Remise à zéro pour les autres tests.
+    await demander(mj1.socket, "mj:horloge", { action: "intervalle", sens: -1 });
+    await demander(mj1.socket, "mj:horloge", { action: "intervalle", sens: -1 });
+  });
+
   it("la bibliothèque est commune, une image utilisée ailleurs ne se supprime pas", async () => {
     const mj2 = await ouvrir(jetons.mj2);
     const images = mj2.recu.find((r) => r.evenement === "images")!.donnees as { id: string; scenes: string[] }[];

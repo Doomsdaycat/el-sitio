@@ -55,6 +55,7 @@ Petits textes en pilule qui signalent un état : une seule classe, `.etiquette`
 | Encadré dans un panneau | `.encadre` | Bordure, arrondi `m`, marge `var(--esp-4) var(--esp-5)` |
 | Variantes | `.encadre.accent` / `.attente` / `.danger` / `.pointilles` | Bordure accent, jaune, rouge ou en tirets |
 | Menu flottant | `.flottant` (à créer) | Fond `--fond-carte`, arrondi `l`, ombre flottante |
+| Dessin en pixels | `.ciel-pixels` | Petite toile agrandie sans lissage (`image-rendering: pixelated`), bordure, arrondi `s`. Ciel de l'horloge du jour (`client/src/cielPixels.ts`, composant `CielPixels`), barre du haut et journal |
 
 Utilisé pour : opposition en cours (accent), options du jet (tirets), capacités héroïques de
 la fiche, détail d'un combattant, avertissement de combat sans carte (attente), jets contre la

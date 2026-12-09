@@ -27,6 +27,8 @@ import {
   ARMES_MAX,
   encombrement,
   FLEAU_DISTANCE,
+  accorder,
+  estFeminin,
   fleauxEquipement,
   AVATAR_TAILLE_MAX,
   forceArme,
@@ -50,7 +52,7 @@ import {
   type Fiche,
   type ModificationFiche,
 } from "../../shared/fiche.ts";
-import { ETATS } from "../../shared/jets.ts";
+import { ETATS, nomEtat } from "../../shared/jets.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { jeton, socket } from "./connexion.ts";
 import { apresJet, changerReglages, recadrer, useEtat } from "./etat.ts";
@@ -361,7 +363,7 @@ function LigneCompetence(p: {
   const { fiche, lancer } = p;
   const etat = etatGenant(fiche, p.carac);
   const equipement = fleauxEquipement(fiche, p.id);
-  const raisons = [...(etat ? [`état ${ETATS.find((e) => e.id === etat)?.nom}`] : []), ...equipement];
+  const raisons = [...(etat ? [`état ${nomEtat(ETATS.find((e) => e.id === etat)!, estFeminin(fiche))}`] : []), ...equipement];
   return (
     <li className={lancer ? "ligne-competence lancable" : "ligne-competence"}>
       <Progression
@@ -592,7 +594,7 @@ function LigneArme(p: {
   // Fléaux de ce jet, avec leur cause (affichée au survol de l'étiquette).
   const etat = etatGenant(fiche, competence.carac);
   const raisons = [
-    ...(etat ? [`État : ${ETATS.find((e) => e.id === etat)!.nom} (${competence.carac})`] : []),
+    ...(etat ? [`État : ${nomEtat(ETATS.find((e) => e.id === etat)!, estFeminin(fiche))} (${competence.carac})`] : []),
     ...fleauxEquipement(fiche, a.competence),
     ...(force === "fleau" ? [`FOR ${a.forRequise} requise (ta FOR : ${fiche.caracs.FOR})`] : []),
   ];
@@ -1058,7 +1060,7 @@ function Inventaire(p: {
           title={`Capacité : moitié de la FOR (arrondie au-dessus)${fiche.sacADos ? " + 2 (sac à dos)" : ""}`}
         >
           {e.porte} / {e.limite} objets
-          {e.surcharge && <span className="etiquette danger">surchargé</span>}
+          {e.surcharge && <span className="etiquette danger">{accorder(fiche, "surchargé", "surchargée")}</span>}
         </span>
       </div>
       {e.surcharge && (
@@ -1357,7 +1359,7 @@ function FicheVue(props: {
                 </option>
               ))}
             </select>
-            {nomJoueur && <span className="discret petit">joué par {nomJoueur}</span>}
+            {nomJoueur && <span className="discret petit">{accorder(fiche, "joué", "jouée")} par {nomJoueur}</span>}
           </div>
           <div className="fiche-apparence">
             <ChampTexte
@@ -1433,10 +1435,10 @@ function FicheVue(props: {
                 ton="danger"
                 actif={actif}
                 desactive={!modifiable}
-                aide={`État ${etat.nom} : un fléau sur les jets de ${etat.carac}`}
+                aide={`État ${nomEtat(etat, estFeminin(fiche))} : un fléau sur les jets de ${etat.carac}`}
                 surChangement={(a) => modifier({ champ: "etat", etat: etat.id, actif: a })}
               >
-                {etat.nom}
+                {nomEtat(etat, estFeminin(fiche))}
               </Bascule>
             </div>
           );
@@ -1466,7 +1468,7 @@ function FicheVue(props: {
             onClick={() => choisirOnglet(o.id)}
           >
             {o.titre}
-            {o.id === "inventaire" && surcharge && <span className="etiquette danger">surchargé</span>}
+            {o.id === "inventaire" && surcharge && <span className="etiquette danger">{accorder(fiche, "surchargé", "surchargée")}</span>}
           </button>
         ))}
       </div>

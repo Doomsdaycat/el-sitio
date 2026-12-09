@@ -5,13 +5,18 @@ import type { CleTable, ResultatTable } from "./tables.ts";
 
 /** Les six états de Dragonbane, chacun lié à une caractéristique. */
 export const ETATS = [
-  { id: "epuise", nom: "Épuisé", carac: "FOR" },
-  { id: "malade", nom: "Malade", carac: "CON" },
-  { id: "etourdi", nom: "Étourdi", carac: "AGI" },
-  { id: "furieux", nom: "Furieux", carac: "INT" },
-  { id: "effraye", nom: "Effrayé", carac: "VOL" },
-  { id: "decourage", nom: "Découragé", carac: "CHA" },
+  { id: "epuise", nom: "Épuisé", feminin: "Épuisée", carac: "FOR" },
+  { id: "malade", nom: "Malade", feminin: "Malade", carac: "CON" },
+  { id: "etourdi", nom: "Étourdi", feminin: "Étourdie", carac: "AGI" },
+  { id: "furieux", nom: "Furieux", feminin: "Furieuse", carac: "INT" },
+  { id: "effraye", nom: "Effrayé", feminin: "Effrayée", carac: "VOL" },
+  { id: "decourage", nom: "Découragé", feminin: "Découragée", carac: "CHA" },
 ] as const;
+
+/** Nom d'un état accordé au personnage (féminin : voir estFeminin dans fiche.ts). */
+export function nomEtat(etat: (typeof ETATS)[number], feminin: boolean): string {
+  return feminin ? etat.feminin : etat.nom;
+}
 
 export type IdEtat = (typeof ETATS)[number]["id"];
 
@@ -108,7 +113,16 @@ export interface ResultatPresentation {
 /** Longueur maximale de la phrase d'accroche d'une présentation. */
 export const PHRASE_PRESENTATION_MAX = 200;
 
-export type Resultat = ResultatCompetence | ResultatLibre | ResultatTable | ResultatPresentation;
+/** Le MJ fait avancer l'horloge du jour et un nouvel intervalle commence. */
+export interface ResultatHorloge {
+  type: "horloge";
+  /** Valeur de l'horloge (périodes depuis le jour 1 à 6 h 00, voir shared/horloge.ts). */
+  horloge: number;
+  /** Météo à ce moment (absente : dégagé). */
+  meteo?: "degage" | "nuageux" | "pluvieux";
+}
+
+export type Resultat = ResultatCompetence | ResultatLibre | ResultatTable | ResultatPresentation | ResultatHorloge;
 
 /** Une ligne du journal, telle que le serveur l'envoie. */
 export interface EntreeJournal {

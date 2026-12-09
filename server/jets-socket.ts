@@ -2,6 +2,7 @@
 
 import { randomInt } from "node:crypto";
 import {
+  accorder,
   appliquerJetMort,
   appliquerModification,
   cleProgression,
@@ -53,7 +54,7 @@ import { nettoyerTexte, proteger as protegerAction, type Io, type SocketBrumelan
 
 
 /** Envoie un jet à chacun, dans la version qu'il a le droit de voir. */
-function diffuserEntree(io: Io, partieId: number, entree: EntreeJournal): void {
+export function diffuserEntree(io: Io, partieId: number, entree: EntreeJournal): void {
   io.to(salleMj(partieId)).emit("journal:entree", entree);
   io.to(salleJoueurs(partieId)).emit("journal:entree", vuePourJoueur(entree));
 }
@@ -276,7 +277,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       const resultat = jetLibre("1D6");
       const { fiche: apres } = sauverLaVie(fiche, () => resultat.total);
       const pour = lirePour(joueurId);
-      enregistrerEtDiffuser("Sauvé de la mort : PS rendus", false, resultat, typeof pour === "string" ? null : pour);
+      enregistrerEtDiffuser(`${accorder(fiche, "Sauvé", "Sauvée")} de la mort : PS rendus`, false, resultat, typeof pour === "string" ? null : pour);
       enregistrerFiche(partieId, apres);
       diffuserFiche(io, partieId, apres);
       etatSelonPs(io, partieId, { joueurId }, 0, apres.psActuels);

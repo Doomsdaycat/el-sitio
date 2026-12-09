@@ -5,6 +5,7 @@
 import type { TableAleatoire } from "../../shared/tables.ts";
 import type { ModeleArme } from "../../shared/fiche.ts";
 import type { Cadrage } from "../../shared/cadrage.ts";
+import type { EtatHorloge } from "../../shared/horloge.ts";
 import type { FichePnj } from "../../shared/pnj.ts";
 import { useSyncExternalStore } from "react";
 import type { Case } from "../../shared/carte.ts";
@@ -119,6 +120,8 @@ interface Etat {
   armes: ModeleArme[];
   /** Cadrage des avatars et portraits (identifiant d'image → zoom et centre). */
   cadrages: Record<string, Cadrage>;
+  /** Horloge du jour (périodes depuis le jour 1 à 6 h 00), null avant de l'avoir reçue. */
+  horloge: EtatHorloge | null;
   /** Image dont l'éditeur de cadrage est ouvert (avatar ou portrait), ou rien. */
   recadrage: string | null;
   /** Bibliothèque de PNJ et de monstres (MJ seulement). */
@@ -160,6 +163,7 @@ let etat: Etat = {
   tables: [],
   armes: [],
   cadrages: {},
+  horloge: null,
   recadrage: null,
   pnj: [],
   pnjPartie: [],
@@ -217,6 +221,7 @@ socket.on("portraits", (portraits) => modifier({ portraits }));
 socket.on("tables", (tables) => modifier({ tables }));
 socket.on("armes", (armes) => modifier({ armes }));
 socket.on("cadrages", (cadrages) => modifier({ cadrages }));
+socket.on("horloge", (horloge) => modifier({ horloge }));
 socket.on("pnj", (pnj) => modifier({ pnj }));
 socket.on("pnj:partie", (pnjPartie) => modifier({ pnjPartie }));
 socket.on("scenes", (scenes) => {

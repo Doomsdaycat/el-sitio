@@ -4,6 +4,7 @@
 import { useEffect } from "react";
 import type { Identite } from "../../shared/messages.ts";
 import { useEtat } from "./etat.ts";
+import { Horloge } from "./Horloge.tsx";
 import { ChoixPartie } from "./Parties.tsx";
 import { ListePresents } from "./Presents.tsx";
 
@@ -39,6 +40,7 @@ export function BarreHaut({ identite, connecte, libelle, classeStatut, gestionOu
         </div>
       )}
       <div className="barre-droite">
+        {identite && <Horloge estMj={estMj} />}
         <div className="connexion">
           <button type="button" className={`pastille-connexion ${classeStatut}`} aria-haspopup="true">
             <span className="pastille" aria-hidden="true" />

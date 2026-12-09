@@ -36,6 +36,20 @@ export function familleDe(valeur: string): (typeof FAMILLES)[number] | undefined
   return f;
 }
 
+/**
+ * Personnage au féminin : famille ou profession choisie au féminin (si l'une est au masculin
+ * et l'autre au féminin, le féminin l'emporte, choix d'Antoine). Barde, Mage, Elfe, Colvert et
+ * Lupin ne changent pas : ils ne disent rien du genre.
+ */
+export function estFeminin(f: { famille: string; profession: string }): boolean {
+  return f.famille.endsWith(FAMILLE_FEMININ) || PROFESSIONS.some((p) => p.feminin !== null && p.feminin === f.profession);
+}
+
+/** Mot accordé au personnage : « joué » ou « jouée ». Sans fiche : masculin. */
+export function accorder(f: { famille: string; profession: string } | null | undefined, masculin: string, feminin: string): string {
+  return f && estFeminin(f) ? feminin : masculin;
+}
+
 /** Une entrée d'un menu à formulations : la forme masculine, et la féminine si le mot change. */
 export interface FormesGenre {
   m: { valeur: string; nom: string };

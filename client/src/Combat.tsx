@@ -18,7 +18,7 @@ import {
   type Combat as DonneesCombat,
   type Combattant,
 } from "../../shared/combat.ts";
-import { deplacement, possede, psMax } from "../../shared/fiche.ts";
+import { accorder, deplacement, possede, psMax } from "../../shared/fiche.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { socket } from "./connexion.ts";
 import { ouvrirFichePion, preparerScene, useEtat } from "./etat.ts";
@@ -316,7 +316,7 @@ function Ordre(props: { combat: DonneesCombat; moiId: number; estMj: boolean; em
               </span>
             )}
             {f?.decede ? (
-              <span className="etiquette danger">† mort</span>
+              <span className="etiquette danger">† {accorder(f, "mort", "morte")}</span>
             ) : (
               aTerre && <span className="etiquette danger">à terre</span>
             )}

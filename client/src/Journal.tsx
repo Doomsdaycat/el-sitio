@@ -1,11 +1,14 @@
 // Journal partagé des jets de dés, du plus récent au plus ancien.
 
+import { momentDe, plageIntervalle, texteHeure, type Meteo } from "../../shared/horloge.ts";
+import { CielPixels } from "./Horloge.tsx";
 import { Chevron } from "./Chevron.tsx";
 import { useEffect, useRef, useState } from "react";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import {
   dernierEssai,
   ETATS,
+  nomEtat,
   joueurConcerne,
   oppositionPermetDeForcer,
   peutForcerPar,
@@ -24,6 +27,7 @@ import { socket } from "./connexion.ts";
 import { choisirCibleOpposition, montrerPresentation, useEtat } from "./etat.ts";
 import { MedaillonPnj } from "./GestionPnj.tsx";
 import type { ResultatPresentation } from "../../shared/jets.ts";
+import { estFeminin } from "../../shared/fiche.ts";
 import { nomAuteur, nomCampAffiche, nomPour } from "./noms.ts";
 
 function heure(iso: string): string {
@@ -201,6 +205,20 @@ function ResultatOpposition(props: {
   );
 }
 
+
+/** Un nouvel intervalle commence (horloge du jour avancée par le MJ). */
+function ApercuHorloge({ horloge, meteo }: { horloge: number; meteo?: Meteo }) {
+  const m = momentDe(horloge);
+  return (
+    <div className="apercu-horloge">
+      <CielPixels horloge={horloge} meteo={meteo} />
+      <span>
+        {texteHeure(m)} <span className="discret">· {m.nomIntervalle.toLowerCase()} ({plageIntervalle(m.intervalle)})</span>
+      </span>
+    </div>
+  );
+}
+
 /** Ligne du journal d'un PNJ présenté : petit portrait et phrase, « Revoir » rouvre la fenêtre. */
 function ApercuPresentation({ id, r }: { id: number; r: ResultatPresentation }) {
   return (
@@ -228,7 +246,9 @@ export function Entree(props: {
   const etat = ETATS.find((e) => e.id === entree.etat);
   const fiches = useEtat("fiches");
   const concerne = joueurConcerne(entree);
-  const etatsDejaSubis = fiches?.find((f) => f.joueurId === concerne)?.etats ?? [];
+  const ficheConcernee = fiches?.find((f) => f.joueurId === concerne);
+  const feminin = !!ficheConcernee && estFeminin(ficheConcernee);
+  const etatsDejaSubis = ficheConcernee?.etats ?? [];
   const pour = nomPour(entree, fiches);
   const moi = { id: moiId, role: estMj ? ("mj" as const) : ("joueur" as const) };
   const opposant = trouverOpposant(entree.id, journal);
@@ -289,7 +309,7 @@ export function Entree(props: {
       </>,
     );
   }
-  if (etat) contexte.push(<>devient {etat.nom} ({etat.carac})</>);
+  if (etat) contexte.push(<>devient {nomEtat(etat, feminin)} ({etat.carac})</>);
 
   const actions = (
     <>
@@ -373,13 +393,15 @@ export function Entree(props: {
           <DesTable r={r} />
         ) : r.type === "presentation" ? (
           <ApercuPresentation id={entree.id} r={r} />
+        ) : r.type === "horloge" ? (
+          <ApercuHorloge horloge={r.horloge} meteo={r.meteo} />
         ) : (
           <DesLibre r={r} />
         )}
         {r?.type === "competence" && r.contreLaMort && (
           <p className="note-jet">
             {r.contreLaMort.issue === "sauve"
-              ? `Trois réussites : sauvé, ${r.contreLaMort.psRendus} PS rendu${(r.contreLaMort.psRendus ?? 0) > 1 ? "s" : ""}.`
+              ? `Trois réussites : ${feminin ? "sauvée" : "sauvé"}, ${r.contreLaMort.psRendus} PS rendu${(r.contreLaMort.psRendus ?? 0) > 1 ? "s" : ""}.`
               : r.contreLaMort.issue === "mort"
                 ? "† Trois échecs : le personnage meurt."
                 : `Jets contre la mort : ${r.contreLaMort.reussites} réussite${r.contreLaMort.reussites > 1 ? "s" : ""}, ${r.contreLaMort.echecs} échec${r.contreLaMort.echecs > 1 ? "s" : ""}.`}
@@ -424,7 +446,7 @@ export function Entree(props: {
                   title={deja ? "État déjà subi" : undefined}
                   onClick={() => forcer(e.id)}
                 >
-                  {e.nom} <span className="discret">({e.carac})</span>
+                  {nomEtat(e, feminin)} <span className="discret">({e.carac})</span>
                 </button>
               );
             })}

@@ -7,10 +7,9 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 
 ## Ordre proposé (mis à jour le 9 décembre 2026, priorisé par Antoine)
 
-1. **Prochain** : horloge du jour (passée avant le repos : le repos « une fois par intervalle » s'appuie dessus).
-2. Jets de repos dans la fiche et dans les actions de combat.
-3. Notes de séance par un bot Discord (projet à part, après une petite étude).
-4. Ensuite : séance test avec un cobaye, création de personnage, sorts, parcours d'accueil.
+1. **Prochain** : jets de repos dans la fiche et dans les actions de combat (le repos « une fois par intervalle » peut s'appuyer sur l'horloge du jour, faite le 9 décembre), puis dés de lumière des torches (après chaque période).
+2. Notes de séance par un bot Discord (projet à part, après une petite étude).
+3. Ensuite : séance test avec un cobaye, création de personnage, sorts, parcours d'accueil.
 
 ## Outillage
 
@@ -46,7 +45,7 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 | Idée | Statut | Notes |
 |---|---|---|
 | Armes improvisées posables sur la carte | à faire | Petits objets sur la grille. Données dans `regles/`. |
-| Horloge du jour | à faire | Le MJ avance d'une période (15 min) ou d'un intervalle (6 h) ; 4 intervalles par jour, moment visible de tous en pixel art (couleur du ciel, soleil levant, zénith, couchant, lune). Noms à trancher : Matin, Journée, Soir, Nuit proposés (Antoine avait dit aube, matin, journée, soir). Servira au repos (une fois par intervalle) et aux torches (dé de lumière après chaque période). |
+| Dés de lumière des torches | à faire | Après chaque période avancée sur l'horloge du jour, proposer le dé de la source de lumière (bougie D4, torche et lampe D6, lanterne D8 ; sur un 1 elle s'éteint). À faire avec ou après le repos. |
 
 ## Habillage
 

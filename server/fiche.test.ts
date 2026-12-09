@@ -449,3 +449,15 @@ describe("Fiche F4 : attaques et parades depuis la fiche", () => {
     assert.throws(() => lireModelesArmes([{ nom: "X", competence: "arcs", degats: "1D6" }, { nom: "x", competence: "arcs", degats: "1D6" }]), /deux fois/);
   });
 });
+
+describe("accord au féminin", () => {
+  it("le féminin d'une famille ou d'une profession l'emporte", async () => {
+    const { estFeminin, accorder } = await import("../shared/fiche.ts");
+    assert.equal(estFeminin({ famille: "humain", profession: "Chevalier" }), false);
+    assert.equal(estFeminin({ famille: "humain:f", profession: "Chevalier" }), true);
+    assert.equal(estFeminin({ famille: "elfe", profession: "Vogueuse" }), true);
+    assert.equal(estFeminin({ famille: "elfe", profession: "Mage" }), false);
+    assert.equal(accorder({ famille: "nain:f", profession: "" }, "joué", "jouée"), "jouée");
+    assert.equal(accorder(null, "joué", "jouée"), "joué");
+  });
+});

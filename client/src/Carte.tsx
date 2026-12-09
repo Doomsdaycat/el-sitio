@@ -7,8 +7,8 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Group, Image as ImageKonva, Layer, Stage } from "react-konva";
 import { caseSous, coinCase, TAILLE_CASE_MAX, TAILLE_CASE_MIN, type Case, type Grille, type Pion } from "../../shared/carte.ts";
 import { carteCourante, deplacementDuRound, deplacementRestant, estSonTour, pionsDuCombattant } from "../../shared/combat.ts";
-import { deplacement, psMax } from "../../shared/fiche.ts";
-import { ETATS } from "../../shared/jets.ts";
+import { deplacement, estFeminin, psMax } from "../../shared/fiche.ts";
+import { ETATS, nomEtat } from "../../shared/jets.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { casesDuRectangle, cleCase, CASES_PAR_ENVOI_MAX } from "../../shared/brouillard.ts";
 import { urlImage, type Scene } from "../../shared/scenes.ts";
@@ -240,7 +240,7 @@ export function Carte(props: {
   /** États d'un personnage joueur (fiche), montrés au survol de son pion. */
   const etatsDuPion = (p: Pion): string[] => {
     const f = p.type === "pj" ? fiches?.find((x) => x.joueurId === p.joueurId) : undefined;
-    return f ? ETATS.filter((e) => f.etats.includes(e.id)).map((e) => e.nom) : [];
+    return f ? ETATS.filter((e) => f.etats.includes(e.id)).map((e) => nomEtat(e, estFeminin(f))) : [];
   };
   const deplacementDuPion = (p: Pion) => {
     const fiche = p.joueurId !== null ? fiches?.find((f) => f.joueurId === p.joueurId) : undefined;

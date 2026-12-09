@@ -278,6 +278,14 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   `
   ALTER TABLE image ADD COLUMN cadrage TEXT;
   `,
+  // Horloge du jour : périodes de 15 minutes écoulées depuis le jour 1 à 6 h 00.
+  `
+  ALTER TABLE partie ADD COLUMN horloge INTEGER NOT NULL DEFAULT 0;
+  `,
+  // Météo du ciel de l'horloge : degage, nuageux ou pluvieux.
+  `
+  ALTER TABLE partie ADD COLUMN meteo TEXT NOT NULL DEFAULT 'degage';
+  `,
 ];
 
 /** Nombre de migrations : la version du schéma d'une base à jour. */
