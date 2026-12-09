@@ -62,6 +62,7 @@ import { Compteur } from "./PanneauJet.tsx";
 import { useReglageAppuye } from "./ReglagePs.tsx";
 import { groupesArmes } from "./GestionArmes.tsx";
 import { Bascule } from "./Bascule.tsx";
+import { Repos } from "./Repos.tsx";
 import { Bouclier } from "./Bouclier.tsx";
 import { Infobulle } from "./Infobulle.tsx";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
@@ -1406,6 +1407,7 @@ function FicheVue(props: {
             surActuel={(n) => modifier({ champ: "pv", valeur: n })}
             surMax={(n) => modifier({ champ: "pvMax", valeur: n })}
           />
+          {modifiable && <Repos fiche={fiche} estMj={estMjFiche} />}
         </div>
       </section>
 

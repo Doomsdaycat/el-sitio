@@ -34,6 +34,8 @@ function completer(joueurId: number, brute: FicheBrute): Fiche {
     armes: Array.isArray(brute.armes) ? brute.armes.map((a) => ({ ...a, mains: a.mains === 2 ? 2 : 1 })) : [],
     protections: protections(brute),
     avatar: typeof brute.avatar === "string" ? brute.avatar : null,
+    reposRound: typeof brute.reposRound === "number" ? brute.reposRound : null,
+    reposPeriode: typeof brute.reposPeriode === "number" ? brute.reposPeriode : null,
     ...inventaire(brute),
   };
 }

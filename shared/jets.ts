@@ -2,6 +2,7 @@
 // Les tirages eux-mêmes sont toujours faits par le serveur.
 
 import type { CleTable, ResultatTable } from "./tables.ts";
+import type { ResultatRepos } from "./repos.ts";
 
 /** Les six états de Dragonbane, chacun lié à une caractéristique. */
 export const ETATS = [
@@ -122,7 +123,7 @@ export interface ResultatHorloge {
   meteo?: "degage" | "nuageux" | "pluvieux";
 }
 
-export type Resultat = ResultatCompetence | ResultatLibre | ResultatTable | ResultatPresentation | ResultatHorloge;
+export type Resultat = ResultatCompetence | ResultatLibre | ResultatTable | ResultatPresentation | ResultatHorloge | ResultatRepos;
 
 /** Une ligne du journal, telle que le serveur l'envoie. */
 export interface EntreeJournal {

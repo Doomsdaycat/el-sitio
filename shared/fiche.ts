@@ -212,6 +212,9 @@ export interface Fiche {
   protections: Protection[];
   /** Avatar (F5) : identifiant d'une image déposée pour ce personnage, servie par /api/images. */
   avatar: string | null;
+  /** Intervalle de l'horloge du jour (horloge ÷ 24) du dernier round / de la dernière période de repos. */
+  reposRound: number | null;
+  reposPeriode: number | null;
 }
 
 /** Avatar : JPG, PNG, WebP ou GIF (animé compris), 5 Mo au plus. */
@@ -333,6 +336,8 @@ export function ficheVide(joueurId: number): Fiche {
     armes: [],
     protections: [],
     avatar: null,
+    reposRound: null,
+    reposPeriode: null,
   };
 }
 

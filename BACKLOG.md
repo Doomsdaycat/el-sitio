@@ -7,9 +7,10 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 
 ## Ordre proposé (mis à jour le 9 décembre 2026, priorisé par Antoine)
 
-1. **Prochain** : jets de repos dans la fiche et dans les actions de combat (le repos « une fois par intervalle » peut s'appuyer sur l'horloge du jour, faite le 9 décembre), puis dés de lumière des torches (après chaque période).
-2. Notes de séance par un bot Discord (projet à part, après une petite étude).
-3. Ensuite : séance test avec un cobaye, création de personnage, sorts, parcours d'accueil.
+1. **Prochain** : sorts (demandé par Antoine le 9 décembre, après les jets de repos).
+2. Dés de lumière des torches (après chaque période de l'horloge du jour).
+3. Notes de séance par un bot Discord (projet à part, après une petite étude).
+4. Ensuite : séance test avec un cobaye, création de personnage, parcours d'accueil.
 
 ## Outillage
 
@@ -31,7 +32,6 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 
 | Idée | Statut | Notes |
 |---|---|---|
-| Jets de repos | à faire | D'après le résumé : round de repos (1D6 PV, une fois par intervalle, une action en combat), période de repos (1D6 PS, 2D6 avec un jet de SOINS d'un autre ; 1D6 PV ; un état ; une fois par intervalle), intervalle de repos (tout, lieu sûr). Boutons sur la fiche et dans le combat, dés par le serveur, fiche mise à jour. Capacités héroïques de soins plus tard. |
 | Plusieurs personnages par joueur, avec un personnage actif | à faire | Un joueur crée plusieurs fiches (remplaçant après une mort, compagnon d'armes, partie ponctuelle) et choisit lequel est actif : c'est lui qui a le pion dans les scènes, qui entre en combat et pour qui partent les jets en un clic. Les autres fiches restent visibles. Demande de revoir le lien « une fiche = un joueur » (pion, combat, jets « pour » un joueur). |
 | Création de personnage pas à pas | à faire | Famille, profession, âge, caractéristiques, compétences, équipement de départ, guidés étape par étape et calculés par l'outil. Après la fiche améliorée. |
 | Armes improvisées | à faire | Reste de « Attaques depuis la fiche » (faite en F4) : choisir une arme improvisée et attaquer avec. Données dans `regles/`. |

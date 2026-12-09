@@ -3,6 +3,7 @@
 
 import type { TableAleatoire } from "./tables.ts";
 import type { ActionHorloge, EtatHorloge, Meteo } from "./horloge.ts";
+import type { SorteRepos } from "./repos.ts";
 import type { Cadrage } from "./cadrage.ts";
 import type { FichePnj, SaisiePnj } from "./pnj.ts";
 import type { TraitDessin } from "./dessin.ts";
@@ -295,6 +296,11 @@ export interface MessagesClient {
   /** Recadrer un avatar (joueur de la fiche ou MJ) ou un portrait de PNJ (MJ). */
   /** Le MJ avance (sens 1) ou recule (sens −1) l'horloge du jour. */
   "mj:horloge": (demande: { action: ActionHorloge; sens: 1 | -1 }, reponse: (r: Reponse) => void) => void;
+  /** Round, période ou intervalle de repos d'un personnage (son joueur ou le MJ). */
+  "repos:prendre": (
+    demande: { joueurId: number; sorte: SorteRepos; soigne?: boolean; meditation?: boolean; etats?: IdEtat[] },
+    reponse: (r: Reponse) => void,
+  ) => void;
   /** Le MJ choisit la météo du ciel de l'horloge. */
   "mj:meteo": (demande: { meteo: Meteo }, reponse: (r: Reponse) => void) => void;
   "image:cadrer": (demande: { id: string; cadrage: Cadrage }, reponse: (r: Reponse) => void) => void;

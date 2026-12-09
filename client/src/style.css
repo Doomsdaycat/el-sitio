@@ -298,7 +298,8 @@ button.danger {
 .competences-pnj button,
 .choix-modifier-fiche button:not(.lien),
 .bloc-pnj > button.secondaire,
-.horloge-avancer button {
+.horloge-avancer button,
+.repos-options button:not(.lien):not(.bascule) {
   padding: var(--esp-2) var(--esp-5);
 }
 
@@ -1136,6 +1137,61 @@ select option {
   width: 2.4rem;
   padding: var(--esp-1);
   text-decoration: underline dotted;
+}
+
+/* Repos sous les jauges : même colonne de sigle, trois boutons qui se partagent la largeur ;
+   la période ouvre un panneau flottant sous la ligne. */
+.repos {
+  position: relative;
+}
+
+.repos-ligne {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+.repos-boutons {
+  flex: 1;
+  display: flex;
+  gap: var(--esp-2);
+}
+
+.repos-boutons button {
+  flex: 1;
+  min-width: 0;
+  padding: var(--esp-1) var(--esp-2);
+  font-size: var(--texte-s);
+}
+
+/* Déjà pris pendant cet intervalle : contour en tirets (grisé pour un joueur, actif pour le MJ). */
+.repos-boutons button.deja-pris {
+  border-style: dashed;
+  color: var(--discret);
+}
+
+.repos-periode {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: var(--plan-detail);
+  display: grid;
+  gap: var(--esp-4);
+  width: 22rem;
+  max-width: 80vw;
+  margin-top: var(--esp-3);
+  padding: var(--esp-5);
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-l);
+  box-shadow: var(--ombre-flottante);
+}
+
+.repos-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3);
 }
 
 /* Caractéristiques : six cartes avec leur état, puis trois valeurs calculées. */
@@ -3397,6 +3453,14 @@ button.segment.avec-texte {
   border-radius: var(--arrondi-l);
   box-shadow: var(--ombre-flottante);
   white-space: normal;
+}
+
+.apercu-repos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--esp-2) var(--esp-5);
+  margin-top: var(--esp-2);
 }
 
 .apercu-horloge {

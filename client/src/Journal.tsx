@@ -28,6 +28,7 @@ import { socket } from "./connexion.ts";
 import { choisirCibleOpposition, montrerPresentation, useEtat } from "./etat.ts";
 import { MedaillonPnj } from "./GestionPnj.tsx";
 import type { ResultatPresentation } from "../../shared/jets.ts";
+import type { GainRepos as Gain, ResultatRepos } from "../../shared/repos.ts";
 import { estFeminin } from "../../shared/fiche.ts";
 import { nomAuteur, nomCampAffiche, nomPour } from "./noms.ts";
 
@@ -206,6 +207,39 @@ function ResultatOpposition(props: {
   );
 }
 
+
+/** Ligne de points rendus par un repos : « PS 3 → 7 (🎲 2 + 2) ». */
+function GainRepos({ sigle, g }: { sigle: string; g: Gain | null }) {
+  if (!g) return null;
+  return (
+    <span>
+      <strong>{sigle}</strong> {g.avant} → {g.apres}
+      {g.des.length > 0 && <span className="discret"> (🎲 {g.des.join(" + ")})</span>}
+    </span>
+  );
+}
+
+/** Un repos : points rendus, états récupérés. */
+function ApercuRepos({ r, feminin }: { r: ResultatRepos; feminin: boolean }) {
+  const mentions = [
+    r.soigne ? `${feminin ? "soignée" : "soigné"} par un autre (Soins réussis)` : null,
+    r.meditation ? "méditation" : null,
+    r.horsLimite ? "déjà pris pendant cet intervalle (MJ)" : null,
+  ].filter(Boolean);
+  return (
+    <div className="apercu-repos">
+      <GainRepos sigle="PS" g={r.ps} />
+      <GainRepos sigle="PV" g={r.pv} />
+      {r.etats.length > 0 && (
+        <span>
+          {r.etats.length > 1 ? "États récupérés" : "État récupéré"} :{" "}
+          {r.etats.map((id) => nomEtat(ETATS.find((e) => e.id === id)!, feminin)).join(", ")}
+        </span>
+      )}
+      {mentions.length > 0 && <span className="discret petit">{mentions.join(" · ")}</span>}
+    </div>
+  );
+}
 
 /** Un nouvel intervalle commence (horloge du jour avancée par le MJ). */
 function ApercuHorloge({ horloge, meteo }: { horloge: number; meteo?: Meteo }) {
@@ -401,6 +435,8 @@ export function Entree(props: {
           <ApercuPresentation id={entree.id} r={r} />
         ) : r.type === "horloge" ? (
           <ApercuHorloge horloge={r.horloge} meteo={r.meteo} />
+        ) : r.type === "repos" ? (
+          <ApercuRepos r={r} feminin={feminin} />
         ) : (
           <DesLibre r={r} />
         )}

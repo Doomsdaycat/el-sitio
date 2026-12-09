@@ -699,4 +699,29 @@ describe("plusieurs parties sur un même serveur", () => {
     assert.deepEqual(pnjPartie(), [bete.ids![0], propre.id], "une fiche supprimée quitte la liste de la partie (sa copie reste)");
     await demander(mj.socket, "mj:montrerScene", { id: null });
   });
+  it("repos : une fois par intervalle, de nouveau permis après +6 h sur l'horloge", async () => {
+    const mj = await ouvrir(jetons.mj1);
+    const j1 = await ouvrir(jetons.joueur1);
+    const moi = (j1.recu.find((r) => r.evenement === "bienvenue")!.donnees as { moi: { id: number } }).moi.id;
+    await demander(j1.socket, "joueur:choisirNom", { nom: "Testeur" });
+    const reposer = (qui: typeof mj, sorte: string) => demander<{ ok: boolean; erreur?: string }>(qui.socket, "repos:prendre", { joueurId: moi, sorte });
+    assert.equal((await reposer(j1, "round")).ok, true);
+    assert.equal((await reposer(j1, "periode")).ok, true);
+    assert.equal((await reposer(j1, "round")).ok, false, "un seul round de repos par intervalle");
+    assert.equal((await reposer(j1, "periode")).ok, false, "une seule période de repos par intervalle");
+    assert.equal((await reposer(mj, "round")).ok, true, "le MJ passe outre");
+    // Une période de plus ne suffit pas tant qu'on reste dans le même intervalle…
+    await demander(mj.socket, "mj:horloge", { action: "periode", sens: 1 });
+    assert.equal((await reposer(j1, "round")).ok, false);
+    // …mais 6 h plus tard, on est dans l'intervalle suivant.
+    await demander(mj.socket, "mj:horloge", { action: "intervalle", sens: 1 });
+    assert.equal((await reposer(j1, "round")).ok, true);
+    assert.equal((await reposer(j1, "periode")).ok, true);
+    assert.equal((await reposer(j1, "intervalle")).ok, true, "l'intervalle de repos n'a pas de limite");
+    const autre = await ouvrir(jetons.joueur2);
+    assert.equal((await reposer(autre, "round")).ok, false, "le joueur d'une autre partie ne fait pas reposer ce personnage");
+    // Horloge remise au départ pour les autres tests.
+    await demander(mj.socket, "mj:horloge", { action: "intervalle", sens: -1 });
+    await demander(mj.socket, "mj:horloge", { action: "periode", sens: -1 });
+  });
 });

@@ -36,6 +36,7 @@ import { brancherTables, envoyerTables } from "./tables.ts";
 import { brancherArmes, envoyerArmes } from "./armes.ts";
 import { brancherCadrages, envoyerCadrages } from "./cadrages.ts";
 import { brancherHorloge, envoyerHorloge } from "./horloge.ts";
+import { brancherRepos } from "./repos.ts";
 import { brancherPnj, envoyerPnj, envoyerPnjPartie } from "./pnj.ts";
 import { salleJoueurs, salleMj, salleParticipant, sallePartie } from "./salles.ts";
 import { nettoyerTexte, proteger, type DonneesSocket, type SocketBrumeland } from "./socket.ts";
@@ -260,6 +261,7 @@ io.on("connection", (socket) => {
   brancherArmes(io, socket);
   brancherCadrages(io, socket, partieId);
   brancherHorloge(io, socket, partieId);
+  brancherRepos(io, socket, partieId);
   brancherPnj(io, socket, partieId);
   brancherFiches(io, socket, partieId);
   brancherImages(io, socket, partieId);

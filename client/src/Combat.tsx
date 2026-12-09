@@ -18,12 +18,14 @@ import {
   type Combat as DonneesCombat,
   type Combattant,
 } from "../../shared/combat.ts";
-import { accorder, deplacement, possede, psMax } from "../../shared/fiche.ts";
+import { accorder, deplacement, possede, psMax, type Fiche } from "../../shared/fiche.ts";
+import { dejaPris } from "../../shared/repos.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { socket } from "./connexion.ts";
 import { ouvrirFichePion, preparerScene, useEtat } from "./etat.ts";
 import { Bascule } from "./Bascule.tsx";
 import { JetsMort } from "./JetsMort.tsx";
+import { useIntervalle } from "./Repos.tsx";
 import { nomPersonnage } from "./noms.ts";
 import { ActionsPnj, PsPion } from "./FichePnjJeu.tsx";
 import { ReglagePs } from "./ReglagePs.tsx";
@@ -531,6 +533,8 @@ function MesActions(props: { combat: DonneesCombat; moiId: number; estMj: boolea
         </div>
       )}
 
+      {/* Round de repos (une action) : à son tour, pour un personnage joueur debout. */}
+      {duTour?.type === "pj" && monTour && combat.phase === "round" && fiche(duTour) && <RoundDeRepos fiche={fiche(duTour)!} estMj={estMj} />}
       {/* À 0 PS, à son tour : le jet contre la mort (le joueur, ou le MJ à sa place). */}
       {duTour?.type === "pj" && monTour && combat.phase === "round" && fiche(duTour) && (
         <JetsMort fiche={fiche(duTour)!} peutLancer estMj={estMj} compact />
@@ -741,5 +745,33 @@ export function Combat({ moiId, estMj }: { moiId: number; estMj: boolean }) {
       )}
       {erreur && <p className="erreur">{erreur}</p>}
     </section>
+  );
+}
+
+/** Round de repos à son tour de combat (compte comme une action) : 1D6 PV, une fois par intervalle. */
+function RoundDeRepos({ fiche, estMj }: { fiche: Fiche; estMj: boolean }) {
+  const intervalle = useIntervalle();
+  const [erreur, setErreur] = useState<string | null>(null);
+  if (fiche.psActuels === 0 || fiche.decede) return null;
+  const deja = dejaPris(fiche, "round", intervalle);
+  return (
+    <div className="boutons-tour">
+      <button
+        type="button"
+        className="secondaire"
+        disabled={deja}
+        title={
+          deja
+            ? `Round de repos déjà pris pendant cet intervalle : de nouveau possible au prochain intervalle de l'horloge${estMj ? " (le MJ peut passer outre depuis la fiche)" : ""}`
+            : "Une action : 1D6 PV, une fois par intervalle"
+        }
+        onClick={() =>
+          socket.emit("repos:prendre", { joueurId: fiche.joueurId, sorte: "round" }, (r: Reponse) => setErreur(r.ok ? null : r.erreur))
+        }
+      >
+        😮‍💨 Round de repos
+      </button>
+      {erreur && <p className="erreur">{erreur}</p>}
+    </div>
   );
 }
