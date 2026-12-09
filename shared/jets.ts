@@ -241,8 +241,22 @@ export function peutForcerPar(entree: EntreeJournal, moi: { id: number; role: "m
 /** Vrai si l'on peut lancer les dégâts de ce jet : une attaque réussie dont les dégâts n'ont pas été lancés. */
 export function peutLancerDegats(entree: EntreeJournal): boolean {
   const r = entree.resultat;
-  return r?.type === "competence" && r.arme?.action === "attaque" && r.reussi && !r.arme.degatsLances;
+  if (r?.type !== "competence" || !r.arme || r.arme.degatsLances) return false;
+  return r.arme.action === "attaque" ? r.reussi : estContreAttaque(r);
 }
+
+/**
+ * Parade réussie sur un Dragon : contre-attaque immédiate, qui touche d'office (dégâts normaux,
+ * choix d'Antoine). Pas de contre-attaque si l'attaquant a aussi fait un Dragon, ni contre une
+ * attaque à distance : l'outil ne le sait pas toujours, le MJ juge (rappel au survol du bouton).
+ */
+export function estContreAttaque(r: Resultat | null): boolean {
+  return r?.type === "competence" && r.arme?.action === "parade" && r.dragon;
+}
+
+/** Rappel affiché au survol du bouton de contre-attaque. */
+export const AIDE_CONTRE_ATTAQUE =
+  "Parade sur un Dragon : contre-attaque qui touche d'office (ni esquive ni parade). Pas de contre-attaque si l'attaquant a aussi fait un Dragon, ni contre une attaque à distance.";
 
 /** Les dégâts se lancent par le joueur concerné ou par le MJ. */
 export function peutLancerDegatsPar(entree: EntreeJournal, moi: { id: number; role: "mj" | "joueur" }): boolean {

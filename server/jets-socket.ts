@@ -385,11 +385,19 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       if (!attaque || r?.type !== "competence" || !r.arme) return { ok: false, erreur: "Cette attaque n'existe plus." };
       if (r.arme.degatsLances) return { ok: false, erreur: "Les dégâts de cette attaque sont déjà lancés." };
       if (!peutLancerDegatsPar(attaque, moi())) {
-        return { ok: false, erreur: "Seuls le joueur concerné et le MJ lancent les dégâts d'une attaque réussie." };
+        return {
+          ok: false,
+          erreur: r.arme.action === "parade"
+            ? "Pas de contre-attaque ici : seulement sur une parade tombée sur un Dragon, par le joueur concerné ou le MJ."
+            : "Seuls le joueur concerné et le MJ lancent les dégâts d'une attaque réussie.",
+        };
       }
       if (attaque.secret && !attaque.revele && !estMj()) return { ok: false, erreur: "Ce jet est secret." };
       const double = d?.double === true;
-      if (double && !r.dragon) return { ok: false, erreur: "Dégâts doublés seulement sur un coup critique (Dragon)." };
+      const contre = r.arme.action === "parade";
+      if (double && (!r.dragon || contre)) {
+        return { ok: false, erreur: contre ? "Une contre-attaque fait des dégâts normaux." : "Dégâts doublés seulement sur un coup critique (Dragon)." };
+      }
 
       const resultat = jetLibre(formuleDegats(r.arme, double));
       majResultat(partieId, id, { ...r, arme: { ...r.arme, degatsLances: true } });
@@ -400,7 +408,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
         auteurId: attaque.auteurId,
         auteurNom: attaque.auteurNom,
         auteurRole: attaque.auteurRole,
-        libelle: nettoyerLibelle(`Dégâts${double ? " ×2" : ""} : ${r.arme.nom}`),
+        libelle: nettoyerLibelle(contre ? `Contre-attaque : ${r.arme.nom}` : `Dégâts${double ? " ×2" : ""} : ${r.arme.nom}`),
         secret: attaque.secret && !attaque.revele,
         resultat,
         pourId: attaque.pourId,

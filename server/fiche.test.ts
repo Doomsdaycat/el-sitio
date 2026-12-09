@@ -461,3 +461,23 @@ describe("accord au féminin", () => {
     assert.equal(accorder(null, "joué", "jouée"), "joué");
   });
 });
+
+describe("contre-attaque", () => {
+  it("une parade sur un Dragon donne une contre-attaque, une seule fois, par le joueur ou le MJ", async () => {
+    const { peutLancerDegats, peutLancerDegatsPar } = await import("../shared/jets.ts");
+    const arme = { action: "parade" as const, nom: "Épée", competence: "epees", degats: "2D6", bonus: null, degatsLances: false };
+    const entree = (dragon: boolean, lances = false) =>
+      ({
+        id: 1, auteurId: 7, auteurNom: "Perrine", auteurRole: "joueur", creeLe: "", libelle: "Parade : Épée",
+        pourId: null, pourNom: null, secret: false, revele: false, forceDe: null, etat: null, dejaForce: false,
+        opposeA: null, ouverte: false,
+        resultat: { type: "competence", reussi: true, dragon, demon: false, arme: { ...arme, degatsLances: lances } },
+      }) as never;
+    assert.equal(peutLancerDegats(entree(true)), true);
+    assert.equal(peutLancerDegats(entree(false)), false, "une parade simple ne donne pas de dégâts");
+    assert.equal(peutLancerDegats(entree(true, true)), false, "une seule contre-attaque");
+    assert.equal(peutLancerDegatsPar(entree(true), { id: 7, role: "joueur" }), true);
+    assert.equal(peutLancerDegatsPar(entree(true), { id: 8, role: "joueur" }), false);
+    assert.equal(peutLancerDegatsPar(entree(true), { id: 1, role: "mj" }), true);
+  });
+});

@@ -13,6 +13,7 @@ import {
   oppositionPermetDeForcer,
   peutForcerPar,
   peutLancerDegatsPar,
+  AIDE_CONTRE_ATTAQUE,
   formuleDegats,
   resoudreOpposition,
   trouverOpposant,
@@ -323,7 +324,12 @@ export function Entree(props: {
           S'opposer
         </button>
       )}
-      {degats && r?.type === "competence" && r.arme && (
+      {degats && r?.type === "competence" && r.arme && r.arme.action === "parade" && (
+        <button type="button" className="secondaire" title={`${AIDE_CONTRE_ATTAQUE} Lancer ${formuleDegats(r.arme)}.`} onClick={() => lancerDegats(false)}>
+          Contre-attaque
+        </button>
+      )}
+      {degats && r?.type === "competence" && r.arme && r.arme.action === "attaque" && (
         <>
           <button type="button" className="secondaire" title={`Lancer ${formuleDegats(r.arme)}`} onClick={() => lancerDegats(false)}>
             Dégâts

@@ -4,7 +4,7 @@
 // ou avec Échap). Jet secret vu par un joueur : les dés roulent sans résultat.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { formuleDegats, peutLancerDegatsPar, type EntreeJournal } from "../../shared/jets.ts";
+import { AIDE_CONTRE_ATTAQUE, formuleDegats, peutLancerDegatsPar, type EntreeJournal } from "../../shared/jets.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { socket } from "./connexion.ts";
 import {
@@ -128,8 +128,9 @@ export function AnimationDes({ moi }: { moi: Moi }) {
 }
 
 /**
- * Attaque réussie lancée depuis une arme : l'attaquant (ou le MJ) lance les dégâts depuis la
- * fenêtre ; pour lui, elle ne se ferme pas seule. Les dégâts s'enchaînent dans la même fenêtre.
+ * Attaque réussie lancée depuis une arme, ou parade tombée sur un Dragon (contre-attaque) :
+ * l'attaquant (ou le MJ) lance les dégâts depuis la fenêtre ; pour lui, elle ne se ferme pas
+ * seule. Les dégâts s'enchaînent dans la même fenêtre.
  */
 function BoutonsDegats({ entree, moi }: { entree: EntreeJournal; moi: Moi }) {
   const [erreur, setErreur] = useState<string | null>(null);
@@ -149,14 +150,22 @@ function BoutonsDegats({ entree, moi }: { entree: EntreeJournal; moi: Moi }) {
   return (
     <div className="degats-lancer" onClick={(e) => e.stopPropagation()}>
       <span className="boutons-degats">
-      <button type="button" className={r.dragon ? "secondaire" : undefined} disabled={envoye} title={`Lancer ${formuleDegats(arme)}`} onClick={() => lancer(false)}>
-        💥 Dégâts
-      </button>
-      {r.dragon && (
-        <button type="button" disabled={envoye} title={`Coup critique : lancer ${formuleDegats(arme, true)} (dés de l'arme doublés)`} onClick={() => lancer(true)}>
-          💥 Dégâts ×2
-        </button>
-      )}
+        {arme.action === "parade" ? (
+          <button type="button" disabled={envoye} title={`${AIDE_CONTRE_ATTAQUE} Lancer ${formuleDegats(arme)}.`} onClick={() => lancer(false)}>
+            ⚔️ Contre-attaque
+          </button>
+        ) : (
+          <>
+            <button type="button" className={r.dragon ? "secondaire" : undefined} disabled={envoye} title={`Lancer ${formuleDegats(arme)}`} onClick={() => lancer(false)}>
+              💥 Dégâts
+            </button>
+            {r.dragon && (
+              <button type="button" disabled={envoye} title={`Coup critique : lancer ${formuleDegats(arme, true)} (dés de l'arme doublés)`} onClick={() => lancer(true)}>
+                💥 Dégâts ×2
+              </button>
+            )}
+          </>
+        )}
       </span>
       <button type="button" className="lien plus-tard" onClick={fermerLancer}>
         Plus tard
