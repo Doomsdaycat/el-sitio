@@ -13,6 +13,7 @@ import { Bibliotheque } from "./Bibliotheque.tsx";
 import { GestionScenes } from "./GestionScenes.tsx";
 import { GestionTables } from "./GestionTables.tsx";
 import { GestionArmes } from "./GestionArmes.tsx";
+import { GestionSorts } from "./GestionSorts.tsx";
 import { GestionPnj } from "./GestionPnj.tsx";
 
 /** Rubriques en deux groupes : ce qui touche la partie, puis la bibliothèque commune à toutes les parties. */
@@ -32,6 +33,7 @@ const RANGEES: { titre: string; onglets: { id: OngletGestion; icone: string; lib
       { id: "images", icone: "🖼️", libelle: "Images" },
       { id: "tables", icone: "🎲", libelle: "Tables" },
       { id: "armes", icone: "⚔️", libelle: "Armes" },
+      { id: "sorts", icone: "✨", libelle: "Sorts" },
       { id: "pnj", icone: "👹", libelle: "PNJ" },
     ],
   },
@@ -108,6 +110,7 @@ export function Gestion() {
         )}
         {onglet === "tables" && <GestionTables />}
         {onglet === "armes" && <GestionArmes />}
+        {onglet === "sorts" && <GestionSorts />}
         {onglet === "pnj" && <GestionPnj />}
         {onglet === "parties" && <Parties />}
         {onglet === "export" && <Export />}

@@ -7,10 +7,11 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 
 ## Ordre proposé (mis à jour le 9 décembre 2026, priorisé par Antoine)
 
-1. **Prochain** : sorts (demandé par Antoine le 9 décembre, après les jets de repos).
-2. Dés de lumière des torches (après chaque période de l'horloge du jour).
-3. Notes de séance par un bot Discord (projet à part, après une petite étude).
-4. Ensuite : séance test avec un cobaye, création de personnage, parcours d'accueil.
+1. **Prochain** : dés de lumière des torches (après chaque période de l'horloge du jour).
+2. Notes de séance par un bot Discord (projet à part, après une petite étude).
+3. Ensuite : séance test avec un cobaye, création de personnage, parcours d'accueil.
+
+Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne « Sorts : suite ».
 
 ## Outillage
 
@@ -36,7 +37,7 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 | Création de personnage pas à pas | à faire | Famille, profession, âge, caractéristiques, compétences, équipement de départ, guidés étape par étape et calculés par l'outil. Après la fiche améliorée. |
 | Armes improvisées | à faire | Reste de « Attaques depuis la fiche » (faite en F4) : choisir une arme improvisée et attaquer avec. Données dans `regles/`. |
 | Export d'une partie avec ses fiches de PNJ | à faire | L'export d'une seule partie ne contient pas encore les fiches de la bibliothèque utilisées par ses pions. |
-| Sorts | à faire | Niveau de puissance, PV retirés automatiquement ; Démon : table des incidents magiques ; Dragon : les trois choix proposés. |
+| Sorts : suite | plus tard | Énergie du corps (lancer sans assez de PV, choix d'Antoine : plus tard) ; dés des invocations (Gnome, Ondine…) et de Coup puissant ; tours d'élémentalisme et de mentalisme absents du résumé (3 chacun) ; coût doublé en intérieur (Éclair, Foudre) laissé au MJ. |
 | Tables aléatoires | en cours | Combat et voyage faits (terreur, blessures graves, incidents, incidents de voyage, chasse ; voir CLAUDE.md). Tables de création de PNJ faites (« PNJ au hasard »). Ensuite possibles : rencontres par région (à remplir par le MJ), tables de création de personnage. |
 | Jet libre à repenser | plus tard | Mis de côté le 19 novembre (dés qui s'additionnent au clic : annulé, sujet à reprendre). |
 

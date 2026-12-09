@@ -4,32 +4,19 @@ import { useEffect, useRef, useState } from "react";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import type { Reponse } from "../../shared/messages.ts";
 import { SCENE_NOM_MAX, TYPES_SCENE, urlImage, type Scene as SceneDonnees, type TypeScene } from "../../shared/scenes.ts";
+import { CommandesOrdre, useOrdre, type OrdreLigne } from "./Ordre.tsx";
 import { socket } from "./connexion.ts";
 import { fermerGestion, ouvrirGestion, ouvrirReglages, preparerScene, proposerScene, useEtat } from "./etat.ts";
 
 // ---------------------------------------------------------------------------
 // Scènes de la partie (MJ) : onglet « Scènes » du panneau Gestion
 
-/** Glisser-déposer et flèches pour réordonner « Mes scènes ». */
-interface Ordre {
-  rang: number;
-  total: number;
-  deplacer: (versRang: number) => void;
-  glisseeId: string | null;
-  /** Survolée pendant un glisser : la scène glissée viendra au-dessus, ou en dessous si elle descend. */
-  survolee: "dessus" | "dessous" | null;
-  surDebutGlisse: () => void;
-  surSurvol: () => void;
-  surFinGlisse: () => void;
-  surDepot: () => void;
-}
-
 function LigneScene(props: {
   scene: SceneDonnees;
   montree: boolean;
   preparee: boolean;
   surErreur: (e: string | null) => void;
-  ordre: Ordre;
+  ordre: OrdreLigne;
 }) {
   const { scene, montree, preparee, surErreur, ordre } = props;
   const repondre = (r: Reponse) => surErreur(r.ok ? null : r.erreur);
@@ -41,50 +28,15 @@ function LigneScene(props: {
   const classes = ["ligne-scene"];
   if (montree) classes.push("montree");
   if (preparee) classes.push("preparee");
-  if (ordre.glisseeId === scene.id) classes.push("glissee");
-  if (ordre.survolee && ordre.glisseeId !== scene.id) classes.push(`survolee-${ordre.survolee}`);
+  classes.push(...ordre.classes);
 
   return (
     <li
       className={classes.join(" ")}
-      onDragOver={(e) => {
-        if (!ordre.glisseeId) return;
-        e.preventDefault();
-        ordre.surSurvol();
-      }}
-      onDrop={(e) => {
-        e.preventDefault();
-        ordre.surDepot();
-      }}
+      onDragOver={ordre.surDragOver}
+      onDrop={ordre.surDrop}
     >
-      <div className="ordre-scene">
-        <span
-          className="poignee"
-          draggable
-          title="Glisser pour déplacer la scène"
-          aria-hidden="true"
-          onDragStart={(e) => {
-            e.dataTransfer.effectAllowed = "move";
-            e.dataTransfer.setData("text/plain", scene.id);
-            ordre.surDebutGlisse();
-          }}
-          onDragEnd={ordre.surFinGlisse}
-        >
-          ⋮⋮
-        </span>
-        <button type="button" className="fleche" aria-label={`Monter « ${scene.nom} »`} disabled={ordre.rang === 0} onClick={() => ordre.deplacer(ordre.rang - 1)}>
-          ↑
-        </button>
-        <button
-          type="button"
-          className="fleche"
-          aria-label={`Descendre « ${scene.nom} »`}
-          disabled={ordre.rang === ordre.total - 1}
-          onClick={() => ordre.deplacer(ordre.rang + 1)}
-        >
-          ↓
-        </button>
-      </div>
+      <CommandesOrdre commandes={ordre.commandes} />
       <img className="ligne-scene-vignette" src={urlImage(scene.image.id)} alt="" loading="lazy" />
       <div className="ligne-scene-infos">
         <strong className="ligne-scene-nom">{scene.nom}</strong>
@@ -145,16 +97,7 @@ export function GestionScenes() {
   const [type, setType] = useState<TypeScene>("illustration");
   const [imageId, setImageId] = useState("");
   const formulaire = useRef<HTMLFormElement>(null);
-  const [glisseeId, setGlisseeId] = useState<string | null>(null);
-  const [survoleeId, setSurvoleeId] = useState<string | null>(null);
-
-  /** Déplace une scène à un rang donné ; la liste ne change qu'une fois le serveur d'accord. */
-  function deplacer(id: string, versRang: number) {
-    if (!scenes) return;
-    const ids = scenes.map((x) => x.id).filter((x) => x !== id);
-    ids.splice(Math.max(0, Math.min(versRang, ids.length)), 0, id);
-    socket.emit("mj:ordonnerScenes", { ids }, (r: Reponse) => setErreur(r.ok ? null : r.erreur));
-  }
+  const ordre = useOrdre(scenes ?? [], (ids) => socket.emit("mj:ordonnerScenes", { ids }, (r: Reponse) => setErreur(r.ok ? null : r.erreur)));
 
   // « Nouvelle scène » depuis la bibliothèque (panneau Gestion) : on préremplit le formulaire.
   useEffect(() => {
@@ -172,37 +115,14 @@ export function GestionScenes() {
     <section className="mes-scenes">
       {scenes && scenes.length > 0 ? (
         <ul className="liste-scenes">
-          {scenes.map((s, rang) => (
+          {scenes.map((s) => (
             <LigneScene
               key={s.id}
               scene={s}
               montree={active?.id === s.id}
               preparee={preparee === s.id}
               surErreur={setErreur}
-              ordre={{
-                rang,
-                total: scenes.length,
-                deplacer: (versRang) => deplacer(s.id, versRang),
-                glisseeId,
-                survolee:
-                  survoleeId !== s.id
-                    ? null
-                    : scenes.findIndex((x) => x.id === glisseeId) < rang
-                      ? "dessous"
-                      : "dessus",
-                surDebutGlisse: () => setGlisseeId(s.id),
-                surSurvol: () => setSurvoleeId(s.id),
-                surFinGlisse: () => {
-                  setGlisseeId(null);
-                  setSurvoleeId(null);
-                },
-                surDepot: () => {
-                  // Déposée sur une autre scène : elle prend sa place.
-                  if (glisseeId && glisseeId !== s.id) deplacer(glisseeId, rang);
-                  setGlisseeId(null);
-                  setSurvoleeId(null);
-                },
-              }}
+              ordre={ordre(s, s.nom)}
             />
           ))}
         </ul>

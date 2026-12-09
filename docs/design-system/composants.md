@@ -100,6 +100,16 @@ Les listes (invitations, scènes, pions, présents, combat, journal) partagent l
 une ligne par élément, nom à gauche, actions à droite, séparateur `--bordure`. À regrouper sous
 une classe `.liste` + `.ligne` pour l'écart et la séparation.
 
+### Listes réordonnables
+
+Une seule façon de changer l'ordre d'une liste : `client/src/Ordre.tsx`. Le crochet
+`useOrdre(liste, envoyer)` gère le glisser-déposer et envoie au serveur tous les identifiants dans
+le nouvel ordre (la liste ne bouge qu'à sa réponse) ; `<CommandesOrdre>` place en tête de ligne la
+poignée `⋮⋮` (`.poignee`) et les flèches `↑` `↓` (`.fleche`), en colonne (`.ordre-scene`).
+Pendant le glisser, la ligne prise est estompée (`.glissee`) et un trait d'accent montre où elle
+viendra (`.survolee-dessus`, `.survolee-dessous`). Utilisé pour les scènes (Gestion), les armes et
+les protections de la fiche ; les invitations ont encore leur propre code, mêmes classes.
+
 ## Dépliants
 
 Une seule flèche pour déplier et replier, à la manière de Notion : composant

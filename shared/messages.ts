@@ -4,6 +4,7 @@
 import type { TableAleatoire } from "./tables.ts";
 import type { ActionHorloge, EtatHorloge, Meteo } from "./horloge.ts";
 import type { SorteRepos } from "./repos.ts";
+import type { ModeleSort } from "./sorts.ts";
 import type { Cadrage } from "./cadrage.ts";
 import type { FichePnj, SaisiePnj } from "./pnj.ts";
 import type { TraitDessin } from "./dessin.ts";
@@ -99,6 +100,8 @@ export interface MessagesServeur {
   armes: (armes: ModeleArme[]) => void;
   /** Cadrage des avatars et portraits dans leur cadre rond, par identifiant d'image. */
   cadrages: (cadrages: Record<string, Cadrage>) => void;
+  /** Liste des sorts du livre (importée par le MJ), commune à toutes les parties. */
+  sorts: (sorts: ModeleSort[]) => void;
   /** Horloge du jour de la partie (périodes depuis le jour 1 à 6 h 00). */
   horloge: (horloge: EtatHorloge) => void;
   /** Bibliothèque de PNJ et de monstres (MJ seulement, commune à toutes les parties). */
@@ -183,6 +186,16 @@ export interface MessagesClient {
     reponse: (r: Reponse) => void,
   ) => void;
   /** Jet en un clic depuis une fiche : le serveur lit la valeur et les états sur la fiche. */
+  /** Lancer un sort ou un tour de magie de la fiche (niveau de puissance de 1 à 3 si le sort en a). */
+  "jet:sort": (
+    demande: { joueurId: number; sortId: string; niveau?: number; faveurs: number; fleaux: number; secret: boolean },
+    reponse: (r: Reponse) => void,
+  ) => void;
+  /** Dragon sur un sort : reprendre les PV dépensés (un des trois effets au choix). */
+  "sort:rendrePv": (demande: { id: number }, reponse: (r: Reponse) => void) => void;
+  /** Le MJ importe la liste des sorts du livre (remplace toute la liste). */
+  "mj:importerSorts": (demande: { contenu: string }, reponse: (r: Reponse) => void) => void;
+  "mj:viderSorts": (demande: Record<string, never>, reponse: (r: Reponse) => void) => void;
   "jet:fiche": (
     demande: {
       joueurId: number;

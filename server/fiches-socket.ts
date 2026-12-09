@@ -7,6 +7,7 @@ import type { MessagesClient, Reponse } from "../shared/messages.ts";
 import { enregistrerFiche, lireFiche, toutesLesFiches } from "./fiches.ts";
 import type { Participant } from "./partie.ts";
 import { etatSelonPs } from "./scenes.ts";
+import { ErreurSort } from "../shared/sorts.ts";
 import { sallePartie } from "./salles.ts";
 import { proteger, type Io, type SocketBrumeland } from "./socket.ts";
 
@@ -44,7 +45,7 @@ export function brancherFiches(io: Io, socket: SocketBrumeland, partieId: number
         if (demande.modification?.champ === "retirerAvatar") nettoyerAvatars();
         return { ok: true };
       },
-      { attendues: [ErreurFiche] },
+      { attendues: [ErreurFiche, ErreurSort] },
     ),
   );
 }

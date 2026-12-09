@@ -52,6 +52,11 @@ describe("Valeurs calculées (livre, chapitre 2)", () => {
     assert.equal(avec("humain", 6), 6);
     assert.equal(avec("nain", 8), 6);
     assert.equal(avec("lupin", 14), 14);
+    assert.equal(avec("grenouille", 10), 12);
+    // Saisi à la main : remplace le calcul ; vide revient au calcul.
+    const fixe = modifier(ficheVide(1), { champ: "famille", valeur: "humain" }, { champ: "deplacement", valeur: 14 });
+    assert.equal(deplacement(fixe), 14);
+    assert.equal(deplacement(modifier(fixe, { champ: "deplacement", valeur: null })), 10);
     assert.equal(avec("elfe", 16), 14);
     assert.equal(deplacement(ficheVide(1)), null);
     // Au féminin (« Naine ») : même famille, même déplacement ; pas de féminin pour un mot qui ne change pas.
@@ -479,5 +484,18 @@ describe("contre-attaque", () => {
     assert.equal(peutLancerDegatsPar(entree(true), { id: 7, role: "joueur" }), true);
     assert.equal(peutLancerDegatsPar(entree(true), { id: 8, role: "joueur" }), false);
     assert.equal(peutLancerDegatsPar(entree(true), { id: 1, role: "mj" }), true);
+  });
+  it("armes et protections réordonnables", () => {
+    let n = 0;
+    const id = () => `a${++n}`;
+    const arme = (nom: string) => ({ champ: "arme" as const, arme: { nom, competence: "epees" as const, degats: "1D8", portee: "", solidite: null, forRequise: null, traits: "", sansBonus: false, mains: 1 as const } });
+    let f = appliquerModification(ficheVide(1), arme("Épée"), id);
+    f = appliquerModification(f, arme("Dague"), id);
+    f = appliquerModification(f, arme("Arc"), id);
+    const ids = f.armes.map((a) => a.id);
+    const apres = appliquerModification(f, { champ: "ordreArmes", ids: [ids[2], ids[0], ids[1]] });
+    assert.deepEqual(apres.armes.map((a) => a.nom), ["Arc", "Épée", "Dague"]);
+    assert.throws(() => appliquerModification(f, { champ: "ordreArmes", ids: [ids[0], ids[1]] }), ErreurFiche);
+    assert.throws(() => appliquerModification(f, { champ: "ordreArmes", ids: [ids[0], ids[0], ids[1]] }), ErreurFiche);
   });
 });

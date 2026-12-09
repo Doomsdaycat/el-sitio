@@ -286,6 +286,13 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   `
   ALTER TABLE partie ADD COLUMN meteo TEXT NOT NULL DEFAULT 'degage';
   `,
+  // Liste des sorts du livre (importée par le MJ, jamais dans le dépôt), commune à toutes les parties.
+  `
+  CREATE TABLE sort_modele (
+    rang INTEGER PRIMARY KEY,
+    donnees TEXT NOT NULL
+  );
+  `,
 ];
 
 /** Nombre de migrations : la version du schéma d'une base à jour. */

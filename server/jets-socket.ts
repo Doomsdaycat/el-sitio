@@ -10,9 +10,12 @@ import {
   ErreurFiche,
   etatGenant,
   preparerJetFiche,
+  preparerSort,
+  pvMax,
   sauverLaVie,
   type CibleJetFiche,
 } from "../shared/fiche.ts";
+import { ErreurSort, estTour } from "../shared/sorts.ts";
 import {
   BONUS_MAX,
   ETATS,
@@ -26,6 +29,8 @@ import {
   peutLancerDegatsPar,
   type EntreeJournal,
   type ResultatCompetence,
+  type ResultatTour,
+  type SortDuJet,
 } from "../shared/jets.ts";
 import type { MessagesClient, Reponse } from "../shared/messages.ts";
 import { ErreurJet, jetCompetence, jetLibre, tirageSur } from "./des.ts";
@@ -83,7 +88,8 @@ function progressionSiBesoin(io: Io, partieId: number, entree: EntreeJournal): v
   const joueurId = joueurConcerne(entree);
   const fiche = joueurId !== null ? lireFiche(partieId, joueurId) : undefined;
   // Attaque ou parade : la compétence de l'arme ; sinon, la compétence reconnue à son nom.
-  const cle = fiche ? (r.arme ? r.arme.competence : cleProgression(fiche, entree.libelle)) : null;
+  // Sort : l'école utilisée.
+  const cle = fiche ? (r.sort ? r.sort.ecole : r.arme ? r.arme.competence : cleProgression(fiche, entree.libelle)) : null;
   if (!fiche || !cle || fiche.progression.includes(cle)) return;
   const apres = cocherProgression(fiche, cle);
   enregistrerFiche(partieId, apres);
@@ -96,7 +102,7 @@ const dernieresAttaques = new Map<string, number>();
 export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number): void {
   /** Les refus des règles (jet, fiche) sont renvoyés tels quels à l'interface. */
   const proteger = <D>(action: (demande: D) => Reponse) =>
-    protegerAction(socket, action, { attendues: [ErreurJet, ErreurFiche, ErreurPnj] });
+    protegerAction(socket, action, { attendues: [ErreurJet, ErreurFiche, ErreurPnj, ErreurSort] });
   const moi = () => socket.data.participant;
   const estMj = () => moi().role === "mj";
 
@@ -343,10 +349,12 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       const { valeur, faveurs, fleaux } = origine.resultat;
       const resultat = jetCompetence({ valeur, faveurs, fleaux });
       // Même jet : on garde ce qui l'explique (état, équipement) et l'arme de l'attaque.
-      const { fleauEtat, fleauxEquipement, arme } = origine.resultat;
+      const { fleauEtat, fleauxEquipement, arme, sort } = origine.resultat;
       if (fleauEtat) resultat.fleauEtat = fleauEtat;
       if (fleauxEquipement) resultat.fleauxEquipement = fleauxEquipement;
       if (arme) resultat.arme = { ...arme, degatsLances: false };
+      // Sort : les PV ne sont pas dépensés une seconde fois.
+      if (sort) resultat.sort = { ...sort, effetLance: false, choixDragon: null };
       diffuserEntree(io, partieId, { ...origine, dejaForce: true });
       // La nouvelle tentative appartient au même personnage que le jet d'origine,
       // quelle que soit la personne qui a cliqué (le joueur ou le MJ).
@@ -382,6 +390,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       const id = Number(d?.id);
       const attaque = Number.isInteger(id) ? trouverJet(partieId, id) : undefined;
       const r = attaque?.resultat;
+      if (attaque && r?.type === "competence" && r.sort) return effetDuSort(attaque, r, r.sort, d?.double === true);
       if (!attaque || r?.type !== "competence" || !r.arme) return { ok: false, erreur: "Cette attaque n'existe plus." };
       if (r.arme.degatsLances) return { ok: false, erreur: "Les dégâts de cette attaque sont déjà lancés." };
       if (!peutLancerDegatsPar(attaque, moi())) {
@@ -419,6 +428,90 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
     }),
   );
 
+  /** Dégâts ou soins d'un sort réussi (doublés sur un Dragon si on n'a pas repris ses PV). */
+  function effetDuSort(jet: EntreeJournal, r: ResultatCompetence, sort: SortDuJet, double: boolean): Reponse {
+    if (!sort.formule) return { ok: false, erreur: "Ce sort n'a ni dégâts ni soins à lancer." };
+    if (sort.effetLance) return { ok: false, erreur: "Déjà lancés pour ce sort." };
+    if (!peutLancerDegatsPar(jet, moi())) return { ok: false, erreur: "Seuls le joueur concerné et le MJ lancent l'effet d'un sort réussi." };
+    if (jet.secret && !jet.revele && !estMj()) return { ok: false, erreur: "Ce jet est secret." };
+    if (double && !r.dragon) return { ok: false, erreur: "Effet doublé seulement sur un Dragon." };
+    if (double && sort.choixDragon === "pv") return { ok: false, erreur: "Les PV ont déjà été repris : un seul effet du Dragon." };
+    const resultat = jetLibre(formuleDegats({ degats: sort.formule, bonus: null }, double));
+    majResultat(partieId, jet.id, { ...r, sort: { ...sort, effetLance: true, choixDragon: double ? "double" : sort.choixDragon } });
+    const maj = trouverJet(partieId, jet.id);
+    if (maj) diffuserEntree(io, partieId, maj);
+    const entree = enregistrerJet({
+      partieId,
+      auteurId: jet.auteurId,
+      auteurNom: jet.auteurNom,
+      auteurRole: jet.auteurRole,
+      libelle: nettoyerLibelle(`${sort.effet === "soins" ? "Soins" : "Dégâts"}${double ? " ×2" : ""} : ${sort.nom}`),
+      secret: jet.secret && !jet.revele,
+      resultat,
+      pourId: jet.pourId,
+      pourNom: jet.pourNom,
+    });
+    diffuserEntree(io, partieId, entree);
+    return { ok: true };
+  }
+
+  // Lancer un sort de la fiche : PV dépensés (même en cas d'échec), jet sur l'école (fléau si
+  // l'état de l'INT est subi) ; un tour de magie réussit d'office pour 1 PV.
+  socket.on(
+    "jet:sort",
+    proteger((d: Parameters<MessagesClient["jet:sort"]>[0]) => {
+      const refus = refusJet(d?.secret);
+      if (refus) return { ok: false, erreur: refus };
+      const joueurId = Number(d?.joueurId);
+      const fiche = Number.isInteger(joueurId) ? lireFiche(partieId, joueurId) : undefined;
+      if (!fiche) return { ok: false, erreur: "Cette fiche n'existe plus." };
+      if (!peutGererFiche(moi(), joueurId)) return { ok: false, erreur: "Tu ne peux lancer que les sorts de ton personnage." };
+      const pour = estMj() ? lirePour(joueurId) : null;
+      if (typeof pour === "string") return { ok: false, erreur: pour };
+      const { sort, libelle, valeur, etat, duJet } = preparerSort(fiche, String(d?.sortId ?? ""), d?.niveau);
+      let resultat: ResultatCompetence | ResultatTour;
+      if (estTour(sort)) {
+        resultat = { type: "tour", nom: sort.nom, pv: duJet.pv, metal: duJet.metal };
+      } else {
+        resultat = jetCompetence({
+          valeur,
+          faveurs: Number(d?.faveurs ?? 0),
+          fleaux: Math.min(BONUS_MAX, Number(d?.fleaux ?? 0) + (etat ? 1 : 0)),
+        });
+        resultat.fleauEtat = etat;
+        resultat.sort = duJet;
+      }
+      const apres = { ...fiche, pvActuels: fiche.pvActuels - duJet.pv };
+      enregistrerFiche(partieId, apres);
+      diffuserFiche(io, partieId, apres);
+      enregistrerEtDiffuser(libelle, d?.secret === true, resultat, pour);
+      return { ok: true };
+    }),
+  );
+
+  // Dragon sur un sort : ne pas dépenser de PV (un des trois effets au choix) : on les rend.
+  socket.on(
+    "sort:rendrePv",
+    proteger((d: { id: number }) => {
+      const jet = trouverJet(partieId, Number(d?.id));
+      const r = jet?.resultat;
+      if (!jet || r?.type !== "competence" || !r.sort) return { ok: false, erreur: "Ce sort n'existe plus." };
+      if (!r.dragon) return { ok: false, erreur: "Seulement sur un Dragon." };
+      if (r.sort.choixDragon) return { ok: false, erreur: "L'effet du Dragon est déjà choisi." };
+      const joueurId = joueurConcerne(jet);
+      if (!estMj() && joueurId !== moi().id) return { ok: false, erreur: "Seuls le joueur concerné et le MJ choisissent l'effet du Dragon." };
+      const fiche = joueurId !== null ? lireFiche(partieId, joueurId) : undefined;
+      if (!fiche) return { ok: false, erreur: "Cette fiche n'existe plus." };
+      const apres = { ...fiche, pvActuels: Math.min(pvMax(fiche), fiche.pvActuels + r.sort.pv) };
+      enregistrerFiche(partieId, apres);
+      diffuserFiche(io, partieId, apres);
+      majResultat(partieId, jet.id, { ...r, sort: { ...r.sort, choixDragon: "pv" } });
+      const maj = trouverJet(partieId, jet.id);
+      if (maj) diffuserEntree(io, partieId, maj);
+      return { ok: true };
+    }),
+  );
+
   socket.on(
     "jet:table",
     proteger((d: Parameters<MessagesClient["jet:table"]>[0]) => {
@@ -441,7 +534,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
         const origine = Number.isInteger(id) ? trouverJet(partieId, id) : undefined;
         const r = origine?.resultat;
         if (!origine || r?.type !== "competence") return { ok: false, erreur: "Ce jet n'existe plus." };
-        if (tableProposee({ libelle: origine.libelle, reussi: r.reussi, demon: r.demon, arme: r.arme }) !== table.cle) {
+        if (tableProposee({ libelle: origine.libelle, reussi: r.reussi, demon: r.demon, arme: r.arme, sort: r.sort }) !== table.cle) {
           return { ok: false, erreur: "Cette table ne suit pas ce jet." };
         }
         if (r.tableLancee) return { ok: false, erreur: "Cette table est déjà lancée pour ce jet." };

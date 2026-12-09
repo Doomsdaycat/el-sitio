@@ -83,7 +83,7 @@ export function Repos({ fiche, estMj }: { fiche: Fiche; estMj: boolean }) {
     <div className="repos" ref={zone}>
       <div className="repos-ligne">
         <span className="jauge-sigle" title="Repos">
-          🛏️
+          ⛺
         </span>
         <div className="repos-boutons">
           <button

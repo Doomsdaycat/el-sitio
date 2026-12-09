@@ -10,6 +10,9 @@ import {
   CARACS,
   COMPETENCES,
   deplacement,
+  deplacementCalcule,
+  DEPLACEMENT_MAX,
+  DEPLACEMENT_MIN,
   etatGenant,
   FORMES_FAMILLES,
   NIVEAU_MAX,
@@ -63,6 +66,8 @@ import { useReglageAppuye } from "./ReglagePs.tsx";
 import { groupesArmes } from "./GestionArmes.tsx";
 import { Bascule } from "./Bascule.tsx";
 import { Repos } from "./Repos.tsx";
+import { SortsFiche } from "./SortsFiche.tsx";
+import { CommandesOrdre, useOrdre, type OrdreLigne } from "./Ordre.tsx";
 import { Bouclier } from "./Bouclier.tsx";
 import { Infobulle } from "./Infobulle.tsx";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
@@ -583,8 +588,10 @@ function LigneArme(p: {
   modifier: (m: ModificationFiche) => void;
   surModifier: () => void;
   lancer: ((cible: CibleJetFiche) => void) | null;
+  /** Poignée et flèches pour réordonner (null : pas de réordonnancement). */
+  ordre: OrdreLigne | null;
 }) {
-  const { fiche, arme: a, modifiable, modifier } = p;
+  const { fiche, arme: a, modifiable, modifier, ordre } = p;
   const competence = COMPETENCES.find((c) => c.id === a.competence)!;
   const niveau = niveauCompetence(fiche, a.competence).niveau;
   const bonus = a.sansBonus ? null : bonusDegats(fiche.caracs[competence.carac]);
@@ -603,8 +610,10 @@ function LigneArme(p: {
   const bonusCourt = bonus ? bonus.replace(/^1D/, "D") : null;
   const classes = ["ligne-arme"];
   if (!a.enMain) classes.push("au-sac");
+  if (ordre) classes.push("ordonnable", ...ordre.classes);
   return (
-    <li className={classes.join(" ")}>
+    <li className={classes.join(" ")} onDragOver={ordre?.surDragOver} onDrop={ordre?.surDrop}>
+      {ordre && <CommandesOrdre commandes={ordre.commandes} />}
       <Bascule
         petit
         actif={a.enMain}
@@ -868,13 +877,24 @@ function EtiquetteMatiere(p: { matiere: Protection["matiere"] }) {
   );
 }
 
-function LigneProtection(p: { fiche: Fiche; protection: Protection; modifiable: boolean; modifier: (m: ModificationFiche) => void; surModifier: () => void }) {
-  const { protection: x, modifiable, modifier } = p;
+function LigneProtection(p: {
+  fiche: Fiche;
+  protection: Protection;
+  modifiable: boolean;
+  modifier: (m: ModificationFiche) => void;
+  surModifier: () => void;
+  ordre: OrdreLigne | null;
+}) {
+  const { protection: x, modifiable, modifier, ordre } = p;
+  const classes = ["ligne-arme"];
+  if (!x.portee) classes.push("au-sac");
+  if (ordre) classes.push("ordonnable", ...ordre.classes);
   const aide =
     `Indice d'armure : ${x.indice}` +
     (!x.portee ? " (au sac : ne protège pas)" : x.genre === "heaume" ? " (heaume : s'ajoute à l'armure)" : "");
   return (
-    <li className={x.portee ? "ligne-arme" : "ligne-arme au-sac"}>
+    <li className={classes.join(" ")} onDragOver={ordre?.surDragOver} onDrop={ordre?.surDrop}>
+      {ordre && <CommandesOrdre commandes={ordre.commandes} />}
       <Bascule
         petit
         actif={x.portee}
@@ -928,6 +948,11 @@ function ArmesEtArmure(p: {
   const [editionProtection, setEditionProtection] = useState<string | null>(null);
   const enMain = fiche.armes.filter((a) => a.enMain).length;
   const indice = indiceArmure(fiche);
+  // Réordonner (glisser ou flèches) : seulement pour qui peut modifier, et à partir de deux lignes.
+  const ordreArmes = useOrdre(fiche.armes, (ids) => modifier({ champ: "ordreArmes", ids }));
+  const ordreProtections = useOrdre(fiche.protections, (ids) => modifier({ champ: "ordreProtections", ids }));
+  const ordonnerArmes = modifiable && fiche.armes.length > 1;
+  const ordonnerProtections = modifiable && fiche.protections.length > 1;
 
   function enregistrer(arme: BrouillonArme) {
     socket.emit("fiche:modifier", { joueurId: fiche.joueurId, modification: { champ: "arme", arme } }, (r: Reponse) => {
@@ -958,7 +983,16 @@ function ArmesEtArmure(p: {
               <FormulaireArme depart={a} surEnregistrer={enregistrer} surAnnuler={() => setEdition(null)} />
             </li>
           ) : (
-            <LigneArme key={a.id} fiche={fiche} arme={a} modifiable={modifiable} modifier={modifier} surModifier={() => setEdition(a.id)} lancer={p.lancer} />
+            <LigneArme
+              key={a.id}
+              fiche={fiche}
+              arme={a}
+              modifiable={modifiable}
+              modifier={modifier}
+              surModifier={() => setEdition(a.id)}
+              lancer={p.lancer}
+              ordre={ordonnerArmes ? ordreArmes(a, a.nom) : null}
+            />
           ),
         )}
       </ul>
@@ -987,7 +1021,15 @@ function ArmesEtArmure(p: {
               <FormulaireProtection depart={x} surEnregistrer={enregistrerProtection} surAnnuler={() => setEditionProtection(null)} />
             </li>
           ) : (
-            <LigneProtection key={x.id} fiche={fiche} protection={x} modifiable={modifiable} modifier={modifier} surModifier={() => setEditionProtection(x.id)} />
+            <LigneProtection
+              key={x.id}
+              fiche={fiche}
+              protection={x}
+              modifiable={modifiable}
+              modifier={modifier}
+              surModifier={() => setEditionProtection(x.id)}
+              ordre={ordonnerProtections ? ordreProtections(x, x.nom) : null}
+            />
           ),
         )}
       </ul>
@@ -1154,14 +1196,14 @@ function Inventaire(p: {
         </Bascule>
       </div>
       <label className="champ-fiche">
-        <span>Objets minuscules</span>
+        <span>Objets minuscules et vêtements</span>
         <ChampTexte
-          label="Objets minuscules"
+          label="Objets minuscules et vêtements"
           valeur={fiche.minuscules}
           max={TEXTE_LONG_MAX}
           multiligne
           desactive={!modifiable}
-          placeholder={modifiable ? "Ne comptent pas dans l'encombrement (ex. : clé, dé pipé, souvenir)" : ""}
+          placeholder={modifiable ? "Ne comptent pas dans l'encombrement (ex. : clé, dé pipé, souvenir, cape, bottes)" : ""}
           surValider={(v) => modifier({ champ: "minuscules", valeur: v })}
         />
       </label>
@@ -1290,6 +1332,7 @@ function FicheVue(props: {
 
   const lanceur = modifiable ? lancer : null;
   const dep = deplacement(fiche);
+  const depCalcule = deplacementCalcule(fiche);
   const generales = COMPETENCES.filter((c) => !c.arme);
   const armes = COMPETENCES.filter((c) => c.arme);
   const nom = nomFiche(fiche, nomJoueur);
@@ -1445,9 +1488,28 @@ function FicheVue(props: {
             </div>
           );
         })}
-        <div className="carte-carac calculee" title="Déplacement : famille, modifié par l'AGI">
+        <div
+          className="carte-carac calculee"
+          title={`Déplacement : famille, modifié par l'AGI${modifiable ? " ; tape une autre valeur si besoin (vide = calcul)" : ""}`}
+        >
           <span className="nom-jet">Déplac.</span>
-          <span className="valeur-calculee">{dep === null ? "—" : `${dep} m`}</span>
+          {modifiable ? (
+            <span className="valeur-calculee deplacement-saisi">
+              <ChampNombre
+                label="Déplacement en mètres"
+                valeur={fiche.deplacementFixe}
+                placeholder={depCalcule === null ? "—" : String(depCalcule)}
+                min={DEPLACEMENT_MIN}
+                max={DEPLACEMENT_MAX}
+                videAutorise
+                classe={fiche.deplacementFixe === null ? "grand base" : "grand"}
+                surValider={(n) => modifier({ champ: "deplacement", valeur: n })}
+              />
+              <span className="unite">m</span>
+            </span>
+          ) : (
+            <span className="valeur-calculee">{dep === null ? "—" : `${dep} m`}</span>
+          )}
         </div>
         <div className="carte-carac calculee" title="Bonus aux dégâts des armes de FOR">
           <span className="nom-jet">Bonus FOR</span>
@@ -1476,7 +1538,7 @@ function FicheVue(props: {
       </div>
 
       <div className="fiche-onglet" role="tabpanel">
-        {lanceur && (onglet === "competences" || onglet === "armes") && <ProchainJet />}
+        {lanceur && (onglet === "competences" || onglet === "armes" || (onglet === "capacites" && fiche.sorts.length > 0)) && <ProchainJet />}
         {onglet === "competences" && (
           <section className="carte fiche-bloc fiche-competences">
             <div className="fiche-bloc-titre">
@@ -1561,6 +1623,7 @@ function FicheVue(props: {
             </div>
           </section>
         )}
+        {onglet === "capacites" && <SortsFiche fiche={fiche} modifiable={modifiable} modifier={modifier} repondre={repondre} />}
         {onglet === "armes" && (
           <ArmesEtArmure fiche={fiche} modifiable={modifiable} modifier={modifier} repondre={repondre} lancer={lanceur} />
         )}

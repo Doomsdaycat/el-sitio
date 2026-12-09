@@ -20,6 +20,7 @@ import {
   type EntreeJournal,
   type IdEtat,
   type ResultatCompetence,
+  type SortDuJet,
   type ResultatLibre,
 } from "../../shared/jets.ts";
 import type { Reponse } from "../../shared/messages.ts";
@@ -45,6 +46,25 @@ function verdictCompetence(r: ResultatCompetence): { texte: string; classe: stri
   if (r.dragon) return { texte: "Dragon !", classe: "dragon", barre: "reussite" };
   if (r.demon) return { texte: "Démon !", classe: "demon", barre: "echec" };
   return r.reussi ? { texte: "Réussite", classe: "reussite", barre: "reussite" } : { texte: "Échec", classe: "echec", barre: "echec" };
+}
+
+/** Rappel du Dragon d'un sort : trois effets, un seul au choix. */
+const AIDE_DRAGON_SORT =
+  "Dragon sur un sort, un effet au choix : effet doublé (dégâts, soins ou portée), sort gratuit (les PV sont rendus), ou lancer aussitôt un autre sort avec un fléau.";
+
+/** Sous un sort : PV dépensés, niveau, grimoire, armure métallique, Dragon et Démon. */
+function NoteSort({ sort, dragon, demon }: { sort: SortDuJet; dragon: boolean; demon: boolean }) {
+  const morceaux = [`−${sort.pv} PV`];
+  if (sort.choixDragon === "pv") morceaux[0] = `${sort.pv} PV rendus (Dragon)`;
+  if (sort.grimoire) morceaux.push("non préparé : depuis le grimoire, temps d'incantation doublé");
+  return (
+    <>
+      <p className="discret note-jet">{morceaux.join(" · ")}</p>
+      {sort.metal && <p className="note-jet attention">⚠️ Armure métallique portée : le métal empêche la magie.</p>}
+      {dragon && !sort.choixDragon && <p className="discret note-jet" title={AIDE_DRAGON_SORT}>Dragon : effet doublé, sort gratuit, ou un autre sort aussitôt (avec un fléau).</p>}
+      {demon && <p className="discret note-jet">Démon : pas de chance forcée, incident magique.</p>}
+    </>
+  );
 }
 
 /** Dés d'un jet de compétence (le dé écarté barré) et ce qui a joué : valeur, faveurs, fléaux. */
@@ -313,11 +333,15 @@ export function Entree(props: {
     socket.emit("jet:degats", { id: entree.id, double }, repondre);
   }
 
+  // Dragon sur un sort : reprendre ses PV (un des trois effets au choix), tant qu'aucun n'est choisi.
+  const rendrePv =
+    !masque && r?.type === "competence" && !!r.sort && r.dragon && !r.sort.choixDragon && (estMj || concerne === moiId);
+
   // Table proposée sous ce jet (T3) : incident après un Démon sur une attaque, terreur après un
   // jet de VOL raté ; une seule fois, par le joueur concerné ou le MJ.
   const proposee =
     r?.type === "competence" && !r.tableLancee && !r.contreLaMort && (estMj || concerne === moiId)
-      ? tableProposee({ libelle: entree.libelle, reussi: r.reussi, demon: r.demon, arme: r.arme })
+      ? tableProposee({ libelle: entree.libelle, reussi: r.reussi, demon: r.demon, arme: r.arme, sort: r.sort })
       : null;
   function lancerTable() {
     if (proposee) socket.emit("jet:table", { cle: proposee, depuis: entree.id }, repondre);
@@ -356,6 +380,23 @@ export function Entree(props: {
       {peutSOpposer && (
         <button type="button" className="secondaire" onClick={() => choisirCibleOpposition(entree)}>
           S'opposer
+        </button>
+      )}
+      {degats && r?.type === "competence" && r.sort?.formule && (
+        <>
+          <button type="button" className="secondaire" title={`Lancer ${r.sort.formule}`} onClick={() => lancerDegats(false)}>
+            {r.sort.effet === "soins" ? "Soins" : "Dégâts"}
+          </button>
+          {r.dragon && !r.sort.choixDragon && (
+            <button type="button" className="secondaire" title={`Dragon : lancer ${formuleDegats({ degats: r.sort.formule, bonus: null }, true)} (dés doublés)`} onClick={() => lancerDegats(true)}>
+              {r.sort.effet === "soins" ? "Soins ×2" : "Dégâts ×2"}
+            </button>
+          )}
+        </>
+      )}
+      {rendrePv && r?.type === "competence" && r.sort && (
+        <button type="button" className="secondaire" title={AIDE_DRAGON_SORT} onClick={() => socket.emit("sort:rendrePv", { id: entree.id }, repondre)}>
+          Reprendre {r.sort.pv} PV
         </button>
       )}
       {degats && r?.type === "competence" && r.arme && r.arme.action === "parade" && (
@@ -437,6 +478,8 @@ export function Entree(props: {
           <ApercuHorloge horloge={r.horloge} meteo={r.meteo} />
         ) : r.type === "repos" ? (
           <ApercuRepos r={r} feminin={feminin} />
+        ) : r.type === "tour" ? (
+          <p className="detail-jet discret">Tour de magie : réussi d'office · −{r.pv} PV</p>
         ) : (
           <DesLibre r={r} />
         )}
@@ -449,6 +492,8 @@ export function Entree(props: {
                 : `Jets contre la mort : ${r.contreLaMort.reussites} réussite${r.contreLaMort.reussites > 1 ? "s" : ""}, ${r.contreLaMort.echecs} échec${r.contreLaMort.echecs > 1 ? "s" : ""}.`}
           </p>
         )}
+        {!masque && r?.type === "competence" && r.sort && <NoteSort sort={r.sort} dragon={r.dragon} demon={r.demon} />}
+        {!masque && (r?.type === "tour" ? r.metal : false) && <p className="note-jet attention">⚠️ Armure métallique portée : le métal empêche la magie.</p>}
         {entree.auteurId === moiId && entree.auteurRole === "joueur" && r?.type === "competence" && r.demon && !r.contreLaMort && (
           <p className="discret note-jet">Démon : impossible de forcer la chance sur ce jet.</p>
         )}

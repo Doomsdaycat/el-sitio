@@ -26,6 +26,7 @@ function completer(joueurId: number, brute: FicheBrute): Fiche {
     faiblesse: typeof brute.faiblesse === "string" ? brute.faiblesse : "",
     bourse: { ...vide.bourse, ...brute.bourse },
     psMaxFixe: typeof brute.psMaxFixe === "number" ? brute.psMaxFixe : null,
+    deplacementFixe: typeof brute.deplacementFixe === "number" ? brute.deplacementFixe : null,
     pvMaxFixe: typeof brute.pvMaxFixe === "number" ? brute.pvMaxFixe : null,
     progression: Array.isArray(brute.progression) ? brute.progression : [],
     sacADos: brute.sacADos === true,
@@ -36,6 +37,7 @@ function completer(joueurId: number, brute: FicheBrute): Fiche {
     avatar: typeof brute.avatar === "string" ? brute.avatar : null,
     reposRound: typeof brute.reposRound === "number" ? brute.reposRound : null,
     reposPeriode: typeof brute.reposPeriode === "number" ? brute.reposPeriode : null,
+    sorts: Array.isArray(brute.sorts) ? brute.sorts : [],
     ...inventaire(brute),
   };
 }

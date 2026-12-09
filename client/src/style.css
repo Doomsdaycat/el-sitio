@@ -813,6 +813,7 @@ button.onglet-droite.mon-tour .etiquette {
   font-size: var(--texte-s);
   font-style: italic;
 }
+.note-jet.attention { color: var(--attente); }
 
 /* Effet tiré sur une table aléatoire : sur toute la largeur de la carte, en texte normal pour
    être lu facilement ; « Réduire » le ramène à deux lignes. */
@@ -1239,6 +1240,23 @@ select option {
   padding: var(--esp-2) 0;
 }
 
+/* Déplacement modifiable : le nombre et « m » sur une seule ligne. */
+.deplacement-saisi {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: var(--esp-1);
+  white-space: nowrap;
+}
+
+.deplacement-saisi .champ-nombre.grand {
+  width: 2.6rem;
+}
+
+.deplacement-saisi .unite {
+  font-size: var(--texte-m);
+}
+
 .champ-nombre {
   width: 3.2rem;
   text-align: center;
@@ -1486,6 +1504,15 @@ button.progression:disabled {
   margin: 0 calc(-1 * var(--esp-3));
   padding: var(--esp-3);
   border-bottom: 1px solid var(--bordure);
+}
+
+/* Ligne réordonnable : poignée et flèches en tête (Ordre.tsx). */
+.ligne-arme.ordonnable {
+  grid-template-columns: auto 4.6rem minmax(0, 1fr) auto;
+}
+
+.ligne-arme .ordre-scene {
+  gap: 0;
 }
 
 .ligne-arme:last-child {
@@ -2475,7 +2502,8 @@ button.secondaire.actif {
   white-space: nowrap;
 }
 
-/* Réordonner « Mes scènes » : poignée à glisser et flèches. */
+/* Listes réordonnables (scènes, invitations, armes, protections) : poignée à glisser et flèches
+   (client/src/Ordre.tsx). */
 .ordre-scene {
   display: grid;
   grid-template-columns: auto;
@@ -2518,16 +2546,16 @@ button.secondaire.actif {
   cursor: default;
 }
 
-.ligne-scene.glissee {
+.glissee {
   opacity: 0.45;
 }
 
-/* Trait doré : là où la scène glissée viendra se placer. */
-.ligne-scene.survolee-dessus {
+/* Trait d'accent : là où la ligne glissée viendra se placer. */
+.survolee-dessus {
   box-shadow: 0 -3px 0 var(--accent);
 }
 
-.ligne-scene.survolee-dessous {
+.survolee-dessous {
   box-shadow: 0 3px 0 var(--accent);
 }
 
@@ -3214,18 +3242,6 @@ button.segment.avec-texte {
   display: inline-flex;
   align-items: center;
   gap: var(--esp-1);
-}
-
-.invitation.glissee {
-  opacity: 0.45;
-}
-
-.invitation.survolee-dessus {
-  box-shadow: 0 -3px 0 var(--accent);
-}
-
-.invitation.survolee-dessous {
-  box-shadow: 0 3px 0 var(--accent);
 }
 
 /* Indicateur de chargement d'une scène (l'image reste cachée tant que le brouillard n'est pas prêt). */

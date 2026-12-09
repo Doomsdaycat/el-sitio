@@ -138,7 +138,10 @@ export function tableProposee(jet: {
   reussi: boolean;
   demon: boolean;
   arme?: { action: "attaque" | "parade"; competence: string } | null;
+  /** Sort lancé depuis la fiche : un Démon propose l'incident magique. */
+  sort?: unknown;
 }): CleTable | null {
+  if (jet.sort && jet.demon) return "incident-magique";
   if (jet.arme?.action === "attaque" && jet.demon) {
     return COMPETENCES_DISTANCE.includes(jet.arme.competence) ? "incident-distance" : "incident-melee";
   }

@@ -28,6 +28,37 @@ export const BONUS_MAX = 5;
 export const LIBELLE_MAX = 40;
 export const FORMULE_MAX = 40;
 
+/** Sort lancé depuis la fiche (jet sur l'école). */
+export interface SortDuJet {
+  nom: string;
+  /** École de la fiche utilisée (pour le marqueur de progression), null pour un tour. */
+  ecole: string | null;
+  /** Niveau de puissance (null : sort sans niveau, ou tour). */
+  niveau: number | null;
+  /** PV dépensés (même si le sort échoue). */
+  pv: number;
+  effet: "degats" | "soins" | null;
+  /** Dés de l'effet au niveau lancé. */
+  formule: string | null;
+  /** Armure métallique portée au moment du sort (le métal empêche la magie : le MJ juge). */
+  metal: boolean;
+  /** Sort non préparé, lancé depuis le grimoire (temps d'incantation doublé). */
+  grimoire: boolean;
+  /** Dragon : effet choisi (« pv » : PV rendus ; « double » : dégâts ou soins doublés). */
+  choixDragon: "pv" | "double" | null;
+  /** Dégâts ou soins du sort déjà lancés. */
+  effetLance: boolean;
+}
+
+/** Tour de magie : réussit d'office et coûte 1 PV (pas de jet). */
+export interface ResultatTour {
+  type: "tour";
+  nom: string;
+  pv: number;
+  /** Armure métallique portée (le MJ juge). */
+  metal: boolean;
+}
+
 /** Résultat d'un jet de compétence ou de caractéristique (1D20 sous la valeur). */
 export interface ResultatCompetence {
   type: "competence";
@@ -52,6 +83,8 @@ export interface ResultatCompetence {
   contreLaMort?: { reussites: number; echecs: number; issue: "sauve" | "mort" | null; psRendus: number | null } | null;
   /** Attaque ou parade lancée depuis une arme de la fiche. */
   arme?: ArmeDuJet | null;
+  /** Sort lancé depuis la fiche. */
+  sort?: SortDuJet | null;
   /** Table déjà lancée depuis ce jet (incident, terreur) : le bouton ne sert qu'une fois. */
   tableLancee?: CleTable | null;
 }
@@ -123,7 +156,7 @@ export interface ResultatHorloge {
   meteo?: "degage" | "nuageux" | "pluvieux";
 }
 
-export type Resultat = ResultatCompetence | ResultatLibre | ResultatTable | ResultatPresentation | ResultatHorloge | ResultatRepos;
+export type Resultat = ResultatCompetence | ResultatLibre | ResultatTable | ResultatPresentation | ResultatHorloge | ResultatRepos | ResultatTour;
 
 /** Une ligne du journal, telle que le serveur l'envoie. */
 export interface EntreeJournal {
@@ -242,6 +275,7 @@ export function peutForcerPar(entree: EntreeJournal, moi: { id: number; role: "m
 /** Vrai si l'on peut lancer les dégâts de ce jet : une attaque réussie dont les dégâts n'ont pas été lancés. */
 export function peutLancerDegats(entree: EntreeJournal): boolean {
   const r = entree.resultat;
+  if (r?.type === "competence" && r.sort) return r.reussi && !!r.sort.formule && !r.sort.effetLance;
   if (r?.type !== "competence" || !r.arme || r.arme.degatsLances) return false;
   return r.arme.action === "attaque" ? r.reussi : estContreAttaque(r);
 }

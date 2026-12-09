@@ -1,7 +1,19 @@
 // Fiches de personnage : contenu, valeurs calculées et modifications autorisées.
 // Partagé entre le serveur (qui valide et enregistre) et l'interface (qui affiche).
 
-import { ETATS, type ArmeDuJet, type IdEtat } from "./jets.ts";
+import { ETATS, type ArmeDuJet, type IdEtat, type SortDuJet } from "./jets.ts";
+import {
+  coutSort,
+  ecolePourSort,
+  ErreurSort,
+  estTour,
+  formuleSort,
+  lireModeleSort,
+  niveauPuissance,
+  SORTS_MAX,
+  type ModeleSort,
+  type SortFiche,
+} from "./sorts.ts";
 
 export const CARACS = ["FOR", "CON", "AGI", "INT", "VOL", "CHA"] as const;
 export type Carac = (typeof CARACS)[number];
@@ -23,6 +35,8 @@ export const FAMILLES = [
   { id: "elfe", nom: "Elfe", feminin: null, deplacement: 10 },
   { id: "colvert", nom: "Colvert", feminin: null, deplacement: 8 },
   { id: "lupin", nom: "Lupin", feminin: null, deplacement: 12 },
+  // Ajoutée à la demande d'Antoine (9 décembre 2026).
+  { id: "grenouille", nom: "Grenouille", feminin: null, deplacement: 12 },
 ] as const;
 
 /** Suffixe de la famille choisie au féminin : « humain:f » = Humaine. */
@@ -38,8 +52,8 @@ export function familleDe(valeur: string): (typeof FAMILLES)[number] | undefined
 
 /**
  * Personnage au féminin : famille ou profession choisie au féminin (si l'une est au masculin
- * et l'autre au féminin, le féminin l'emporte, choix d'Antoine). Barde, Mage, Elfe, Colvert et
- * Lupin ne changent pas : ils ne disent rien du genre.
+ * et l'autre au féminin, le féminin l'emporte, choix d'Antoine). Barde, Mage, Elfe, Colvert,
+ * Lupin et Grenouille ne changent pas : ils ne disent rien du genre.
  */
 export function estFeminin(f: { famille: string; profession: string }): boolean {
   return f.famille.endsWith(FAMILLE_FEMININ) || PROFESSIONS.some((p) => p.feminin !== null && p.feminin === f.profession);
@@ -139,6 +153,8 @@ export const PHRASE_MAX = 200;
 export const PIECES_MAX = 99999;
 export const MAX_FIXE_MIN = 1;
 export const MAX_FIXE_MAX = 60;
+export const DEPLACEMENT_MIN = 0;
+export const DEPLACEMENT_MAX = 40;
 export const OBJETS_MAX = 40;
 export const POIDS_MAX = 9;
 export const ARMES_MAX = 10;
@@ -195,6 +211,8 @@ export interface Fiche {
   /** Maximum de PS et de PV choisi à la main (Robustesse, Concentration) ; null = CON ou VOL. */
   psMaxFixe: number | null;
   pvMaxFixe: number | null;
+  /** Déplacement saisi à la main (capacité, sort, règle maison) ; null = famille et AGI. */
+  deplacementFixe: number | null;
   /**
    * Marqueurs de progression : compétences (id) et écoles de magie (id) cochées. Cochés à la main,
    * ou par le serveur quand un jet de la compétence tombe sur un dragon ou un démon.
@@ -215,6 +233,8 @@ export interface Fiche {
   /** Intervalle de l'horloge du jour (horloge ÷ 24) du dernier round / de la dernière période de repos. */
   reposRound: number | null;
   reposPeriode: number | null;
+  /** Sorts et tours de magie connus (copies de la liste du livre), préparés ou non. */
+  sorts: SortFiche[];
 }
 
 /** Avatar : JPG, PNG, WebP ou GIF (animé compris), 5 Mo au plus. */
@@ -328,6 +348,7 @@ export function ficheVide(joueurId: number): Fiche {
     faiblesse: "",
     bourse: { or: 0, argent: 0, cuivre: 0 },
     psMaxFixe: null,
+    deplacementFixe: null,
     pvMaxFixe: null,
     progression: [],
     inventaire: [],
@@ -338,6 +359,7 @@ export function ficheVide(joueurId: number): Fiche {
     avatar: null,
     reposRound: null,
     reposPeriode: null,
+    sorts: [],
   };
 }
 
@@ -426,6 +448,11 @@ export function chanceDeBase(valeurCarac: number): number {
 
 /** Déplacement : base de la famille, modifiée par l'AGI. null si la famille n'est pas choisie. */
 export function deplacement(f: Fiche): number | null {
+  return f.deplacementFixe ?? deplacementCalcule(f);
+}
+
+/** Déplacement de la famille, modifié par l'AGI (sans la valeur saisie à la main). */
+export function deplacementCalcule(f: Fiche): number | null {
   const famille = familleDe(f.famille);
   if (!famille) return null;
   const agi = f.caracs.AGI;
@@ -458,6 +485,66 @@ export function etatGenant(f: Fiche, carac: Carac): IdEtat | null {
   return etat && f.etats.includes(etat.id) ? etat.id : null;
 }
 
+/** La liste dans l'ordre donné ; refusé si les identifiants ne sont pas exactement ceux de la liste. */
+function reordonner<T extends { id: string }>(liste: T[], ids: unknown): T[] {
+  const voulus = Array.isArray(ids) ? ids : [];
+  const ordre = voulus.map((id) => liste.find((x) => x.id === id));
+  if (ordre.length !== liste.length || new Set(voulus).size !== voulus.length || ordre.some((x) => !x)) {
+    throw new ErreurFiche("La liste a changé entre-temps : réessaie.");
+  }
+  return ordre as T[];
+}
+
+// ---------------------------------------------------------------------------
+// Sorts (chapitre 5)
+
+/** Sorts préparés au plus : la chance de base de l'INT (les tours de magie ne comptent pas). */
+export const sortsPreparesMax = (f: Fiche): number => chanceDeBase(f.caracs.INT);
+export const sortsPrepares = (f: Fiche): number => f.sorts.filter((s) => s.prepare && !estTour(s)).length;
+
+/** Armure métallique portée (cotte de mailles, plates) : pas de magie (le métal l'empêche). */
+export const armureMetallique = (f: Fiche): boolean =>
+  f.protections.some((p) => p.portee && p.genre === "armure" && (p.matiere === "mailles" || p.matiere === "plates"));
+
+/**
+ * Lancer un sort de la fiche : école utilisée et sa valeur, état gênant (INT), coût en PV, dés de
+ * l'effet. Refusé sans école qui convienne ou sans assez de PV (l'énergie du corps viendra plus tard).
+ */
+export function preparerSort(
+  f: Fiche,
+  sortId: string,
+  niveauDemande: unknown,
+): { sort: SortFiche; libelle: string; valeur: number; etat: IdEtat | null; duJet: SortDuJet } {
+  const sort = f.sorts.find((x) => x.id === sortId);
+  if (!sort) throw new ErreurSort("Ce sort n'est plus sur la fiche.");
+  const niveau = niveauPuissance(sort, niveauDemande);
+  const cout = coutSort(sort, niveau);
+  if (f.pvActuels < cout) {
+    throw new ErreurSort(`Pas assez de PV : ${sort.nom} en coûte ${cout} (l'énergie du corps n'est pas encore dans l'outil).`);
+  }
+  const tour = estTour(sort);
+  const ecole = ecolePourSort(f.ecoles, sort.ecole);
+  if (!ecole && !tour) throw new ErreurSort(`Il faut une école de magie sur la fiche pour lancer ${sort.nom}.`);
+  return {
+    sort,
+    libelle: `${tour ? "Tour" : "Sort"} : ${sort.nom}${sort.puissance && !tour ? ` (niveau ${niveau})` : ""}`,
+    valeur: ecole?.niveau ?? 0,
+    etat: etatGenant(f, "INT"),
+    duJet: {
+      nom: sort.nom,
+      ecole: ecole?.id ?? null,
+      niveau: sort.puissance && !tour ? niveau : null,
+      pv: cout,
+      effet: sort.effet,
+      formule: formuleSort(sort, niveau),
+      metal: armureMetallique(f),
+      grimoire: !tour && !sort.prepare,
+      choixDragon: null,
+      effetLance: false,
+    },
+  };
+}
+
 /** Nom affiché d'une fiche : le nom du personnage, ou à défaut celui du joueur. */
 export function nomFiche(f: Fiche, nomJoueur: string | null): string {
   return f.nomPersonnage.trim() || `Personnage de ${nomJoueur ?? "?"}`;
@@ -481,6 +568,8 @@ export type ModificationFiche =
   | { champ: "bourse"; piece: keyof Bourse; valeur: number }
   /** null : le maximum revient à la CON (PS) ou à la VOL (PV). */
   | { champ: "psMax" | "pvMax"; valeur: number | null }
+  /** Déplacement saisi à la main ; null revient au calcul (famille et AGI). */
+  | { champ: "deplacement"; valeur: number | null }
   | { champ: "progression"; id: string; actif: boolean }
   /** Retirer l'avatar (le dépôt d'un avatar passe par HTTP, /api/avatar). */
   | { champ: "retirerAvatar" }
@@ -492,6 +581,11 @@ export type ModificationFiche =
   /** Ajoute (sans id) ou remplace une arme. */
   | { champ: "arme"; arme: Omit<Arme, "id" | "enMain" | "mains"> & { id?: string; mains?: 1 | 2 } }
   | { champ: "retirerArme"; id: string }
+  /** Nouvel ordre des armes ou des protections : tous les identifiants, chacun une fois. */
+  | { champ: "ordreArmes" | "ordreProtections"; ids: string[] }
+  | { champ: "ajouterSort"; sort: ModeleSort }
+  | { champ: "retirerSort"; id: string }
+  | { champ: "preparerSort"; id: string; prepare: boolean }
   | { champ: "armeEnMain"; id: string; actif: boolean }
   /** Ajoute (sans id) ou remplace une armure ou un heaume. */
   | { champ: "protection"; protection: Omit<Protection, "id" | "portee"> & { id?: string } }
@@ -704,6 +798,9 @@ export function appliquerModification(
       f.bourse[m.piece] = entier(m.valeur, 0, PIECES_MAX, "Pièces");
       break;
     }
+    case "deplacement":
+      f.deplacementFixe = m.valeur === null ? null : entier(m.valeur, DEPLACEMENT_MIN, DEPLACEMENT_MAX, "Déplacement");
+      break;
     case "psMax":
     case "pvMax": {
       const fixe = m.valeur === null ? null : entier(m.valeur, MAX_FIXE_MIN, MAX_FIXE_MAX, "Maximum");
@@ -736,7 +833,7 @@ export function appliquerModification(
       f.sacADos = m.actif === true;
       break;
     case "minuscules":
-      f.minuscules = texte(m.valeur, TEXTE_LONG_MAX, "Objets minuscules");
+      f.minuscules = texte(m.valeur, TEXTE_LONG_MAX, "Objets minuscules et vêtements");
       break;
     case "arme": {
       const a = m.arme ?? ({} as Partial<Arme>);
@@ -753,6 +850,33 @@ export function appliquerModification(
     }
     case "retirerArme":
       f.armes = f.armes.filter((a) => a.id !== m.id);
+      break;
+    case "ajouterSort": {
+      const s = lireModeleSort(m.sort);
+      if (f.sorts.length >= SORTS_MAX) throw new ErreurFiche(`${SORTS_MAX} sorts au plus.`);
+      if (f.sorts.some((x) => x.nom.toLowerCase() === s.nom.toLowerCase())) throw new ErreurFiche(`${s.nom} est déjà sur la fiche.`);
+      // Préparé d'office s'il reste de la place (un tour de magie l'est toujours).
+      f.sorts.push({ id: nouvelId(), ...s, prepare: estTour(s) || sortsPrepares(f) < sortsPreparesMax(f) });
+      break;
+    }
+    case "retirerSort":
+      f.sorts = f.sorts.filter((x) => x.id !== m.id);
+      break;
+    case "preparerSort": {
+      const s = f.sorts.find((x) => x.id === m.id);
+      if (!s) throw new ErreurFiche("Ce sort n'est plus sur la fiche.");
+      if (estTour(s)) throw new ErreurFiche("Un tour de magie est toujours préparé.");
+      if (m.prepare === true && !s.prepare && sortsPrepares(f) >= sortsPreparesMax(f)) {
+        throw new ErreurFiche(`${sortsPreparesMax(f)} sorts préparés au plus (chance de base de l'INT) : retire d'abord la préparation d'un autre.`);
+      }
+      s.prepare = m.prepare === true;
+      break;
+    }
+    case "ordreArmes":
+      f.armes = reordonner(f.armes, m.ids);
+      break;
+    case "ordreProtections":
+      f.protections = reordonner(f.protections, m.ids);
       break;
     case "armeEnMain": {
       const arme = f.armes.find((a) => a.id === m.id);

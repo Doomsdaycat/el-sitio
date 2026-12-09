@@ -136,8 +136,8 @@ function BoutonsDegats({ entree, moi }: { entree: EntreeJournal; moi: Moi }) {
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoye, setEnvoye] = useState(false);
   const r = entree.resultat;
-  if (r?.type !== "competence" || !r.arme) return null;
-  const arme = r.arme;
+  if (r?.type !== "competence" || !(r.arme || r.sort?.formule)) return null;
+  const sort = r.sort;
   const lancer = (double: boolean) => {
     setEnvoye(true);
     socket.emit("jet:degats", { id: entree.id, double }, (rep: Reponse) => {
@@ -150,17 +150,28 @@ function BoutonsDegats({ entree, moi }: { entree: EntreeJournal; moi: Moi }) {
   return (
     <div className="degats-lancer" onClick={(e) => e.stopPropagation()}>
       <span className="boutons-degats">
-        {arme.action === "parade" ? (
-          <button type="button" disabled={envoye} title={`${AIDE_CONTRE_ATTAQUE} Lancer ${formuleDegats(arme)}.`} onClick={() => lancer(false)}>
+        {sort?.formule ? (
+          <>
+            <button type="button" className={r.dragon ? "secondaire" : undefined} disabled={envoye} title={`Lancer ${sort.formule}`} onClick={() => lancer(false)}>
+              {sort.effet === "soins" ? "❤️ Soins" : "💥 Dégâts"}
+            </button>
+            {r.dragon && (
+              <button type="button" disabled={envoye} title={`Dragon : lancer ${formuleDegats({ degats: sort.formule, bonus: null }, true)} (dés doublés)`} onClick={() => lancer(true)}>
+                {sort.effet === "soins" ? "❤️ Soins ×2" : "💥 Dégâts ×2"}
+              </button>
+            )}
+          </>
+        ) : !r.arme ? null : r.arme.action === "parade" ? (
+          <button type="button" disabled={envoye} title={`${AIDE_CONTRE_ATTAQUE} Lancer ${formuleDegats(r.arme)}.`} onClick={() => lancer(false)}>
             ⚔️ Contre-attaque
           </button>
         ) : (
           <>
-            <button type="button" className={r.dragon ? "secondaire" : undefined} disabled={envoye} title={`Lancer ${formuleDegats(arme)}`} onClick={() => lancer(false)}>
+            <button type="button" className={r.dragon ? "secondaire" : undefined} disabled={envoye} title={`Lancer ${formuleDegats(r.arme)}`} onClick={() => lancer(false)}>
               💥 Dégâts
             </button>
             {r.dragon && (
-              <button type="button" disabled={envoye} title={`Coup critique : lancer ${formuleDegats(arme, true)} (dés de l'arme doublés)`} onClick={() => lancer(true)}>
+              <button type="button" disabled={envoye} title={`Coup critique : lancer ${formuleDegats(r.arme, true)} (dés de l'arme doublés)`} onClick={() => lancer(true)}>
                 💥 Dégâts ×2
               </button>
             )}
