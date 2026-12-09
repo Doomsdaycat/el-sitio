@@ -5509,3 +5509,24 @@ button:hover > .chevron-depliant.petit {
     animation: none;
   }
 }
+
+/* Minuteur : posé sur la bande verte du bas du cadre (entre 3 et 6 px sous la fenêtre), il se vide des côtés vers le centre. */
+.minuteur-lancer {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  left: -6px;
+  height: 3px;
+  background: var(--accent);
+  transform-origin: center;
+  animation: vider-minuteur linear forwards;
+}
+
+@keyframes vider-minuteur {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}

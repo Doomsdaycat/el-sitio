@@ -30,6 +30,8 @@ import { nomAuteur, nomPour } from "./noms.ts";
 /** Durée du roulis (ms), et temps d'affichage une fois les dés posés. */
 const DUREE_ROULIS = 1250;
 const DUREE_VERDICT = 4200;
+/** Jet libre : plus long, pour lire le détail (« 4 + 6 + 3 + 8 »). */
+const DUREE_VERDICT_LIBRE = 6000;
 /** Au-delà, les dés suivants ne sont pas dessinés (« +N dés »). */
 const DES_MAX = 12;
 
@@ -185,11 +187,12 @@ function Fenetre({ entree }: { entree: EntreeJournal }) {
     window.addEventListener("keydown", touche);
     return () => window.removeEventListener("keydown", touche);
   }, []);
+  const duree = entree.resultat?.type === "libre" ? DUREE_VERDICT_LIBRE : DUREE_VERDICT;
   useEffect(() => {
     if (!pose) return;
-    const minuterie = window.setTimeout(fermerLancer, DUREE_VERDICT);
+    const minuterie = window.setTimeout(fermerLancer, duree);
     return () => window.clearTimeout(minuterie);
-  }, [pose]);
+  }, [pose, duree]);
 
   // Étincelles (Dragon) ou flammes (Démon) de chaque côté du verdict.
   const genre = mise.verdict.genre;
@@ -219,6 +222,8 @@ function Fenetre({ entree }: { entree: EntreeJournal }) {
         <Coin place="hd" />
         <Coin place="bg" />
         <Coin place="bd" />
+        {/* Temps restant avant la fermeture : une barre dans la bande verte du bas du cadre, qui se vide. */}
+        {pose && <span className="minuteur-lancer" style={{ animationDuration: `${duree}ms` }} aria-hidden="true" />}
         <p className="qui-lancer">
           {nomAuteur(entree, fiches)}
           {entree.libelle && <> · {entree.libelle}</>}
