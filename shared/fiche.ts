@@ -15,27 +15,57 @@ export const NOMS_CARACS: Record<Carac, string> = {
   CHA: "Charisme",
 };
 
+/** `feminin` : formulation au féminin, choisie dans le menu (♂ / ♀) ; absente si le mot ne change pas. */
 export const FAMILLES = [
-  { id: "humain", nom: "Humain", deplacement: 10 },
-  { id: "halfelin", nom: "Halfelin", deplacement: 8 },
-  { id: "nain", nom: "Nain", deplacement: 8 },
-  { id: "elfe", nom: "Elfe", deplacement: 10 },
-  { id: "colvert", nom: "Colvert", deplacement: 8 },
-  { id: "lupin", nom: "Lupin", deplacement: 12 },
+  { id: "humain", nom: "Humain", feminin: "Humaine", deplacement: 10 },
+  { id: "halfelin", nom: "Halfelin", feminin: "Halfeline", deplacement: 8 },
+  { id: "nain", nom: "Nain", feminin: "Naine", deplacement: 8 },
+  { id: "elfe", nom: "Elfe", feminin: null, deplacement: 10 },
+  { id: "colvert", nom: "Colvert", feminin: null, deplacement: 8 },
+  { id: "lupin", nom: "Lupin", feminin: null, deplacement: 12 },
 ] as const;
 
+/** Suffixe de la famille choisie au féminin : « humain:f » = Humaine. */
+const FAMILLE_FEMININ = ":f";
+
+/** Famille d'une fiche (la valeur peut porter le suffixe du féminin), ou undefined. */
+export function familleDe(valeur: string): (typeof FAMILLES)[number] | undefined {
+  const id = valeur.endsWith(FAMILLE_FEMININ) ? valeur.slice(0, -FAMILLE_FEMININ.length) : valeur;
+  const f = FAMILLES.find((x) => x.id === id);
+  if (!f || (valeur !== id && f.feminin === null)) return undefined;
+  return f;
+}
+
+/** Une entrée d'un menu à formulations : la forme masculine, et la féminine si le mot change. */
+export interface FormesGenre {
+  m: { valeur: string; nom: string };
+  f: { valeur: string; nom: string } | null;
+}
+
+/** Menu des familles : la valeur enregistrée au féminin porte le suffixe « :f ». */
+export const FORMES_FAMILLES: FormesGenre[] = FAMILLES.map((x) => ({
+  m: { valeur: x.id, nom: x.nom },
+  f: x.feminin === null ? null : { valeur: x.id + FAMILLE_FEMININ, nom: x.feminin },
+}));
+
+/** Professions, au masculin et au féminin (la fiche garde le mot choisi). */
 export const PROFESSIONS = [
-  "Artisan",
-  "Barde",
-  "Chasseur",
-  "Chevalier",
-  "Combattant",
-  "Érudit",
-  "Mage",
-  "Marchand",
-  "Marin",
-  "Voleur",
+  { nom: "Artisan", feminin: "Artisane" },
+  { nom: "Barde", feminin: null },
+  { nom: "Chasseur", feminin: "Chasseresse" },
+  { nom: "Chevalier", feminin: "Chevalière" },
+  { nom: "Combattant", feminin: "Combattante" },
+  { nom: "Érudit", feminin: "Érudite" },
+  { nom: "Mage", feminin: null },
+  { nom: "Marchand", feminin: "Marchande" },
+  { nom: "Marin", feminin: "Vogueuse" },
+  { nom: "Voleur", feminin: "Voleuse" },
 ] as const;
+
+export const FORMES_PROFESSIONS: FormesGenre[] = PROFESSIONS.map((x) => ({
+  m: { valeur: x.nom, nom: x.nom },
+  f: x.feminin === null ? null : { valeur: x.feminin, nom: x.feminin },
+}));
 
 export const AGES = ["Jeune", "Adulte", "Âgé"] as const;
 
@@ -377,7 +407,7 @@ export function chanceDeBase(valeurCarac: number): number {
 
 /** Déplacement : base de la famille, modifiée par l'AGI. null si la famille n'est pas choisie. */
 export function deplacement(f: Fiche): number | null {
-  const famille = FAMILLES.find((x) => x.id === f.famille);
+  const famille = familleDe(f.famille);
   if (!famille) return null;
   const agi = f.caracs.AGI;
   let modif = 0;
@@ -473,6 +503,81 @@ function texte(valeur: unknown, max: number, quoi: string): string {
 const ligne = (valeur: unknown, quoi: string) =>
   texte(valeur, TEXTE_COURT_MAX, quoi).replace(/\s+/g, " ").trim();
 
+/** Vérifie une arme saisie (formulaire de la fiche ou liste d'armes importée). */
+export function lireArmeSaisie(a: Partial<Arme>): Omit<Arme, "id" | "enMain"> {
+  const nom = ligne(a.nom, "Arme");
+  if (nom === "") throw new ErreurFiche("Donne un nom à l'arme.");
+  const competence = COMPETENCES.find((c) => c.arme && c.id === a.competence);
+  if (!competence) throw new ErreurFiche("Choisis la compétence d'arme.");
+  const degats = String(a.degats ?? "").toUpperCase().replace(/\s+/g, "");
+  if (!FORMAT_DEGATS.test(degats)) throw new ErreurFiche("Dégâts : une formule comme 2D6 ou 1D8+1.");
+  return {
+    nom,
+    competence: competence.id,
+    degats,
+    portee: ligne(a.portee ?? "", "Portée").slice(0, 10),
+    solidite: a.solidite === null || a.solidite === undefined ? null : entier(a.solidite, 0, SOLIDITE_MAX, "Solidité"),
+    forRequise: a.forRequise === null || a.forRequise === undefined ? null : entier(a.forRequise, CARAC_MIN, CARAC_MAX, "FOR requise"),
+    mains: a.mains === 2 ? 2 : 1,
+    traits: ligne(a.traits ?? "", "Traits"),
+    sansBonus: a.sansBonus === true,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Liste d'armes (tirée du livre) : importée par le MJ, jamais dans le dépôt ; elle préremplit le
+// formulaire d'arme de la fiche.
+
+/** Une arme de la liste : ce qu'on recopie dans la fiche, plus son groupe (« Corps à corps »…). */
+export type ModeleArme = Omit<Arme, "id" | "enMain"> & { groupe: string };
+
+export const MODELES_ARMES_MAX = 200;
+
+/** Compare deux noms sans accents ni casse (« Épées » = « epees »). */
+const cleNom = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+
+/**
+ * Lit un fichier de liste d'armes (JSON : liste, ou { armes: liste }). Chaque arme : nom, groupe,
+ * competence (identifiant ou nom : « Épées »), mains (1 ou 2), forRequise, portee, degats,
+ * solidite (null ou absent si sans objet), traits, sansBonus. Tout est vérifié ; l'erreur nomme l'arme.
+ */
+export function lireModelesArmes(donnees: unknown): ModeleArme[] {
+  const liste = Array.isArray(donnees) ? donnees : (donnees as { armes?: unknown } | null)?.armes;
+  if (!Array.isArray(liste) || liste.length === 0) throw new ErreurFiche("Aucune arme dans ce fichier.");
+  if (liste.length > MODELES_ARMES_MAX) throw new ErreurFiche(`${MODELES_ARMES_MAX} armes au plus.`);
+  const vus = new Set<string>();
+  return liste.map((brut, i) => {
+    const d = (brut ?? {}) as Record<string, unknown>;
+    const quoi = typeof d.nom === "string" && d.nom.trim() ? `« ${d.nom.trim().slice(0, 40)} »` : `arme n° ${i + 1}`;
+    try {
+      const competence = typeof d.competence === "string" ? COMPETENCES.find((c) => c.arme && (c.id === d.competence || cleNom(c.nom) === cleNom(d.competence as string)))?.id : undefined;
+      const nombre = (v: unknown) => (v === null || v === undefined || v === "" || v === "—" ? null : v);
+      const arme = lireArmeSaisie({
+        nom: d.nom as string,
+        competence,
+        degats: d.degats as string,
+        portee: d.portee === undefined || d.portee === null ? "" : String(d.portee),
+        solidite: nombre(d.solidite) as number | null,
+        forRequise: nombre(d.forRequise) as number | null,
+        mains: d.mains === 2 || d.mains === "2" || d.mains === "2M" ? 2 : 1,
+        traits: typeof d.traits === "string" ? d.traits : "",
+        sansBonus: d.sansBonus === true,
+      });
+      if (vus.has(cleNom(arme.nom))) throw new ErreurFiche("présente deux fois.");
+      vus.add(cleNom(arme.nom));
+      return { ...arme, groupe: typeof d.groupe === "string" && d.groupe.trim() ? ligne(d.groupe, "Groupe") : "Armes" };
+    } catch (e) {
+      if (e instanceof ErreurFiche) throw new ErreurFiche(`Arme ${quoi} : ${e.message}`);
+      throw e;
+    }
+  });
+}
+
 /**
  * Applique une modification à une fiche et renvoie la nouvelle fiche.
  * Lance ErreurFiche si la modification n'est pas valable. La fiche d'origine n'est pas modifiée.
@@ -489,7 +594,7 @@ export function appliquerModification(
       break;
     case "famille": {
       const v = String(m.valeur ?? "");
-      if (v !== "" && !FAMILLES.some((x) => x.id === v)) throw new ErreurFiche("Famille inconnue.");
+      if (v !== "" && !familleDe(v)) throw new ErreurFiche("Famille inconnue.");
       f.famille = v;
       break;
     }
@@ -616,23 +721,7 @@ export function appliquerModification(
       break;
     case "arme": {
       const a = m.arme ?? ({} as Partial<Arme>);
-      const nom = ligne(a.nom, "Arme");
-      if (nom === "") throw new ErreurFiche("Donne un nom à l'arme.");
-      const competence = COMPETENCES.find((c) => c.arme && c.id === a.competence);
-      if (!competence) throw new ErreurFiche("Choisis la compétence d'arme.");
-      const degats = String(a.degats ?? "").toUpperCase().replace(/\s+/g, "");
-      if (!FORMAT_DEGATS.test(degats)) throw new ErreurFiche("Dégâts : une formule comme 2D6 ou 1D8+1.");
-      const propre: Omit<Arme, "id" | "enMain"> = {
-        nom,
-        competence: competence.id,
-        degats,
-        portee: ligne(a.portee ?? "", "Portée").slice(0, 10),
-        solidite: a.solidite === null || a.solidite === undefined ? null : entier(a.solidite, 0, SOLIDITE_MAX, "Solidité"),
-        forRequise: a.forRequise === null || a.forRequise === undefined ? null : entier(a.forRequise, CARAC_MIN, CARAC_MAX, "FOR requise"),
-        mains: a.mains === 2 ? 2 : 1,
-        traits: ligne(a.traits ?? "", "Traits"),
-        sansBonus: a.sansBonus === true,
-      };
+      const propre = lireArmeSaisie(a);
       const existante = a.id ? f.armes.find((x) => x.id === a.id) : undefined;
       if (a.id && !existante) throw new ErreurFiche("Cette arme n'est plus sur la fiche.");
       if (existante) Object.assign(existante, propre);

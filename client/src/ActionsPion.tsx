@@ -9,7 +9,8 @@ import type { Reponse } from "../../shared/messages.ts";
 import { FORMATS_IMAGE, urlImage } from "../../shared/scenes.ts";
 import { AVATAR_TAILLE_MAX } from "../../shared/fiche.ts";
 import { jeton, socket } from "./connexion.ts";
-import { ouvrirFichePion, useEtat } from "./etat.ts";
+import { ouvrirFichePion, recadrer, useEtat } from "./etat.ts";
+import { ImageCadree, VignettePortrait } from "./ImageCadree.tsx";
 
 /** Ce qui est déplié sous les boutons d'un pion. */
 export type ExtensionPion = "marqueurs" | "portrait" | null;
@@ -54,7 +55,7 @@ export function BoutonImagePion({ pion, ouvert, basculer }: { pion: Pion; ouvert
       onClick={basculer}
     >
       {pion.image ? (
-        <img className="pastille-image" src={urlImage(pion.image)} alt="" style={{ borderColor: pion.couleur }} />
+        <ImageCadree id={pion.image} className="pastille-image" style={{ borderColor: pion.couleur }} />
       ) : (
         <span className="pastille-couleur" style={{ background: pion.couleur }} />
       )}
@@ -199,16 +200,7 @@ export function DetailActionsPion({ pion: p, extension, repondre }: { pion: Pion
           <span style={{ background: p.couleur }} />
         </button>
         {portraits.map((i) => (
-          <button
-            key={i.id}
-            type="button"
-            className={p.image === i.id ? "vignette-pion actif" : "vignette-pion"}
-            title={i.nom}
-            aria-label={`Portrait ${i.nom}`}
-            onClick={() => modifierPion(p.id, { image: i.id }, repondre)}
-          >
-            <img src={urlImage(i.id)} alt="" loading="lazy" />
-          </button>
+          <VignettePortrait key={i.id} id={i.id} nom={i.nom} actif={p.image === i.id} choisir={() => modifierPion(p.id, { image: i.id }, repondre)} />
         ))}
         <button
           type="button"
@@ -231,10 +223,18 @@ export function DetailActionsPion({ pion: p, extension, repondre }: { pion: Pion
           e.target.value = "";
           if (!fichier) return;
           setEnvoi(true);
-          repondre(await deposerPortrait(p.id, fichier));
+          const r = await deposerPortrait(p.id, fichier);
+          repondre(r);
           setEnvoi(false);
+          // Juste après le dépôt : l'éditeur de cadrage s'ouvre.
+          if (r.ok && r.id) recadrer(r.id);
         }}
       />
+      {p.image && (
+        <button type="button" className="lien petit recadrer-portrait" onClick={() => recadrer(p.image)}>
+          ✂️ Recadrer ce portrait
+        </button>
+      )}
       {p.image && portraits.some((i) => i.id === p.image) && (
         <BoutonConfirmer
           variante="lien"

@@ -122,8 +122,18 @@ export function brancherPnj(io: Io, socket: SocketBrumeland, partieId: number): 
         verifierPlace(1);
         id = nouvelId();
       }
+      const avant = lirePnj(id)?.image;
       ecrire(id, fiche);
       diffuserPnj(io);
+      // Nouveau portrait : les pions qui avaient l'ancien (ou aucun) le prennent ; ceux qui ont
+      // reçu leur propre image la gardent.
+      if (avant !== undefined && avant !== fiche.image) {
+        const parties = base
+          .prepare("SELECT DISTINCT partie_id AS id FROM pion WHERE pnj_id = ? AND image IS ?")
+          .all(id, avant) as { id: number }[];
+        base.prepare("UPDATE pion SET image = ? WHERE pnj_id = ? AND image IS ?").run(fiche.image, id, avant);
+        for (const p of parties) diffuserScenes(io, p.id);
+      }
       return { ok: true, id };
     }),
   );

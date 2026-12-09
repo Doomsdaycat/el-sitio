@@ -1045,7 +1045,8 @@ select option {
   gap: var(--esp-2);
 }
 
-.fiche .fiche-identite select {
+.fiche .fiche-identite select,
+.fiche .fiche-identite .bouton-menu-genre {
   width: auto;
   padding-top: var(--esp-1);
   padding-bottom: var(--esp-1);
@@ -1157,8 +1158,21 @@ select option {
   border-color: var(--erreur);
 }
 
+/* Déplac., Bonus FOR, Bonus AGI : nom sur une ligne, valeur centrée dans la hauteur restante,
+   pour que les trois valeurs soient alignées quelle que soit la largeur. */
 .carte-carac.calculee {
+  grid-template-rows: auto 1fr;
+  align-content: stretch;
   background: transparent;
+}
+
+.carte-carac.calculee .nom-jet {
+  font-size: var(--texte-s);
+  white-space: nowrap;
+}
+
+.carte-carac.calculee .valeur-calculee {
+  align-self: center;
 }
 
 .valeur-calculee {
@@ -1764,7 +1778,7 @@ button.choix.actif {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 2.2rem 2rem;
   align-items: center;
-  gap: var(--esp-3);
+  gap: var(--esp-2);
   padding: var(--esp-1) 0;
   border-bottom: 1px solid var(--bordure);
 }
@@ -1807,6 +1821,36 @@ button.choix.actif {
 
 .ligne-objet > button.lien {
   justify-self: start;
+}
+
+/* Poids et ✕ discrets, comme le nom : le cadre du poids n'apparaît qu'au survol ou en saisie,
+   la croix n'apparaît qu'au survol de la ligne (rouge sous la souris). */
+.fiche .ligne-objet .champ-nombre.poids {
+  border-color: transparent;
+  background-color: transparent;
+}
+
+.fiche .ligne-objet .champ-nombre.poids:not(:disabled):hover,
+.fiche .ligne-objet .champ-nombre.poids:focus {
+  border-color: var(--bordure);
+}
+
+.ligne-objet > button.retirer-objet {
+  justify-self: center;
+  padding: var(--esp-1) var(--esp-2);
+  color: var(--discret);
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.ligne-objet:hover > button.retirer-objet,
+.ligne-objet > button.retirer-objet:focus-visible {
+  opacity: 1;
+}
+
+.ligne-objet > button.retirer-objet:hover {
+  color: var(--erreur);
 }
 
 .ligne-objet > button.voir-armes {
@@ -1858,8 +1902,36 @@ button.choix.actif {
   gap: var(--esp-3);
 }
 
+/* − montant + d'un seul bloc (bords communs, arrondis aux extrémités seulement), plus étroit,
+   pour garder de l'air entre les trois pièces. */
+.groupe-nombre {
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.groupe-nombre > button {
+  width: 1.4rem;
+  padding: 0;
+  font-size: var(--texte-s);
+  border-radius: 0;
+}
+
+.groupe-nombre > button:first-child {
+  border-radius: var(--arrondi-m) 0 0 var(--arrondi-m);
+  border-right: none;
+}
+
+.groupe-nombre > button:last-child {
+  border-radius: 0 var(--arrondi-m) var(--arrondi-m) 0;
+  border-left: none;
+}
+
+.groupe-nombre > .champ-nombre {
+  border-radius: 0;
+}
+
 .bourse .champ-nombre {
-  width: 4.5rem;
+  width: 3.2rem;
 }
 
 /* Petite pièce de couleur entre le montant et son sigle : or jaune, argent gris, cuivre orangé.
@@ -4535,11 +4607,16 @@ button.bascule {
   align-items: center;
   gap: var(--esp-2);
   padding: var(--esp-2) var(--esp-4);
-  color: var(--texte);
+  /* Éteinte : texte grisé, pour qu'on voie d'un coup d'œil que l'option n'est pas active. */
+  color: var(--discret);
   background: transparent;
   border: 1px solid var(--bordure);
   border-radius: var(--arrondi-m);
   white-space: nowrap;
+}
+
+button.bascule:hover:not(:disabled) {
+  color: var(--texte);
 }
 
 button.bascule.petit {
@@ -5579,4 +5656,305 @@ button:hover > .chevron-depliant.petit {
 
 .prochain-jet .compteur-nom {
   flex: none;
+}
+
+/* Onglet PNJ : notes de la fiche, modifiables sur place (enregistrées en tapant). */
+.notes-pnj-partie {
+  display: grid;
+  gap: var(--esp-2);
+}
+
+.notes-pnj-partie h4 {
+  margin: 0;
+}
+
+/* Gestion › Armes : la liste importée, en tableau compact. */
+.liste-armes-modeles {
+  overflow-x: auto;
+}
+
+.liste-armes-modeles table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--texte-s);
+}
+
+.liste-armes-modeles th {
+  text-align: left;
+  font-weight: normal;
+  color: var(--discret);
+  font-size: var(--texte-xs);
+}
+
+.liste-armes-modeles th,
+.liste-armes-modeles td {
+  padding: var(--esp-2) var(--esp-3);
+  border-bottom: 1px solid var(--bordure);
+  white-space: nowrap;
+}
+
+.liste-armes-modeles td:last-child {
+  white-space: normal;
+}
+
+/* Formulaire d'arme : choix dans la liste importée, sur toute la largeur. */
+.choix-modele-arme select {
+  width: 100%;
+}
+
+/* En-tête de l'inventaire : « Objets » à gauche, « poids » au-dessus de la colonne des poids. */
+.ligne-objet.entete-objets {
+  padding: 0;
+  border-bottom: none;
+  font-size: var(--texte-s);
+  color: var(--discret);
+}
+
+.entete-objets .poids-fixe {
+  font-size: var(--texte-xs);
+  color: var(--discret);
+}
+
+/* ===== Cadrage des avatars et portraits ===== */
+
+/* Image recadrée : le cadre (médaillon, pastille) coupe ce qui dépasse. */
+.image-cadree {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+}
+
+/* Dans le médaillon de la fiche : tout le disque. */
+.image-cadree.remplit {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+/* Éditeur : au-dessus de tout, Gestion comprise. */
+.fond-cadrage {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--plan-bandeau) + 10);
+  display: grid;
+  place-items: center;
+  padding: var(--esp-6);
+  background: rgb(0 0 0 / 65%);
+}
+
+.fenetre-cadrage {
+  display: grid;
+  justify-items: center;
+  gap: var(--esp-4);
+  padding: var(--esp-6);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-l);
+  background: var(--fond-carte);
+}
+
+.fenetre-cadrage h3,
+.fenetre-cadrage p {
+  margin: 0;
+}
+
+/* Carré de travail : l'image se glisse ; hors du rond, elle est assombrie. */
+.cadre-editeur {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--arrondi-m);
+  background: var(--fond);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.cadre-editeur:active {
+  cursor: grabbing;
+}
+
+.masque-cadrage {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 999px rgb(0 0 0 / 55%);
+  outline: 2px solid var(--accent);
+  pointer-events: none;
+}
+
+.zoom-cadrage {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  width: 100%;
+}
+
+.zoom-cadrage input {
+  flex: 1;
+}
+
+.actions-cadrage {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: var(--esp-3);
+  width: 100%;
+}
+
+/* Sous le médaillon de la fiche : ✂️ recadrer et ✕ retirer, côte à côte. */
+.actions-medaillon {
+  display: flex;
+  gap: var(--esp-3);
+}
+
+.actions-medaillon button.lien {
+  text-decoration: none;
+}
+
+button.recadrer-portrait {
+  justify-self: start;
+  margin-top: var(--esp-2);
+}
+
+/* ===== Menu à formulations ♂ / ♀ (famille, profession de la fiche) ===== */
+
+.menu-genre {
+  position: relative;
+  display: inline-block;
+}
+
+/* Fermé : comme les autres menus de la ligne d'identité. */
+.bouton-menu-genre {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  padding: var(--esp-1) var(--esp-3);
+  color: var(--texte);
+  background: var(--fond);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-m);
+  font-weight: normal;
+}
+
+.bouton-menu-genre.vide {
+  color: var(--discret);
+}
+
+.bouton-menu-genre:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.liste-menu-genre {
+  position: absolute;
+  top: calc(100% + var(--esp-1));
+  left: 0;
+  z-index: var(--plan-menu);
+  min-width: 100%;
+  max-height: 20rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--esp-2);
+  list-style: none;
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-m);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 45%);
+}
+
+.liste-menu-genre li {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  border-radius: var(--arrondi-s);
+}
+
+.liste-menu-genre li:hover,
+.liste-menu-genre li.actif {
+  background: var(--bordure);
+}
+
+.nom-menu-genre {
+  flex: 1;
+  padding: var(--esp-2) var(--esp-3);
+  color: var(--texte);
+  background: none;
+  border: none;
+  text-align: left;
+  white-space: nowrap;
+  font-weight: normal;
+}
+
+.liste-menu-genre li.actif .nom-menu-genre {
+  color: var(--accent);
+}
+
+.genres-menu {
+  display: flex;
+  gap: var(--esp-1);
+  padding-right: var(--esp-2);
+}
+
+/* ♂ / ♀ : la forme choisie bien visible, l'autre grisée (pleine au survol). */
+.genres-menu button.genre {
+  width: 1.6rem;
+  padding: var(--esp-1) 0;
+  color: var(--discret);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--arrondi-s);
+  opacity: 0.45;
+  font-size: var(--texte-m);
+}
+
+.genres-menu button.genre.actif {
+  color: var(--texte);
+  opacity: 1;
+}
+
+.genres-menu button.genre:hover {
+  opacity: 1;
+  color: var(--accent);
+  border-color: var(--bordure);
+}
+
+/* Vignette d'un choix de portraits : ✂️ (recadrer) en haut à droite, au survol. */
+.zone-vignette {
+  position: relative;
+  display: block;
+}
+
+.zone-vignette > button.vignette-pion {
+  width: 100%;
+}
+
+.remplit-vignette {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+button.recadrer-vignette {
+  position: absolute;
+  top: calc(-1 * var(--esp-2));
+  right: calc(-1 * var(--esp-2));
+  width: 1.3rem;
+  height: 1.3rem;
+  padding: 0;
+  font-size: var(--texte-xs);
+  line-height: 1;
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure);
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.zone-vignette:hover > button.recadrer-vignette,
+button.recadrer-vignette:focus-visible {
+  opacity: 1;
+}
+
+button.recadrer-vignette:hover {
+  border-color: var(--accent);
 }

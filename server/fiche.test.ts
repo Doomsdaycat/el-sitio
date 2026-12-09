@@ -7,6 +7,7 @@ import {
   bonusDegats,
   chanceDeBase,
   deplacement,
+  lireModelesArmes,
   ErreurFiche,
   appliquerJetMort,
   cleProgression,
@@ -53,6 +54,9 @@ describe("Valeurs calculées (livre, chapitre 2)", () => {
     assert.equal(avec("lupin", 14), 14);
     assert.equal(avec("elfe", 16), 14);
     assert.equal(deplacement(ficheVide(1)), null);
+    // Au féminin (« Naine ») : même famille, même déplacement ; pas de féminin pour un mot qui ne change pas.
+    assert.equal(avec("nain:f", 8), 6);
+    assert.throws(() => modifier(ficheVide(1), { champ: "famille", valeur: "elfe:f" }), ErreurFiche);
   });
 
   it("bonus aux dégâts : rien jusqu'à 12, 1D4 de 13 à 16, 1D6 dès 17", () => {
@@ -423,5 +427,25 @@ describe("Fiche F4 : attaques et parades depuis la fiche", () => {
     assert.equal(formuleDegats({ degats: "2D6", bonus: "1D4" }, true), "4D6+1D4");
     assert.equal(formuleDegats({ degats: "1D8+1", bonus: null }, true), "2D8+1");
     assert.equal(formuleDegats({ degats: "1D12", bonus: null }), "1D12");
+  });
+  it("liste d'armes : compétence par son nom, champs vides, doublons et erreurs nommés", () => {
+    const [a] = lireModelesArmes({
+      armes: [{ nom: "Lame d'essai", groupe: "Essais", competence: "Épées", mains: 2, forRequise: "—", portee: 2, degats: "1d6+1", solidite: null, traits: "Tranchante" }],
+    });
+    assert.deepEqual(a, {
+      nom: "Lame d'essai",
+      groupe: "Essais",
+      competence: "epees",
+      mains: 2,
+      forRequise: null,
+      portee: "2",
+      degats: "1D6+1",
+      solidite: null,
+      traits: "Tranchante",
+      sansBonus: false,
+    });
+    assert.throws(() => lireModelesArmes([]), /Aucune arme/);
+    assert.throws(() => lireModelesArmes([{ nom: "X", competence: "Jonglage", degats: "1D6" }]), /« X ».*compétence/);
+    assert.throws(() => lireModelesArmes([{ nom: "X", competence: "arcs", degats: "1D6" }, { nom: "x", competence: "arcs", degats: "1D6" }]), /deux fois/);
   });
 });

@@ -26,7 +26,8 @@ import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import { Chevron } from "./Chevron.tsx";
 import { initiales } from "./CarteDessins.tsx";
 import { jeton, socket } from "./connexion.ts";
-import { editerPnj, useEtat } from "./etat.ts";
+import { editerPnj, recadrer, useEtat } from "./etat.ts";
+import { ImageCadree, VignettePortrait } from "./ImageCadree.tsx";
 import { ZoneTexte } from "./ZoneTexte.tsx";
 
 /** Résumé d'une fiche sur une ligne : PS, armure, et ce qui compte selon la catégorie. */
@@ -42,7 +43,7 @@ export function resumePnj(f: FichePnj): string {
 
 export function MedaillonPnj({ nom, image }: { nom: string; image: string | null }) {
   return image ? (
-    <img className="medaillon-pnj" src={urlImage(image)} alt="" loading="lazy" />
+    <ImageCadree id={image} className="medaillon-pnj" />
   ) : (
     <span className="medaillon-pnj" aria-hidden="true">
       {initiales(nom)}
@@ -207,12 +208,77 @@ function versSaisie(b: Brouillon): SaisiePnj | string {
 }
 
 /** Formulaire d'une fiche (nouvelle : `id` null). */
+/**
+ * Choix du portrait d'une fiche de PNJ : sans portrait, un des portraits déposés, ou ＋ pour en
+ * déposer un nouveau (aussi dans l'onglet PNJ, au clic sur le médaillon).
+ */
+export function ChoixPortrait(props: { valeur: string | null; changer: (image: string | null) => void; surErreur: (e: string) => void }) {
+  const portraits = useEtat("portraits");
+  const [envoi, setEnvoi] = useState(false);
+  const choixFichier = useRef<HTMLInputElement>(null);
+  async function ajouter(f: File) {
+    setEnvoi(true);
+    const r = await deposerPortrait(f);
+    setEnvoi(false);
+    if (r.ok && r.id) {
+      props.changer(r.id);
+      // Juste après le dépôt : l'éditeur de cadrage s'ouvre.
+      recadrer(r.id);
+    } else if (!r.ok) props.surErreur(r.erreur);
+  }
+  return (
+    <>
+      <div className="vignettes-pion defile">
+        <button
+          type="button"
+          className={props.valeur === null ? "vignette-pion sans actif" : "vignette-pion sans"}
+          title="Sans portrait (pastille de couleur)"
+          onClick={() => props.changer(null)}
+        >
+          <span style={{ background: COULEUR_PNJ }} />
+        </button>
+        {portraits.map((i) => (
+          <VignettePortrait key={i.id} id={i.id} nom={i.nom} actif={props.valeur === i.id} choisir={() => props.changer(i.id)} />
+        ))}
+        <button
+          type="button"
+          className="vignette-pion ajouter"
+          title={`Ajouter un portrait (${FORMATS_IMAGE}, ${AVATAR_TAILLE_MAX / 1024 / 1024} Mo au plus)`}
+          aria-label="Ajouter un portrait"
+          disabled={envoi}
+          onClick={() => choixFichier.current?.click()}
+        >
+          {envoi ? "…" : "＋"}
+        </button>
+      </div>
+      {props.valeur && (
+        <button type="button" className="lien petit recadrer-portrait" onClick={() => recadrer(props.valeur)}>
+          ✂️ Recadrer ce portrait
+        </button>
+      )}
+      <input
+        ref={choixFichier}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void ajouter(f);
+        }}
+      />
+    </>
+  );
+}
+
+/** Enregistre une fiche de la bibliothèque avec un changement (notes, portrait…). */
+export function modifierFichePnj(fiche: FichePnj, changement: Partial<SaisiePnj>, repondre: (r: Reponse) => void): void {
+  socket.emit("mj:pnj:enregistrer", { id: fiche.id, fiche: { ...saisieDe(fiche), ...changement } }, repondre);
+}
+
 function EditeurPnj(props: { id: string | null; depart: SaisiePnj; surFin: (id: string | null) => void }) {
   const [b, setB] = useState<Brouillon>(() => versBrouillon(props.depart));
   const [erreur, setErreur] = useState<string | null>(null);
-  const [envoi, setEnvoi] = useState(false);
-  const portraits = useEtat("portraits");
-  const choixFichier = useRef<HTMLInputElement>(null);
   // Modifications en cours d'une fiche existante : enregistrées d'office si l'éditeur se ferme
   // autrement que par « Annuler » (Gestion fermée, autre fiche ouverte, ligne repliée).
   const suivi = useRef({ b, modifie: false, termine: false });
@@ -243,14 +309,6 @@ function EditeurPnj(props: { id: string | null; depart: SaisiePnj; surFin: (id: 
         props.surFin(r.id ?? props.id);
       } else setErreur(r.erreur);
     });
-  }
-
-  async function ajouterPortrait(f: File) {
-    setEnvoi(true);
-    const r = await deposerPortrait(f);
-    setEnvoi(false);
-    if (r.ok && r.id) maj({ image: r.id });
-    else if (!r.ok) setErreur(r.erreur);
   }
 
   return (
@@ -334,49 +392,7 @@ function EditeurPnj(props: { id: string | null; depart: SaisiePnj; surFin: (id: 
 
       <div className="bloc-pnj">
         <span className="discret petit">Portrait (repris par ses pions)</span>
-        <div className="vignettes-pion defile">
-          <button
-            type="button"
-            className={b.image === null ? "vignette-pion sans actif" : "vignette-pion sans"}
-            title="Sans portrait (pastille de couleur)"
-            onClick={() => maj({ image: null })}
-          >
-            <span style={{ background: COULEUR_PNJ }} />
-          </button>
-          {portraits.map((i) => (
-            <button
-              key={i.id}
-              type="button"
-              className={b.image === i.id ? "vignette-pion actif" : "vignette-pion"}
-              title={i.nom}
-              aria-label={`Portrait ${i.nom}`}
-              onClick={() => maj({ image: i.id })}
-            >
-              <img src={urlImage(i.id)} alt="" loading="lazy" />
-            </button>
-          ))}
-          <button
-            type="button"
-            className="vignette-pion ajouter"
-            title={`Ajouter un portrait (${FORMATS_IMAGE}, ${AVATAR_TAILLE_MAX / 1024 / 1024} Mo au plus)`}
-            aria-label="Ajouter un portrait"
-            disabled={envoi}
-            onClick={() => choixFichier.current?.click()}
-          >
-            {envoi ? "…" : "＋"}
-          </button>
-        </div>
-        <input
-          ref={choixFichier}
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
-          hidden
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            e.target.value = "";
-            if (f) void ajouterPortrait(f);
-          }}
-        />
+        <ChoixPortrait valeur={b.image} changer={(image) => maj({ image })} surErreur={setErreur} />
       </div>
 
       <Champ libelle="Compétences (nom et niveau, séparés par des virgules ; une compétence non notée vaut 5)" large>

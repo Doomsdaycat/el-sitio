@@ -6,11 +6,12 @@
 import { useMemo, useState } from "react";
 import type { Pion } from "../../shared/carte.ts";
 import type { Reponse } from "../../shared/messages.ts";
-import { CATEGORIES_PNJ, TAILLES_PNJ, type FichePnj } from "../../shared/pnj.ts";
+import { CATEGORIES_PNJ, TAILLES_PNJ, TEXTE_PNJ_MAX, type FichePnj } from "../../shared/pnj.ts";
 import { socket } from "./connexion.ts";
 import { ouvrirFichePion, preparerScene, useEtat } from "./etat.ts";
 import { DetailFichePnj, NomPionModifiable, PresenterPnj, PsPion } from "./FichePnjJeu.tsx";
-import { avecEtiquettes, FiltresEtiquettes, MedaillonPnj } from "./GestionPnj.tsx";
+import { avecEtiquettes, ChoixPortrait, FiltresEtiquettes, MedaillonPnj, modifierFichePnj } from "./GestionPnj.tsx";
+import { ChampTexte } from "./Fiches.tsx";
 
 /** Pions d'une fiche, scène par scène (dans l'ordre des scènes). */
 function usePionsParScene(pnjId: string | null) {
@@ -92,13 +93,27 @@ function FichePartie({ fiche, surAllerSurScene }: { fiche: FichePnj; surAllerSur
   const parScene = usePionsParScene(fiche.id);
   const montree = useEtat("scene")?.id ?? null;
   const [erreur, setErreur] = useState<string | null>(null);
+  const [portrait, setPortrait] = useState(false);
+  const repondre = (r: Reponse) => setErreur(r.ok ? null : r.erreur);
   const categorie = CATEGORIES_PNJ.find((c) => c.id === fiche.categorie);
   const taille = TAILLES_PNJ.find((t) => t.id === fiche.taille);
 
   return (
     <article className="fiche-pnj-partie defile" aria-label={`Fiche de ${fiche.nom}`}>
       <header className="entete-fiche-pnj-partie">
-        <MedaillonPnj nom={fiche.nom} image={fiche.image} />
+        <button
+          type="button"
+          className={portrait ? "medaillon-cliquable actif" : "medaillon-cliquable"}
+          title="Changer le portrait (repris par ses pions)"
+          aria-label={`Portrait de ${fiche.nom}`}
+          aria-expanded={portrait}
+          onClick={() => setPortrait((o) => !o)}
+        >
+          <MedaillonPnj nom={fiche.nom} image={fiche.image} />
+          <span className="crayon-medaillon" aria-hidden="true">
+            🖼️
+          </span>
+        </button>
         <div className="titre-fiche-pnj">
           <h3>{fiche.nom}</h3>
           <span className="discret petit">
@@ -124,12 +139,29 @@ function FichePartie({ fiche, surAllerSurScene }: { fiche: FichePnj; surAllerSur
           Retirer de la liste
         </button>
       </header>
+      {portrait && (
+        <div className="choix-image-pion">
+          <p className="discret petit">Portrait de « {fiche.nom} » : ses pions le prennent aussi, sauf ceux à qui tu as donné leur propre image.</p>
+          <ChoixPortrait valeur={fiche.image} changer={(image) => modifierFichePnj(fiche, { image }, repondre)} surErreur={setErreur} />
+        </div>
+      )}
       {erreur && <p className="erreur">{erreur}</p>}
 
       <div className="corps-fiche-pnj-partie">
         <section className="fiche-pnj-jeu">
           <PresenterPnj pionId={null} pnjId={fiche.id} />
-          <DetailFichePnj fiche={fiche} pionId={null} />
+          <DetailFichePnj fiche={fiche} pionId={null} sansNotes />
+          <div className="notes-pnj-partie">
+            <h4>Notes</h4>
+            <ChampTexte
+              label={`Notes sur ${fiche.nom}`}
+              valeur={fiche.notes}
+              max={TEXTE_PNJ_MAX}
+              multiligne
+              placeholder="Ce que le groupe sait de lui, ce qu'il veut, ce qui s'est passé…"
+              surValider={(notes) => modifierFichePnj(fiche, { notes }, repondre)}
+            />
+          </div>
         </section>
 
         <section className="pions-pnj-partie">

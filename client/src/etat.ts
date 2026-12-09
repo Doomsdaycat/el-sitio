@@ -3,6 +3,8 @@
 // même si un message arrive avant que l'écran correspondant soit affiché.
 
 import type { TableAleatoire } from "../../shared/tables.ts";
+import type { ModeleArme } from "../../shared/fiche.ts";
+import type { Cadrage } from "../../shared/cadrage.ts";
 import type { FichePnj } from "../../shared/pnj.ts";
 import { useSyncExternalStore } from "react";
 import type { Case } from "../../shared/carte.ts";
@@ -14,8 +16,8 @@ import type { ImageBibliotheque, PortraitPnj, Scene } from "../../shared/scenes.
 import { socket } from "./connexion.ts";
 
 /** Onglets du panneau Gestion (MJ). */
-export type OngletGestion = "invitations" | "scenes" | "images" | "tables" | "pnj" | "parties" | "export";
-const ONGLETS_GESTION: OngletGestion[] = ["invitations", "scenes", "images", "tables", "pnj", "parties", "export"];
+export type OngletGestion = "invitations" | "scenes" | "images" | "tables" | "armes" | "pnj" | "parties" | "export";
+const ONGLETS_GESTION: OngletGestion[] = ["invitations", "scenes", "images", "tables", "armes", "pnj", "parties", "export"];
 const CLE_ONGLET_GESTION = "brumeland.gestion.onglet";
 
 function ongletGestionMemorise(): OngletGestion {
@@ -113,6 +115,12 @@ interface Etat {
   portraits: PortraitPnj[];
   /** Tables aléatoires (communes à toutes les parties). */
   tables: TableAleatoire[];
+  /** Liste d'armes importée par le MJ (préremplit le formulaire d'arme). */
+  armes: ModeleArme[];
+  /** Cadrage des avatars et portraits (identifiant d'image → zoom et centre). */
+  cadrages: Record<string, Cadrage>;
+  /** Image dont l'éditeur de cadrage est ouvert (avatar ou portrait), ou rien. */
+  recadrage: string | null;
   /** Bibliothèque de PNJ et de monstres (MJ seulement). */
   pnj: FichePnj[];
   /** MJ : ids des fiches placées dans cette partie (onglet PNJ), dans l'ordre d'arrivée. */
@@ -150,6 +158,9 @@ let etat: Etat = {
   images: null,
   portraits: [],
   tables: [],
+  armes: [],
+  cadrages: {},
+  recadrage: null,
   pnj: [],
   pnjPartie: [],
   pnjEdite: null,
@@ -185,6 +196,11 @@ socket.on("carte:annulables", (annulables) => modifier({ annulables }));
 socket.on("presentation", (presentation) => modifier({ presentation }));
 socket.on("presentation:fermer", () => modifier({ presentation: null }));
 
+/** Ouvre (après un dépôt, ou par « Recadrer ») ou ferme l'éditeur de cadrage d'un avatar ou portrait. */
+export function recadrer(id: string | null): void {
+  modifier({ recadrage: id });
+}
+
 /** Ouvre (depuis le journal : « Revoir ») ou ferme chez soi la fenêtre de présentation. */
 export function montrerPresentation(presentation: Presentation | null): void {
   modifier({ presentation });
@@ -199,6 +215,8 @@ socket.on("carte:revelation", ({ sceneId, pionId }) => {
 socket.on("images", (images) => modifier({ images }));
 socket.on("portraits", (portraits) => modifier({ portraits }));
 socket.on("tables", (tables) => modifier({ tables }));
+socket.on("armes", (armes) => modifier({ armes }));
+socket.on("cadrages", (cadrages) => modifier({ cadrages }));
 socket.on("pnj", (pnj) => modifier({ pnj }));
 socket.on("pnj:partie", (pnjPartie) => modifier({ pnjPartie }));
 socket.on("scenes", (scenes) => {

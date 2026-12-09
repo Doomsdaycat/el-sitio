@@ -2,12 +2,13 @@
 // Ce fichier est partagé : le serveur et l'interface utilisent les mêmes définitions.
 
 import type { TableAleatoire } from "./tables.ts";
+import type { Cadrage } from "./cadrage.ts";
 import type { FichePnj, SaisiePnj } from "./pnj.ts";
 import type { TraitDessin } from "./dessin.ts";
 import type { TraitBrouillard } from "./brouillard.ts";
 import type { Case, EtatPion, Grille } from "./carte.ts";
 import type { Combat } from "./combat.ts";
-import type { CibleJetFiche, Fiche, ModificationFiche } from "./fiche.ts";
+import type { CibleJetFiche, Fiche, ModeleArme, ModificationFiche } from "./fiche.ts";
 import type { EntreeJournal, IdEtat } from "./jets.ts";
 import type { ImageBibliotheque, PortraitPnj, Scene, TypeScene } from "./scenes.ts";
 
@@ -92,6 +93,10 @@ export interface MessagesServeur {
   portraits: (portraits: PortraitPnj[]) => void;
   /** Tables aléatoires (communes à toutes les parties), envoyées à tous à l'arrivée et à chaque changement. */
   tables: (tables: TableAleatoire[]) => void;
+  /** Liste d'armes importée par le MJ (préremplit le formulaire d'arme de la fiche). */
+  armes: (armes: ModeleArme[]) => void;
+  /** Cadrage des avatars et portraits dans leur cadre rond, par identifiant d'image. */
+  cadrages: (cadrages: Record<string, Cadrage>) => void;
   /** Bibliothèque de PNJ et de monstres (MJ seulement, commune à toutes les parties). */
   pnj: (pnj: FichePnj[]) => void;
   /** MJ : les fiches de la bibliothèque placées dans cette partie (onglet PNJ), dans l'ordre d'arrivée. */
@@ -281,6 +286,11 @@ export interface MessagesClient {
   "mj:table": (demande: { cle: string; texte: string }, reponse: (r: Reponse) => void) => void;
   /** Le MJ importe un fichier de tables (JSON : liste de { cle, texte }). */
   "mj:importerTables": (demande: { contenu: string }, reponse: (r: Reponse) => void) => void;
+  /** Le MJ importe la liste d'armes (JSON) : elle remplace la précédente. */
+  "mj:importerArmes": (demande: { contenu: string }, reponse: (r: Reponse) => void) => void;
+  "mj:viderArmes": (demande: Record<string, never>, reponse: (r: Reponse) => void) => void;
+  /** Recadrer un avatar (joueur de la fiche ou MJ) ou un portrait de PNJ (MJ). */
+  "image:cadrer": (demande: { id: string; cadrage: Cadrage }, reponse: (r: Reponse) => void) => void;
   /**
    * Tirage sur une table aléatoire. `depuis` : le jet du journal dont on suit la proposition
    * (incident après un Démon, terreur après un jet de VOL raté) ; le tirage prend alors son camp.

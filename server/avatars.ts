@@ -90,7 +90,8 @@ export function brancherRoutesAvatars(app: Express, io: Io): void {
       enregistrerFiche(partieId, nouvelle);
       diffuserFiche(io, partieId, nouvelle);
       nettoyerAvatars();
-      res.json({ ok: true });
+      // L'identifiant sert à ouvrir l'éditeur de cadrage juste après le dépôt.
+      res.json({ ok: true, id });
     },
   );
 

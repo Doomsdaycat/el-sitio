@@ -1,6 +1,7 @@
 // Éléments dessinés sur la carte (Konva) : grille, étiquettes, mesure, trace d'un déplacement,
 // éclat d'un pion révélé, signal « Pointer du doigt », pion.
 
+import { carreVisible, type Cadrage } from "../../shared/cadrage.ts";
 import Konva from "konva";
 import { useEffect, useRef, useState } from "react";
 import { Circle, Group, Line, Rect, Shape, Text } from "react-konva";
@@ -327,6 +328,8 @@ export function PionCarte(props: {
   nom: string;
   /** Adresse de l'image du pion (avatar d'un PJ, image d'un PNJ), ou rien : pastille de couleur. */
   image: string | null;
+  /** Cadrage de l'image dans le disque (zoom et centre). */
+  cadrage: Cadrage;
   /** Points de santé (barre sous le pion), s'ils sont connus de celui qui regarde. */
   vie: { actuels: number; max: number } | null;
   /** États du personnage (Épuisé, Malade…), montrés au survol. */
@@ -400,16 +403,17 @@ export function PionCarte(props: {
   ];
   // Icônes des marqueurs en haut à gauche du pion (trois au plus, puis « +N »).
   const icones = marqueurs.length > 3 ? `${marqueurs.slice(0, 3).map((m) => m.icone).join("")}+${marqueurs.length - 3}` : marqueurs.map((m) => m.icone).join("");
-  // Image découpée en rond : elle remplit le disque (recadrée au centre, comme le médaillon).
+  // Image découpée en rond : le carré choisi au cadrage remplit le disque (comme le médaillon).
   const portrait = useImageChargee(props.image);
   const remplissage = portrait
     ? (() => {
-        const echellePortrait = (2 * r) / Math.min(portrait.width, portrait.height);
+        const { cote: coteVisible, gauche, haut } = carreVisible(props.cadrage, portrait.width, portrait.height);
+        const echellePortrait = (2 * r) / coteVisible;
         return {
           fillPatternImage: portrait,
           fillPatternRepeat: "no-repeat",
           fillPatternScale: { x: echellePortrait, y: echellePortrait },
-          fillPatternOffset: { x: portrait.width / 2, y: portrait.height / 2 },
+          fillPatternOffset: { x: gauche + coteVisible / 2, y: haut + coteVisible / 2 },
         };
       })()
     : { fill: mort ? PION_MORT : pion.couleur };

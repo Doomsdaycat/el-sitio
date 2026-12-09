@@ -141,7 +141,8 @@ export function ActionsPnj({
  * capacités, notes. Les jets se font pour un pion (ses PS, sa dernière attaque) ou, sans pion,
  * pour la fiche elle-même.
  */
-export function DetailFichePnj({ fiche, pionId }: { fiche: FichePnj; pionId: string | null }) {
+/** `sansNotes` : l'onglet PNJ montre les notes à part, modifiables. */
+export function DetailFichePnj({ fiche, pionId, sansNotes = false }: { fiche: FichePnj; pionId: string | null; sansNotes?: boolean }) {
   const [secret, setSecret] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const jetCompetence = (nom: string) =>
@@ -190,7 +191,7 @@ export function DetailFichePnj({ fiche, pionId }: { fiche: FichePnj; pionId: str
       </div>
       {erreur && <p className="erreur">{erreur}</p>}
       {fiche.capacites && <p className="texte-pnj">{fiche.capacites}</p>}
-      {fiche.notes && <p className="texte-pnj discret">{fiche.notes}</p>}
+      {fiche.notes && !sansNotes && <p className="texte-pnj discret">{fiche.notes}</p>}
       <ModifierFiche fiche={fiche} pionId={pionId} />
     </>
   );

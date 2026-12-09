@@ -13,8 +13,12 @@ function rythme(n: number): { pas: number; delai: number } {
   return { pas: n < 20 ? 1 : n < 40 ? 2 : 5, delai: Math.max(DELAI_MIN, DELAI_DEPART * 0.88 ** n) };
 }
 
-export function ReglagePs(props: { actuels: number; max: number; changer: (n: number) => void; suffixe?: ReactNode }) {
-  const { actuels, max, changer, suffixe } = props;
+/**
+ * Boutons − / + qui défilent en restant appuyé (PS, pièces de la bourse…). `affiche` = valeur à
+ * montrer (provisoire pendant l'appui) ; `bouton(sens)` = propriétés des boutons − et +.
+ */
+export function useReglageAppuye(props: { actuels: number; min?: number; max: number; changer: (n: number) => void; unite: string }) {
+  const { actuels, min = 0, max, changer, unite } = props;
   // Valeur affichée pendant un appui (null : celle du serveur).
   const [enCours, setEnCours] = useState<number | null>(null);
   const valeur = useRef(actuels);
@@ -38,7 +42,7 @@ export function ReglagePs(props: { actuels: number; max: number; changer: (n: nu
     if (attente.current !== null) window.clearTimeout(attente.current);
   }, []);
 
-  const borne = (n: number) => Math.max(0, Math.min(max, n));
+  const borne = (n: number) => Math.max(min, Math.min(max, n));
 
   const appuyer = (sens: 1 | -1) => (e: EvenementPointeur<HTMLButtonElement>) => {
     if (e.button !== 0) return;
@@ -54,7 +58,7 @@ export function ReglagePs(props: { actuels: number; max: number; changer: (n: nu
         const { pas, delai: prochain } = rythme(n++);
         valeur.current = borne(valeur.current + sens * pas);
         setEnCours(valeur.current);
-        if (valeur.current > 0 && valeur.current < max) suivant(prochain);
+        if (valeur.current > min && valeur.current < max) suivant(prochain);
       }, delai);
     };
     suivant(PREMIER_DELAI);
@@ -77,9 +81,9 @@ export function ReglagePs(props: { actuels: number; max: number; changer: (n: nu
   const bouton = (sens: 1 | -1) => ({
     type: "button" as const,
     className: "secondaire",
-    "aria-label": sens < 0 ? "Moins 1 PS (rester appuyé pour aller plus vite)" : "Plus 1 PS (rester appuyé pour aller plus vite)",
-    title: "Clic : 1 PS. Rester appuyé : de plus en plus vite.",
-    disabled: enCours === null && (sens < 0 ? actuels <= 0 : actuels >= max),
+    "aria-label": `${sens < 0 ? "Moins" : "Plus"} 1 ${unite} (rester appuyé pour aller plus vite)`,
+    title: `Clic : 1 ${unite}. Rester appuyé : de plus en plus vite.`,
+    disabled: enCours === null && (sens < 0 ? actuels <= min : actuels >= max),
     onPointerDown: appuyer(sens),
     onPointerUp: relacher,
     onPointerCancel: relacher,
@@ -90,7 +94,12 @@ export function ReglagePs(props: { actuels: number; max: number; changer: (n: nu
     },
   });
 
-  const affiche = enCours ?? actuels;
+  return { affiche: enCours ?? actuels, bouton };
+}
+
+export function ReglagePs(props: { actuels: number; max: number; changer: (n: number) => void; suffixe?: ReactNode }) {
+  const { actuels, max, changer, suffixe } = props;
+  const { affiche, bouton } = useReglageAppuye({ actuels, max, changer, unite: "PS" });
   return (
     <span className="ps-pnj">
       <button {...bouton(-1)}>−</button>

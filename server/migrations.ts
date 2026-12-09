@@ -266,6 +266,17 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   );
   INSERT OR IGNORE INTO partie_pnj (partie_id, pnj_id, ajoute_le)
     SELECT partie_id, pnj_id, strftime('%Y-%m-%dT%H:%M:%fZ', 'now') FROM pion WHERE pnj_id IS NOT NULL ORDER BY rowid;
+  `,  // Liste d'armes (tirée du livre, importée par le MJ, commune à toutes les parties) : elle
+  // préremplit le formulaire d'arme de la fiche. Une ligne par arme, dans l'ordre du fichier.
+  `
+  CREATE TABLE arme_modele (
+    rang INTEGER PRIMARY KEY,
+    donnees TEXT NOT NULL
+  );
+  `,
+  // Cadrage d'un avatar ou d'un portrait dans son cadre rond (JSON : zoom, x, y), ou rien.
+  `
+  ALTER TABLE image ADD COLUMN cadrage TEXT;
   `,
 ];
 

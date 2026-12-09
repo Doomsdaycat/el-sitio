@@ -7,6 +7,7 @@ import { BarreHaut } from "./BarreHaut.tsx";
 import { ColonneDroite } from "./ColonneDroite.tsx";
 import { fermerGestion, ouvrirGestion, useEtat } from "./etat.ts";
 import { Gestion } from "./Gestion.tsx";
+import { EditeurCadrage } from "./ImageCadree.tsx";
 import { Presentation } from "./Presentation.tsx";
 import { AnimationDes } from "./AnimationDes.tsx";
 import { Installation } from "./Import.tsx";
@@ -131,7 +132,8 @@ export function App() {
           </div>
 
           {estMj && gestion && <Gestion />}
-          <Presentation estMj={estMj} />
+          <EditeurCadrage />
+      <Presentation estMj={estMj} />
           <AnimationDes moi={{ id: identite.moi.id, role: identite.moi.role }} />
         </>
       )}

@@ -11,7 +11,7 @@
 | Outil | `button.outil` (+ `.actif`) | Contour, accent quand actif | Barre d'outils de la carte |
 | Mode | `button.mode` (+ `.actif`) | Texte discret, encadré quand actif | Compétence / Jet libre |
 | Onglet | `button.onglet`, `button.onglet-droite` | Souligné d'accent quand actif | Onglets |
-| Bascule | composant `Bascule` (`button.bascule`) | Éteint : contour gris ; allumé : contour et texte accent, fond `--accent-voile`, coche « ✓ » ; ton `danger` en rouge | **Remplace toutes les cases à cocher** (29 novembre 2026) : Jet secret, Course, Garder ma carte, Surprend, états de la fiche, Vétéran, Brouillard, Grille visible, Caché aux joueurs |
+| Bascule | composant `Bascule` (`button.bascule`) | Éteint : contour gris et texte `--discret` (texte normal au survol, depuis le 9 décembre 2026) ; allumé : contour et texte accent, fond `--accent-voile`, coche « ✓ » ; ton `danger` en rouge | **Remplace toutes les cases à cocher** (29 novembre 2026) : Jet secret, Course, Garder ma carte, Surprend, états de la fiche, Vétéran, Brouillard, Grille visible, Caché aux joueurs |
 
 **Pas de case à cocher dans l'outil** : un réglage oui / non est toujours un bouton bascule, avec
 un texte court et, si besoin, l'explication dans la bulle au survol (`aide`). Une bascule prend la
@@ -70,6 +70,28 @@ sont centrés, en chiffres de largeur fixe.
 (choix d'Antoine du 8 décembre 2026). La zone grandit avec le texte et se tire vers le bas par une
 poignée sur toute la largeur. `hauteur` donne la hauteur de départ en pixels (120 par défaut).
 Utilisée dans la fiche de personnage, l'éditeur de PNJ et les tables aléatoires.
+
+**Nombre réglé par − / + : `useReglageAppuye` de `client/src/ReglagePs.tsx`** (ajouté le
+9 décembre 2026). Deux petits boutons secondaires de 1,5 rem de large, sans marge intérieure,
+texte `s`, de part et d'autre de la valeur, écart `--esp-2` ou `--esp-3`. Un clic change de 1 ;
+en restant appuyé, la valeur défile de plus en plus vite (pas de 1, puis 2, puis 5) ; pendant
+l'appui elle n'est qu'affichée, et n'est envoyée au serveur qu'au relâchement (une seule demande).
+Au clavier, Entrée ou Espace = un pas. Le bouton est grisé à la borne (0, maximum). Le crochet
+prend `actuels`, `min` (0 par défaut), `max`, `changer` et `unite` (pour l'aide au survol :
+« Clic : 1 PS ») ; il rend `affiche` (la valeur à montrer) et `bouton(sens)` (les propriétés des
+boutons − et +). Au milieu, un texte (`ReglagePs` : « 7/12 ») ou un champ de nombre modifiable
+au clavier (pièces de la bourse : − champ + soudés en un seul bloc `.groupe-nombre`, bords communs, arrondis aux deux bouts seulement, champ de 3,2 rem). Utilisé pour les PS des PNJ (fiche du pion, combat) et la
+bourse de la fiche. Les compteurs de faveurs et de fléaux (`Compteur`, bornés à 5) n'en ont pas
+besoin.
+
+**Menu à formulations ♂ / ♀ : `client/src/MenuGenre.tsx`** (9 décembre 2026, famille et
+profession de la fiche). Un menu natif ne permet pas de boutons dans ses lignes : ce menu maison
+a l'aspect d'un champ (fond `--fond`, bordure, arrondi `m`) et le chevron de menu à droite ; la
+liste s'ouvre dessous (fond `--fond-carte`, ombre, plan `--plan-menu`), Échap ou un clic à côté
+la ferme. Une ligne par entrée : son nom, puis ♂ et ♀ cliquables ; la forme choisie est en
+`--texte`, l'autre grisée (opacité 0,45), pleine et accent au survol. Un clic sur le nom garde la
+forme en cours. Ligne choisie : fond `--bordure`, nom accent. Fermé : le mot seul, sans symbole.
+Une entrée dont le mot ne change pas (Barde, Elfe…) n'a pas de symboles.
 
 ## Listes
 

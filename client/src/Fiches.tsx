@@ -11,13 +11,13 @@ import {
   COMPETENCES,
   deplacement,
   etatGenant,
-  FAMILLES,
+  FORMES_FAMILLES,
   NIVEAU_MAX,
   NIVEAU_MIN,
   niveauCompetence,
   nomFiche,
   NOMS_CARACS,
-  PROFESSIONS,
+  FORMES_PROFESSIONS,
   psMax,
   pvMax,
   TEXTE_COURT_MAX,
@@ -53,8 +53,12 @@ import {
 import { ETATS } from "../../shared/jets.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { jeton, socket } from "./connexion.ts";
-import { apresJet, changerReglages, useEtat } from "./etat.ts";
+import { apresJet, changerReglages, recadrer, useEtat } from "./etat.ts";
+import { ImageCadree } from "./ImageCadree.tsx";
+import { MenuGenre } from "./MenuGenre.tsx";
 import { Compteur } from "./PanneauJet.tsx";
+import { useReglageAppuye } from "./ReglagePs.tsx";
+import { groupesArmes } from "./GestionArmes.tsx";
 import { Bascule } from "./Bascule.tsx";
 import { Bouclier } from "./Bouclier.tsx";
 import { Infobulle } from "./Infobulle.tsx";
@@ -120,7 +124,7 @@ function ChampNombre(props: {
   );
 }
 
-function ChampTexte(props: {
+export function ChampTexte(props: {
   valeur: string;
   max: number;
   surValider: (texte: string) => void;
@@ -182,6 +186,42 @@ function ChampTexte(props: {
 /** Bonus aux dégâts affiché comme dans le livre : « +1D4 », ou « — » sans bonus. */
 const signe = (bonus: string | null) => (bonus ? `+${bonus}` : "—");
 
+/**
+ * Une pièce de la bourse : − montant + (clic : 1 pièce ; rester appuyé : de plus en plus vite,
+ * comme les PS), montant aussi modifiable au clavier.
+ */
+function Piece(props: { nom: string; sigle: string; classe: string; valeur: number; modifiable: boolean; changer: (n: number) => void }) {
+  const { nom, sigle, classe, valeur, modifiable, changer } = props;
+  const { affiche, bouton } = useReglageAppuye({ actuels: valeur, max: PIECES_MAX, changer, unite: nom.replace(/^Pièces/, "pièce") });
+  return (
+    <span className="piece">
+      <span className={modifiable ? "groupe-nombre" : undefined}>
+      {modifiable && (
+        <button {...bouton(-1)}>
+          −
+        </button>
+      )}
+      <ChampNombre
+        label={nom}
+        valeur={affiche}
+        min={0}
+        max={PIECES_MAX}
+        chiffres={5}
+        desactive={!modifiable}
+        surValider={(n) => changer(n ?? 0)}
+      />
+      {modifiable && (
+        <button {...bouton(1)}>
+          +
+        </button>
+      )}
+      </span>
+      <span className={`jeton-piece ${classe}`} aria-hidden="true" />
+      <span>{sigle}</span>
+    </span>
+  );
+}
+
 /** Initiales du médaillon : deux lettres au plus. */
 function initiales(nom: string): string {
   const mots = nom.split(/[\s-]+/).filter(Boolean);
@@ -212,7 +252,7 @@ async function deposerAvatar(joueurId: number, fichier: File): Promise<Reponse> 
 function Medaillon(p: { fiche: Fiche; nom: string; modifiable: boolean; repondre: (r: Reponse) => void; modifier: (m: ModificationFiche) => void }) {
   const choix = useRef<HTMLInputElement>(null);
   const [envoi, setEnvoi] = useState(false);
-  const contenu = p.fiche.avatar ? <img src={`/api/images/${p.fiche.avatar}`} alt="" /> : initiales(p.nom);
+  const contenu = p.fiche.avatar ? <ImageCadree id={p.fiche.avatar} className="remplit" /> : initiales(p.nom);
   if (!p.modifiable) {
     return (
       <div className="medaillon" aria-hidden="true">
@@ -223,8 +263,11 @@ function Medaillon(p: { fiche: Fiche; nom: string; modifiable: boolean; repondre
   async function choisir(fichier: File | undefined) {
     if (!fichier) return;
     setEnvoi(true);
-    p.repondre(await deposerAvatar(p.fiche.joueurId, fichier));
+    const r = await deposerAvatar(p.fiche.joueurId, fichier);
+    p.repondre(r);
     setEnvoi(false);
+    // Juste après le dépôt : l'éditeur de cadrage s'ouvre.
+    if (r.ok && r.id) recadrer(r.id);
   }
   return (
     <div className="medaillon-zone">
@@ -252,9 +295,14 @@ function Medaillon(p: { fiche: Fiche; nom: string; modifiable: boolean; repondre
         }}
       />
       {p.fiche.avatar && (
-        <BoutonConfirmer variante="lien" confirmation="Retirer ?" surConfirmer={() => p.modifier({ champ: "retirerAvatar" })}>
-          ✕
-        </BoutonConfirmer>
+        <span className="actions-medaillon">
+          <button type="button" className="lien" title="Recadrer l'avatar (zoom et position)" aria-label="Recadrer l'avatar" onClick={() => recadrer(p.fiche.avatar)}>
+            ✂️
+          </button>
+          <BoutonConfirmer variante="lien" confirmation="Retirer ?" surConfirmer={() => p.modifier({ champ: "retirerAvatar" })}>
+            ✕
+          </BoutonConfirmer>
+        </span>
       )}
     </div>
   );
@@ -429,6 +477,18 @@ function FormulaireArme(p: { depart: BrouillonArme; surEnregistrer: (a: Brouillo
   const [solidite, setSolidite] = useState(a.solidite === null ? "" : String(a.solidite));
   const [forRequise, setForRequise] = useState(a.forRequise === null ? "" : String(a.forRequise));
   const champ = (cle: keyof BrouillonArme) => (e: { target: { value: string } }) => setA({ ...a, [cle]: e.target.value });
+  const modeles = useEtat("armes");
+
+  // Une arme de la liste remplit tout le formulaire (on garde l'arme en cours de modification).
+  function choisirModele(nom: string) {
+    const m = modeles.find((x) => x.nom === nom);
+    if (!m) return;
+    const { groupe: _groupe, ...arme } = m;
+    setA({ ...arme, id: a.id });
+    setSolidite(m.solidite === null ? "" : String(m.solidite));
+    setForRequise(m.forRequise === null ? "" : String(m.forRequise));
+  }
+
   return (
     <form
       className="formulaire-arme"
@@ -437,6 +497,23 @@ function FormulaireArme(p: { depart: BrouillonArme; surEnregistrer: (a: Brouillo
         p.surEnregistrer({ ...a, solidite: nombreOuNull(solidite), forRequise: nombreOuNull(forRequise) });
       }}
     >
+      {modeles.length > 0 && (
+        <label className="champ-fiche large choix-modele-arme">
+          <span>📖 Choisir dans la liste (remplit le formulaire)</span>
+          <select value="" onChange={(e) => choisirModele(e.target.value)}>
+            <option value="">Arme du livre…</option>
+            {groupesArmes(modeles).map((g) => (
+              <optgroup key={g.groupe} label={g.groupe}>
+                {g.armes.map((m) => (
+                  <option key={m.nom} value={m.nom}>
+                    {m.nom} · {m.degats}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+      )}
       <label className="champ-fiche large">
         <span>Arme</span>
         <input value={a.nom} onChange={champ("nom")} maxLength={TEXTE_COURT_MAX} placeholder="ex. : Épée longue" autoFocus />
@@ -991,7 +1068,14 @@ function Inventaire(p: {
         </p>
       )}
       <div className="champ-fiche">
-        <span>Objets</span>
+        <div className="ligne-objet entete-objets">
+          <span>Objets</span>
+          {(fiche.inventaire.length > 0 || auSac.length > 0 || e.pieces > 0) && (
+            <span className="poids-fixe" title="Poids : 1 pour un objet ordinaire, plus pour un objet lourd">
+              poids
+            </span>
+          )}
+        </div>
         <ul className="liste-objets">
           {fiche.inventaire.map((o) => (
             <li key={o.id} className="ligne-objet">
@@ -1013,7 +1097,13 @@ function Inventaire(p: {
                 surValider={(n) => n !== null && modifier({ champ: "objet", id: o.id, nom: o.nom, poids: n })}
               />
               {modifiable ? (
-                <button type="button" className="lien" aria-label={`Retirer ${o.nom}`} onClick={() => modifier({ champ: "retirerObjet", id: o.id })}>
+                <button
+                  type="button"
+                  className="lien retirer-objet"
+                  aria-label={`Retirer ${o.nom}`}
+                  title="Retirer de l'inventaire"
+                  onClick={() => modifier({ champ: "retirerObjet", id: o.id })}
+                >
                   ✕
                 </button>
               ) : (
@@ -1082,19 +1172,15 @@ function Inventaire(p: {
               ["cuivre", "PC", "Pièces de cuivre"],
             ] as const
           ).map(([piece, sigle, nomPiece]) => (
-            <label key={piece} className="piece">
-              <ChampNombre
-                label={nomPiece}
-                valeur={fiche.bourse[piece]}
-                min={0}
-                max={PIECES_MAX}
-                chiffres={5}
-                desactive={!modifiable}
-                surValider={(n) => modifier({ champ: "bourse", piece, valeur: n ?? 0 })}
-              />
-              <span className={`jeton-piece ${piece}`} aria-hidden="true" />
-              <span>{sigle}</span>
-            </label>
+            <Piece
+              key={piece}
+              nom={nomPiece}
+              sigle={sigle}
+              classe={piece}
+              valeur={fiche.bourse[piece]}
+              modifiable={modifiable}
+              changer={(n) => modifier({ champ: "bourse", piece, valeur: n })}
+            />
           ))}
           <span className="discret total-bourse" title="Valeur totale en pièces d'argent (1 PO = 10 PA, 1 PA = 10 PC)">
             = {totalPa.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} PA
@@ -1246,22 +1332,23 @@ function FicheVue(props: {
             />
           </div>
           <div className="fiche-identite">
-            <select aria-label="Famille" value={fiche.famille} disabled={!modifiable} onChange={(e) => modifier({ champ: "famille", valeur: e.target.value })}>
-              <option value="">Famille ?</option>
-              {FAMILLES.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.nom}
-                </option>
-              ))}
-            </select>
-            <select aria-label="Profession" value={fiche.profession} disabled={!modifiable} onChange={(e) => modifier({ champ: "profession", valeur: e.target.value })}>
-              <option value="">Profession ?</option>
-              {PROFESSIONS.map((x) => (
-                <option key={x} value={x}>
-                  {x}
-                </option>
-              ))}
-            </select>
+            <MenuGenre
+              libelle="Famille"
+              vide="Famille ?"
+              entrees={FORMES_FAMILLES}
+              valeur={fiche.famille}
+              desactive={!modifiable}
+              changer={(v) => modifier({ champ: "famille", valeur: v })}
+            />
+            {/* Une profession tapée avant les menus reste affichée telle quelle. */}
+            <MenuGenre
+              libelle="Profession"
+              vide="Profession ?"
+              entrees={FORMES_PROFESSIONS}
+              valeur={fiche.profession}
+              desactive={!modifiable}
+              changer={(v) => modifier({ champ: "profession", valeur: v })}
+            />
             <select aria-label="Âge" value={fiche.age} disabled={!modifiable} onChange={(e) => modifier({ champ: "age", valeur: e.target.value })}>
               <option value="">Âge ?</option>
               {AGES.map((a) => (

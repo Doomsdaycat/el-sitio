@@ -12,6 +12,7 @@ import { ETATS } from "../../shared/jets.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { casesDuRectangle, cleCase, CASES_PAR_ENVOI_MAX } from "../../shared/brouillard.ts";
 import { urlImage, type Scene } from "../../shared/scenes.ts";
+import { CADRAGE_NEUTRE, type Cadrage } from "../../shared/cadrage.ts";
 import { socket } from "./connexion.ts";
 import { ajouterPointeur, ouvrirFichePion, useEtat } from "./etat.ts";
 import { PanneauFichePion } from "./FichePnjJeu.tsx";
@@ -74,6 +75,7 @@ export function Carte(props: {
 }) {
   const { scene, moiId, estMj } = props;
   const fiches = useEtat("fiches");
+  const cadrages = useEtat("cadrages");
   const presents = useEtat("presents");
   const reglesDistantes = useEtat("reglesDistantes");
   const pointeurs = useEtat("pointeurs");
@@ -214,9 +216,16 @@ export function Carte(props: {
     return nomPersonnage(fiches, p.joueurId, joueur);
   };
   // Image d'un pion : l'avatar de la fiche pour un personnage joueur, l'image choisie par le MJ pour un PNJ.
+  const idImageDuPion = (p: Pion): string | null =>
+    p.type === "pj" ? (fiches?.find((f) => f.joueurId === p.joueurId)?.avatar ?? null) : p.image;
   const imageDuPion = (p: Pion): string | null => {
-    const id = p.type === "pj" ? (fiches?.find((f) => f.joueurId === p.joueurId)?.avatar ?? null) : p.image;
+    const id = idImageDuPion(p);
     return id ? urlImage(id) : null;
+  };
+  // Cadrage de cette image dans le disque du pion (zoom et centre), ou le centre par défaut.
+  const cadrageDuPion = (p: Pion): Cadrage => {
+    const id = idImageDuPion(p);
+    return (id && cadrages[id]) || CADRAGE_NEUTRE;
   };
   // Points de santé d'un pion : la fiche pour un personnage joueur (tout le monde la voit) ; le
   // combat pour un PNJ (PS suivis par le MJ, jamais envoyés aux joueurs : pas de barre chez eux).
@@ -621,6 +630,7 @@ export function Carte(props: {
                       pion={p}
                       nom={nomDuPion(p)}
                       image={imageDuPion(p)}
+                      cadrage={cadrageDuPion(p)}
                       vie={vieDuPion(p)}
                       etats={etatsDuPion(p)}
                       grille={grille}
