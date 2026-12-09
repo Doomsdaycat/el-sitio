@@ -1923,6 +1923,8 @@ textarea {
   padding: 0;
   margin: var(--esp-5) 0 0;
   display: grid;
+  /* Peu de jets : les cartes restent à leur hauteur, en haut, au lieu de s'étirer sur toute la colonne. */
+  align-content: start;
   gap: var(--esp-5);
   max-height: 70vh;
   overflow-y: auto;
@@ -3597,11 +3599,19 @@ button.mode.actif {
   font-size: var(--texte-m);
 }
 
+/* Toujours sur une ligne : au besoin, le rappel des options est coupé (« … »), tout est au survol. */
 .bouton-options {
   justify-self: start;
+  min-width: 0;
+  overflow: hidden;
   font-size: var(--texte-s);
-  white-space: normal;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   text-align: left;
+}
+
+.mode-jet {
+  flex: none;
 }
 
 .rappel-options {
@@ -5529,4 +5539,44 @@ button:hover > .chevron-depliant.petit {
   to {
     transform: scaleX(0);
   }
+}
+
+/* Attaque réussie : lancer les dégâts depuis la fenêtre du jet. */
+/* Trois colonnes : les boutons au centre exact de la fenêtre, « Plus tard » à leur droite. */
+.degats-lancer {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--esp-5);
+  margin: var(--esp-2) 0 var(--esp-5);
+}
+
+.boutons-degats {
+  grid-column: 2;
+  display: flex;
+  gap: var(--esp-4);
+}
+
+.boutons-degats button {
+  font-weight: bold;
+}
+
+.degats-lancer .plus-tard {
+  justify-self: start;
+}
+
+.degats-lancer .erreur {
+  grid-column: 1 / -1;
+}
+
+/* Fiche : faveurs et fléaux du prochain jet en un clic (mêmes réglages que « Lancer les dés »). */
+.prochain-jet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3) var(--esp-6);
+}
+
+.prochain-jet .compteur-nom {
+  flex: none;
 }

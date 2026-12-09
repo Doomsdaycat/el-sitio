@@ -53,7 +53,8 @@ import {
 import { ETATS } from "../../shared/jets.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { jeton, socket } from "./connexion.ts";
-import { apresJet, useEtat } from "./etat.ts";
+import { apresJet, changerReglages, useEtat } from "./etat.ts";
+import { Compteur } from "./PanneauJet.tsx";
 import { Bascule } from "./Bascule.tsx";
 import { Bouclier } from "./Bouclier.tsx";
 import { Infobulle } from "./Infobulle.tsx";
@@ -1384,6 +1385,7 @@ function FicheVue(props: {
       </div>
 
       <div className="fiche-onglet" role="tabpanel">
+        {lanceur && (onglet === "competences" || onglet === "armes") && <ProchainJet />}
         {onglet === "competences" && (
           <section className="carte fiche-bloc fiche-competences">
             <div className="fiche-bloc-titre">
@@ -1547,6 +1549,26 @@ export function Fiches({ moiId, estMj }: { moiId: number; estMj: boolean }) {
             />
           )}
         </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Faveurs et fléaux du prochain jet lancé d'un clic depuis la fiche (compétence, attaque, parade).
+ * Ce sont les mêmes que dans « Lancer les dés » › Options ; ils reviennent à zéro après le jet.
+ */
+function ProchainJet() {
+  const { faveurs, fleaux } = useEtat("reglages");
+  return (
+    <div className="prochain-jet" title="Valent pour le prochain jet lancé d'un clic, puis reviennent à zéro">
+      <span className="discret petit">Prochain jet :</span>
+      <Compteur nom="Faveurs" valeur={faveurs} surChangement={(n) => changerReglages({ faveurs: n })} classe="faveur" />
+      <Compteur nom="Fléaux" valeur={fleaux} surChangement={(n) => changerReglages({ fleaux: n })} classe="fleau" />
+      {(faveurs > 0 || fleaux > 0) && (
+        <button type="button" className="lien" onClick={() => changerReglages({ faveurs: 0, fleaux: 0 })}>
+          Remettre à zéro
+        </button>
       )}
     </div>
   );

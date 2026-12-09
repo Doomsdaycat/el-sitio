@@ -132,7 +132,7 @@ export function App() {
 
           {estMj && gestion && <Gestion />}
           <Presentation estMj={estMj} />
-          <AnimationDes />
+          <AnimationDes moi={{ id: identite.moi.id, role: identite.moi.role }} />
         </>
       )}
     </main>

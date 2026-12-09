@@ -4,7 +4,9 @@
 // ou avec Échap). Jet secret vu par un joueur : les dés roulent sans résultat.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { EntreeJournal } from "../../shared/jets.ts";
+import { formuleDegats, peutLancerDegatsPar, type EntreeJournal } from "../../shared/jets.ts";
+import type { Reponse } from "../../shared/messages.ts";
+import { socket } from "./connexion.ts";
 import {
   CHIFFRE_DEMON,
   CHIFFRE_ECHEC,
@@ -117,19 +119,67 @@ function Coin({ place }: { place: "hg" | "hd" | "bg" | "bd" }) {
 
 const MOTS: Record<"dragon" | "demon" | "reussite" | "echec", string> = { dragon: "Dragon", demon: "Démon", reussite: "Réussite", echec: "Échec" };
 
-export function AnimationDes() {
+type Moi = { id: number; role: "mj" | "joueur" };
+
+export function AnimationDes({ moi }: { moi: Moi }) {
   const lancer = useEtat("lancer");
   if (!lancer) return null;
-  return <Fenetre key={lancer.entree.id} entree={lancer.entree} />;
+  return <Fenetre key={lancer.entree.id} entree={lancer.entree} moi={moi} />;
 }
 
-function Fenetre({ entree }: { entree: EntreeJournal }) {
+/**
+ * Attaque réussie lancée depuis une arme : l'attaquant (ou le MJ) lance les dégâts depuis la
+ * fenêtre ; pour lui, elle ne se ferme pas seule. Les dégâts s'enchaînent dans la même fenêtre.
+ */
+function BoutonsDegats({ entree, moi }: { entree: EntreeJournal; moi: Moi }) {
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [envoye, setEnvoye] = useState(false);
+  const r = entree.resultat;
+  if (r?.type !== "competence" || !r.arme) return null;
+  const arme = r.arme;
+  const lancer = (double: boolean) => {
+    setEnvoye(true);
+    socket.emit("jet:degats", { id: entree.id, double }, (rep: Reponse) => {
+      if (!rep.ok) {
+        setErreur(rep.erreur);
+        setEnvoye(false);
+      }
+    });
+  };
+  return (
+    <div className="degats-lancer" onClick={(e) => e.stopPropagation()}>
+      <span className="boutons-degats">
+      <button type="button" className={r.dragon ? "secondaire" : undefined} disabled={envoye} title={`Lancer ${formuleDegats(arme)}`} onClick={() => lancer(false)}>
+        💥 Dégâts
+      </button>
+      {r.dragon && (
+        <button type="button" disabled={envoye} title={`Coup critique : lancer ${formuleDegats(arme, true)} (dés de l'arme doublés)`} onClick={() => lancer(true)}>
+          💥 Dégâts ×2
+        </button>
+      )}
+      </span>
+      <button type="button" className="lien plus-tard" onClick={fermerLancer}>
+        Plus tard
+      </button>
+      {erreur && <p className="erreur">{erreur}</p>}
+    </div>
+  );
+}
+
+function Fenetre({ entree, moi }: { entree: EntreeJournal; moi: Moi }) {
   const fiches = useEtat("fiches");
   const mise = useMemo(() => miseEnScene(entree), [entree]);
   const toiles = useRef<(HTMLCanvasElement | null)[]>([]);
   const plaques = useRef<(HTMLCanvasElement | null)[]>([]);
   const effets = useRef<(HTMLCanvasElement | null)[]>([]);
   const [pose, setPose] = useState(false);
+  // Clic (ou Échap) pendant le roulis : les dés se posent tout de suite ; après le verdict : on ferme.
+  const passer = useRef(false);
+  const posesRef = useRef(false);
+  const cliquer = () => {
+    if (posesRef.current) fermerLancer();
+    else passer.current = true;
+  };
 
   // Roulis des dés, puis position finale et couleurs du verdict.
   useEffect(() => {
@@ -141,7 +191,7 @@ function Fenetre({ entree }: { entree: EntreeJournal }) {
       mise.des.forEach((d, i) => {
         const cv = toiles.current[i];
         if (!cv) return;
-        const k = Math.max(0, Math.min(1, ((t - debut) / DUREE_ROULIS - roulis[i].retard) / (1 - roulis[i].retard)));
+        const k = passer.current ? 1 : Math.max(0, Math.min(1, ((t - debut) / DUREE_ROULIS - roulis[i].retard) / (1 - roulis[i].retard)));
         if (k < 1) fini = false;
         const e = 1 - Math.pow(1 - k, 3);
         const saut = Math.abs(Math.sin(k * Math.PI * 3)) * (1 - k);
@@ -166,6 +216,7 @@ function Fenetre({ entree }: { entree: EntreeJournal }) {
         else if (v.genre === "echec") dessinerDe(cv, d.forme, m, IVOIRE, texte, { chiffre: CHIFFRE_ECHEC });
         else dessinerDe(cv, d.forme, m, IVOIRE, texte);
       });
+      posesRef.current = true;
       setPose(true);
       publierLancer();
     };
@@ -181,18 +232,20 @@ function Fenetre({ entree }: { entree: EntreeJournal }) {
     });
   }, [mise]);
 
-  // Fermeture : seule après le verdict, d'un clic ou avec Échap.
+  // Fermeture : seule après le verdict, ou d'un clic ou avec Échap (pendant le roulis : passer au verdict).
   useEffect(() => {
-    const touche = (e: KeyboardEvent) => e.key === "Escape" && fermerLancer();
+    const touche = (e: KeyboardEvent) => e.key === "Escape" && cliquer();
     window.addEventListener("keydown", touche);
     return () => window.removeEventListener("keydown", touche);
   }, []);
   const duree = entree.resultat?.type === "libre" ? DUREE_VERDICT_LIBRE : DUREE_VERDICT;
+  // L'attaquant (ou le MJ) d'une attaque réussie a les boutons de dégâts : pas de fermeture seule.
+  const degats = useMemo(() => peutLancerDegatsPar(entree, moi), [entree, moi]);
   useEffect(() => {
-    if (!pose) return;
+    if (!pose || degats) return;
     const minuterie = window.setTimeout(fermerLancer, duree);
     return () => window.clearTimeout(minuterie);
-  }, [pose, duree]);
+  }, [pose, duree, degats]);
 
   // Étincelles (Dragon) ou flammes (Démon) de chaque côté du verdict.
   const genre = mise.verdict.genre;
@@ -216,14 +269,14 @@ function Fenetre({ entree }: { entree: EntreeJournal }) {
   const taille = mise.des.length === 1 ? "un" : mise.des.length === 2 ? "deux" : mise.des.length <= 4 ? "quatre" : "beaucoup";
 
   return (
-    <div className="fond-lancer" onClick={fermerLancer}>
+    <div className="fond-lancer" onClick={cliquer}>
       <div className={pose && genre === "demon" ? "fenetre-lancer secoue" : "fenetre-lancer"} role="status" aria-live="polite">
         <Coin place="hg" />
         <Coin place="hd" />
         <Coin place="bg" />
         <Coin place="bd" />
         {/* Temps restant avant la fermeture : une barre dans la bande verte du bas du cadre, qui se vide. */}
-        {pose && <span className="minuteur-lancer" style={{ animationDuration: `${duree}ms` }} aria-hidden="true" />}
+        {pose && !degats && <span className="minuteur-lancer" style={{ animationDuration: `${duree}ms` }} aria-hidden="true" />}
         <p className="qui-lancer">
           {nomAuteur(entree, fiches)}
           {entree.libelle && <> · {entree.libelle}</>}
@@ -254,6 +307,7 @@ function Fenetre({ entree }: { entree: EntreeJournal }) {
             </span>
           )}
         </div>
+        {pose && degats && <BoutonsDegats entree={entree} moi={moi} />}
       </div>
     </div>
   );

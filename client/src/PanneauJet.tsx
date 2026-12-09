@@ -26,7 +26,7 @@ type Mode = "competence" | "libre" | "table";
 const VALEUR_DEFAUT = 10;
 
 
-function Compteur(props: {
+export function Compteur(props: {
   nom: string;
   valeur: number;
   surChangement: (n: number) => void;
@@ -139,11 +139,18 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
 
   // Rappel des options actives quand elles sont repliées (faveurs posées depuis une fiche…).
   const pourNom = pourId !== null ? joueurs.find((j) => j.id === pourId)?.nom : null;
+  // Forme courte (une seule ligne), forme longue au survol.
   const rappel = [
+    pourNom ? `pour ${pourNom}` : null,
+    mode === "competence" && faveurs > 0 ? `${faveurs} fav.` : null,
+    mode === "competence" && fleaux > 0 ? `${fleaux} fl.` : null,
+    estMj && secret ? "secret" : null,
+  ].filter((x): x is string => x !== null);
+  const rappelLong = [
     pourNom ? `pour ${pourNom}` : null,
     mode === "competence" && faveurs > 0 ? `${faveurs} faveur${faveurs > 1 ? "s" : ""}` : null,
     mode === "competence" && fleaux > 0 ? `${fleaux} fléau${fleaux > 1 ? "x" : ""}` : null,
-    estMj && secret ? "secret" : null,
+    estMj && secret ? "jet secret" : null,
   ].filter((x): x is string => x !== null);
 
   return (
@@ -184,7 +191,13 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
         )}
         {/* Un joueur en jet libre n'a pas d'options : pas de bouton. */}
         {(estMj || mode === "competence") && (
-          <button type="button" className="lien bouton-options" aria-expanded={options} onClick={() => setOptions((o) => !o)}>
+          <button
+            type="button"
+            className="lien bouton-options"
+            aria-expanded={options}
+            title={!options && rappelLong.length > 0 ? `Options actives : ${rappelLong.join(", ")}` : undefined}
+            onClick={() => setOptions((o) => !o)}
+          >
             <Chevron petit ouvert={options} /> {options ? "Masquer les options" : "Options"}
             {!options && rappel.length > 0 && <span className="rappel-options"> · {rappel.join(" · ")}</span>}
           </button>
