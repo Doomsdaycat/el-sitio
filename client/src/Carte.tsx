@@ -34,9 +34,15 @@ import {
 } from "./Dessin.tsx";
 import { Reglage, ReglagesMj } from "./ReglagesCarte.tsx";
 import { Bascule } from "./Bascule.tsx";
+import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
+import { CarteJeuVue } from "./CarteJeuVue.tsx";
+import { ObjetCarte } from "./CarteObjets.tsx";
+import { ICONE_MYSTERE, ICONES_OBJETS, texteIcone } from "../../shared/objets.ts";
+import { IconeObjet } from "./iconesObjets.tsx";
+import { ChoixContenuCoffre, nomTresor, resumeContenu, type Contenu } from "./ContenuCoffre.tsx";
 import { lireMolette } from "./molette.ts";
 
-type Outil = "deplacer" | "regle" | "pointeur" | "dessin" | "brouillard" | "grille";
+type Outil = "deplacer" | "regle" | "pointeur" | "dessin" | "brouillard" | "grille" | "objets";
 
 const ZOOM_MAX = 8;
 const ZOOM_MIN = 0.5;
@@ -106,6 +112,33 @@ export function Carte(props: {
   }, [outil, estMj, scene.brouillard.actif]);
   const [erreur, setErreur] = useState<string | null>(null);
   const [pleinEcran, setPleinEcran] = useState(false);
+  // Objets de la grille : ce que le MJ pose (outil Objets), objet survolé (sa carte) et objet
+  // dont le MJ a ouvert les actions.
+  const cartesJeu = useEtat("cartes");
+  const fortunes = cartesJeu.filter((c) => c.genre === "fortune");
+  const [genrePose, setGenrePose] = useState<"fortune" | "coffre">("fortune");
+  const [fortunePosee, setFortunePosee] = useState("");
+  const [mysterePose, setMysterePose] = useState(false);
+  const [contenuPose, setContenuPose] = useState<Contenu>({ tresorId: null, contenu: "" });
+  const titresTresors = new Map(cartesJeu.filter((c) => c.genre === "tresor").map((c) => [c.id, nomTresor(c)]));
+  const [objetSurvole, setObjetSurvole] = useState<string | null>(null);
+  const [objetOuvert, setObjetOuvert] = useState<string | null>(null);
+  useEffect(() => {
+    if (objetOuvert && !scene.objets.some((o) => o.id === objetOuvert)) setObjetOuvert(null);
+  }, [objetOuvert, scene.objets]);
+  function poserObjet(c: Case) {
+    const carteId = genrePose === "fortune" ? fortunePosee || null : null;
+    const contenu = genrePose === "coffre" ? contenuPose : {};
+    socket.emit("mj:objet:poser", { sceneId: scene.id, genre: genrePose, carteId, ...contenu, col: c.col, lig: c.lig, mystere: mysterePose }, (r: Reponse) =>
+      setErreur(r.ok ? null : r.erreur),
+    );
+  }
+  function actionObjet(evenement: "mj:objet:utiliser" | "mj:objet:retirer", id: string) {
+    socket.emit(evenement, { sceneId: scene.id, id }, (r: Reponse) => {
+      setErreur(r.ok ? null : r.erreur);
+      if (r.ok) setObjetOuvert(null);
+    });
+  }
   // Outil dessin (tout le monde) : réglages du crayon et trait en cours.
   const [reglagesDessin, setReglagesDessin] = useReglagesDessin();
   const [traitEnCours, setTraitEnCours] = useState<number[] | null>(null);
@@ -377,6 +410,7 @@ export function Carte(props: {
                   ...(estMj && scene.brouillard.actif
                     ? ([["brouillard", "☁️ Brouillard", "Révéler ou recouvrir des zones de la carte"]] as const)
                     : []),
+                  ...(estMj ? ([["objets", "🧰 Objets", "Poser une arme de fortune ou un coffre sur une case"]] as const) : []),
                   ...(estMj ? ([["grille", "📐 Grille", "Caler la grille sur celle dessinée sur l'image"]] as const) : []),
                 ] as const
               ).map(([id, nom, aide]) => (
@@ -438,6 +472,45 @@ export function Carte(props: {
               surReglages={setReglagesDessin}
               surErreur={setErreur}
             />
+          )}
+          {outil === "objets" && (
+            <div className="barre barre-options">
+              <span className="nom-options">Poser :</span>
+              <span className="groupe-outils" role="group" aria-label="Objet à poser">
+                <button type="button" className={genrePose === "fortune" ? "outil actif" : "outil secondaire"} onClick={() => setGenrePose("fortune")}>
+                  🪵 Arme de fortune
+                </button>
+                <button
+                  type="button"
+                  className={genrePose === "coffre" ? "outil actif" : "outil secondaire"}
+                  title="Son contenu : un trésor au hasard, une carte choisie ou un texte écrit. Le MJ l'ouvre à la main."
+                  onClick={() => setGenrePose("coffre")}
+                >
+                  <IconeObjet icone={ICONES_OBJETS.coffre} /> Coffre
+                </button>
+              </span>
+              {/* Un seul choix, juste après les deux boutons : l'arme, ou le contenu du coffre. */}
+              <span className="choix-objet">
+                {genrePose === "fortune" ? (
+                  <select value={fortunePosee} onChange={(e) => setFortunePosee(e.target.value)} aria-label="Arme de fortune à poser">
+                    <option value="">🎲 Au hasard</option>
+                    {fortunes.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {texteIcone(c.icone || ICONES_OBJETS.fortune)}
+                        {c.titre}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <ChoixContenuCoffre valeur={contenuPose} surChangement={setContenuPose} />
+                )}
+              </span>
+              <span className="a-droite-objets" />
+              <Bascule petit actif={mysterePose} aide="Les joueurs voient un « ? » sans nom. Clique ensuite sur une case pour poser l'objet." surChangement={setMysterePose}>
+                <IconeObjet icone={ICONE_MYSTERE} /> Mystère
+              </Bascule>
+              {fortunes.length === 0 && genrePose === "fortune" && <span className="discret petit">Aucune arme de fortune : Gestion › Cartes.</span>}
+            </div>
           )}
           {outil === "grille" && (
             <div className="barre barre-options options-grille">
@@ -581,6 +654,12 @@ export function Carte(props: {
                 }
               }}
               onClick={(e) => {
+                if (outil === "objets" && e.evt.button === 0) {
+                  const p = pointImage(e.target.getStage());
+                  if (p) poserObjet(caseSous(p.x, p.y, grille));
+                  return;
+                }
+                if (outil === "deplacer" && objetOuvert) setObjetOuvert(null);
                 if (outil !== "pointeur") return;
                 const p = pointImage(e.target.getStage());
                 if (!p) return;
@@ -626,6 +705,20 @@ export function Carte(props: {
                   {saisie && casesSaisies.length > 0 && (
                     <ApercuBrouillard cases={casesSaisies} grille={grille} reveler={brouillardReveler} echelle={echelle} />
                   )}
+                  {scene.objets.map((o) => (
+                    <ObjetCarte
+                      key={o.id}
+                      objet={o}
+                      grille={grille}
+                      estMj={estMj}
+                      deplacable={estMj && outil === "deplacer"}
+                      surDeplacer={(col, lig) =>
+                        socket.emit("mj:objet:deplacer", { sceneId: scene.id, id: o.id, col, lig }, (r: Reponse) => setErreur(r.ok ? null : r.erreur))
+                      }
+                      surSurvol={(oui) => setObjetSurvole((avant) => (oui ? o.id : avant === o.id ? null : avant))}
+                      surClic={estMj && outil === "deplacer" ? () => setObjetOuvert(o.id) : undefined}
+                    />
+                  ))}
                   {combat?.phase === "round" &&
                     scene.pions.map((p) =>
                       combat.traces[p.id] ? (
@@ -682,6 +775,109 @@ export function Carte(props: {
             </Stage>
           )}
           {!image && <p className="chargement-scene discret">Chargement de la carte…</p>}
+          {(() => {
+            // Carte de l'objet survolé, puis actions de l'objet ouvert (MJ), posées à côté de sa case.
+            const montre = scene.objets.find((o) => o.id === (objetOuvert ?? objetSurvole));
+            if (!montre) return null;
+            const coin = coinCase(montre, grille);
+            const x = vue.x + (coin.x + grille.taille) * echelle + 8;
+            const y = vue.y + coin.y * echelle;
+            const aGauche = x + 300 > l;
+            // Dans la moitié basse de la scène, la carte remonte (son bas sur le bas de la case).
+            const bas = vue.y + (coin.y + grille.taille) * echelle;
+            const vertical =
+              y > h / 2 ? { bottom: Math.max(4, h - bas) } : { top: Math.max(4, y) };
+            const style = aGauche ? { right: l - (vue.x + coin.x * echelle) + 8, ...vertical } : { left: x, ...vertical };
+            return (
+              <div className="bulle-objet" style={style}>
+                {estMj && objetOuvert === montre.id && (
+                  <div className="actions-objet">
+                    <button type="button" className="secondaire" onClick={() => actionObjet("mj:objet:utiliser", montre.id)}>
+                      {montre.genre === "fortune" ? "⚔️ Utiliser" : "🔓 Ouvrir"}
+                    </button>
+                    <button
+                      type="button"
+                      className={montre.cache ? "secondaire actif" : "secondaire"}
+                      onClick={() =>
+                        socket.emit("mj:objet:cacher", { sceneId: scene.id, id: montre.id, cache: !montre.cache }, (r: Reponse) =>
+                          setErreur(r.ok ? null : r.erreur),
+                        )
+                      }
+                    >
+                      {montre.cache ? "👁️ Montrer" : "🙈 Cacher"}
+                    </button>
+                    <button
+                      type="button"
+                      className={montre.mystere ? "secondaire actif" : "secondaire"}
+                      title="Les joueurs voient un « ? » sans nom"
+                      onClick={() =>
+                        socket.emit("mj:objet:mystere", { sceneId: scene.id, id: montre.id, mystere: !montre.mystere }, (r: Reponse) =>
+                          setErreur(r.ok ? null : r.erreur),
+                        )
+                      }
+                    >
+                      <IconeObjet icone={ICONE_MYSTERE} /> {montre.mystere ? "Plus mystère" : "Mystère"}
+                    </button>
+                    <BoutonConfirmer variante="lien" confirmation="Retirer ?" surConfirmer={() => actionObjet("mj:objet:retirer", montre.id)}>
+                      ✕ Retirer
+                    </BoutonConfirmer>
+                    <button type="button" className="lien fermer-objet" aria-label="Fermer" onClick={() => setObjetOuvert(null)}>
+                      Fermer
+                    </button>
+                    {montre.genre === "coffre" && (
+                      <div className="contenu-objet">
+                        <ChoixContenuCoffre
+                          aLaFin
+                          valeur={{ tresorId: montre.tresor, contenu: montre.contenu }}
+                          surChangement={(c) =>
+                            socket.emit("mj:objet:contenu", { sceneId: scene.id, id: montre.id, ...c }, (r: Reponse) => setErreur(r.ok ? null : r.erreur))
+                          }
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+                {!estMj ? (
+                  <span className="nom-objet">
+                    {/* Objet mystère : « ??? » seul, sans redire le « ? » de la case. */}
+                    {montre.icone !== ICONE_MYSTERE && (
+                      <>
+                        <IconeObjet icone={montre.icone} />{" "}
+                      </>
+                    )}
+                    {montre.titre}
+                  </span>
+                ) : montre.genre === "fortune" ? (
+                  <CarteJeuVue
+                    carte={{ id: montre.id, genre: "fortune", icone: montre.icone, titre: montre.titre, texte: montre.texte, valeur: null, de: null, lignes: [] }}
+                  />
+                ) : (
+                  <div className="carte-jeu">
+                    <header>
+                      <h4>
+                        <IconeObjet icone={montre.icone} /> Coffre
+                      </h4>
+                    </header>
+                    <p className="petit">
+                      <strong>Contenu :</strong> {resumeContenu({ tresorId: montre.tresor, contenu: montre.contenu }, titresTresors)}
+                    </p>
+                    <p className="petit discret">Ouvre-le à la main (clic sur le coffre) : son contenu entre au journal, en secret.</p>
+                  </div>
+                )}
+                {estMj && (montre.cache || montre.mystere) && (
+                  <p className="nom-objet discret">
+                    {montre.cache && "🙈 Caché aux joueurs"}
+                    {montre.cache && montre.mystere && " · "}
+                    {montre.mystere && (
+                      <>
+                        <IconeObjet icone={ICONE_MYSTERE} /> « ??? » pour les joueurs
+                      </>
+                    )}
+                  </p>
+                )}
+              </div>
+            );
+          })()}
           {modeSelection && selection.boite && (
             <ActionsSelection selection={selection} x={vue.x + selection.boite.x1 * echelle} y={vue.y + selection.boite.y1 * echelle} />
           )}

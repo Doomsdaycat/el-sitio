@@ -52,3 +52,9 @@ export const ETIQUETTE_PION_MORT = "#b0b0b0";
 export const BROUILLARD = "#0b0a0e";
 export const BROUILLARD_TRANSPARENT = "rgba(11, 10, 14, 0)";
 export const BROUILLARD_OPAQUE = "rgba(11, 10, 14, 1)";
+
+/** Objets de la grille : tuile d'une arme de fortune (vert mousse) et d'un coffre (or). */
+export const OBJET_FORTUNE_FOND = "#26301f";
+export const OBJET_FORTUNE_BORD = "#a4b866";
+export const OBJET_COFFRE_FOND = "#3a2f1c";
+export const OBJET_COFFRE_BORD = OR;

@@ -1,6 +1,8 @@
 // Jets de dés : définitions partagées entre le serveur et l'interface.
 // Les tirages eux-mêmes sont toujours faits par le serveur.
 
+import type { ResultatFortune } from "./objets.ts";
+import type { ResultatTresor } from "./cartes.ts";
 import type { CleTable, ResultatTable } from "./tables.ts";
 import type { ResultatRepos } from "./repos.ts";
 import type { ActionVoyage, ResultatVoyage } from "./voyage.ts";
@@ -192,7 +194,7 @@ export interface ResultatHorloge {
   meteo?: "degage" | "nuageux" | "pluvieux";
 }
 
-export type Resultat = ResultatCompetence | ResultatLibre | ResultatTable | ResultatPresentation | ResultatHorloge | ResultatRepos | ResultatTour | ResultatVoyage;
+export type Resultat = ResultatCompetence | ResultatLibre | ResultatTable | ResultatTresor | ResultatFortune | ResultatPresentation | ResultatHorloge | ResultatRepos | ResultatTour | ResultatVoyage;
 
 /** Une ligne du journal, telle que le serveur l'envoie. */
 export interface EntreeJournal {
@@ -211,6 +213,8 @@ export interface EntreeJournal {
   revele: boolean;
   /** null quand un joueur regarde un jet secret pas encore révélé. */
   resultat: Resultat | null;
+  /** Ce que voit un joueur à la place d'un secret qui ne roule pas de dés (arme de fortune, coffre). */
+  indice?: string;
   /** Si ce jet est une nouvelle tentative : le jet d'origine et l'état choisi. */
   forceDe: number | null;
   etat: IdEtat | null;

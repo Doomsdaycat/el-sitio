@@ -1,6 +1,7 @@
 // Scènes : création par le MJ, scène montrée à tous, pions (scènes immersives), grille,
 // règle et pointeur. Les pions et la grille sont enregistrés ; la règle et le pointeur non.
 
+import { lireObjets, type ObjetGrille } from "../shared/objets.ts";
 import { randomBytes } from "node:crypto";
 import {
   CASE_MAX,
@@ -88,10 +89,20 @@ interface LigneScene {
   grille: string | null;
   brouillard: string | null;
   dessins: string | null;
+  objets: string | null;
 }
 
 const SELECT_SCENE = `SELECT scene.id, scene.nom, scene.type, image.id AS imageId, image.nom AS imageNom,
-  image.grille, scene.brouillard, scene.dessins FROM scene JOIN image ON image.id = scene.image_id`;
+  image.grille, scene.brouillard, scene.dessins, scene.objets FROM scene JOIN image ON image.id = scene.image_id`;
+
+function lireObjetsJson(brut: string | null): ObjetGrille[] {
+  if (!brut) return [];
+  try {
+    return lireObjets(JSON.parse(brut));
+  } catch {
+    return [];
+  }
+}
 
 function lireBrouillard(brut: string | null): Brouillard {
   if (!brut) return { ...BROUILLARD_VIDE };
@@ -154,6 +165,7 @@ function versScene(l: LigneScene): Scene {
     pions: l.type === "immersive" ? pionsDe(l.id) : [],
     brouillard: lireBrouillard(l.brouillard),
     dessins: lireDessins(l.dessins),
+    objets: l.type === "immersive" ? lireObjetsJson(l.objets) : [],
     pjAbsents:
       l.type === "immersive"
         ? (
@@ -178,7 +190,7 @@ export function pionsInvisiblesPourJoueurs(partieId: number): Set<string> {
   return invisibles;
 }
 
-function lireScene(partieId: number, id: string): Scene | undefined {
+export function lireScene(partieId: number, id: string): Scene | undefined {
   const l = base.prepare(`${SELECT_SCENE} WHERE scene.partie_id = ? AND scene.id = ?`).get(partieId, id) as
     | LigneScene
     | undefined;
@@ -360,7 +372,7 @@ export function apresNouveauJoueur(io: Io, partieId: number): void {
 const estEntier = (n: unknown, min: number, max: number): n is number =>
   Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
 
-function lireCase(d: unknown): Case | null {
+export function lireCase(d: unknown): Case | null {
   const c = d as Case | null;
   return c && estEntier(c.col, 0, CASE_MAX) && estEntier(c.lig, 0, CASE_MAX) ? { col: c.col, lig: c.lig } : null;
 }

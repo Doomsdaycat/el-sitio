@@ -56,7 +56,14 @@ function versEntree(ligne: LigneJet): EntreeJournal {
 /** Version vue par un joueur : un jet secret non révélé ne montre ni libellé ni résultat. */
 export function vuePourJoueur(entree: EntreeJournal): EntreeJournal {
   if (!entree.secret || entree.revele) return entree;
-  return { ...entree, libelle: null, resultat: null };
+  const r = entree.resultat;
+  const indice =
+    r?.type === "fortune"
+      ? `Arme de fortune : ${r.titre}`
+      : r?.type === "tresor" && r.coffre
+        ? "Le coffre s'ouvre…"
+        : undefined;
+  return { ...entree, libelle: null, resultat: null, ...(indice ? { indice } : {}) };
 }
 
 export interface NouveauJet {

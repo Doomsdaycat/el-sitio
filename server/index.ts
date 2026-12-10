@@ -34,6 +34,8 @@ import { apresNouveauJoueur, brancherScenes, diffuserScenes, envoyerScenes } fro
 import { brancherJets, envoyerJournal } from "./jets-socket.ts";
 import { brancherTables, envoyerTables } from "./tables.ts";
 import { brancherArmes, envoyerArmes } from "./armes.ts";
+import { brancherCartes, envoyerCartes } from "./cartes.ts";
+import { brancherObjets } from "./objets.ts";
 import { brancherCadrages, envoyerCadrages } from "./cadrages.ts";
 import { brancherHorloge, envoyerHorloge } from "./horloge.ts";
 import { brancherVoyage, envoyerVoyage } from "./voyage.ts";
@@ -255,6 +257,7 @@ io.on("connection", (socket) => {
   envoyerCombat(socket, partieId);
   envoyerTables(socket);
   envoyerArmes(socket);
+  envoyerCartes(socket);
   envoyerSorts(socket);
   envoyerCadrages(socket);
   envoyerHorloge(socket, partieId);
@@ -265,6 +268,8 @@ io.on("connection", (socket) => {
   brancherJets(io, socket, partieId);
   brancherTables(io, socket);
   brancherArmes(io, socket);
+  brancherCartes(io, socket, partieId);
+  brancherObjets(io, socket, partieId);
   brancherSorts(io, socket);
   brancherCadrages(io, socket, partieId);
   brancherHorloge(io, socket, partieId);

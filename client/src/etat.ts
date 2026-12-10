@@ -2,6 +2,7 @@
 // Elle écoute le serveur dès le chargement de la page, pour ne rien perdre
 // même si un message arrive avant que l'écran correspondant soit affiché.
 
+import type { CarteJeu } from "../../shared/cartes.ts";
 import type { TableAleatoire } from "../../shared/tables.ts";
 import type { ModeleArme } from "../../shared/fiche.ts";
 import type { Cadrage } from "../../shared/cadrage.ts";
@@ -20,8 +21,8 @@ import type { ImageBibliotheque, PortraitPnj, Scene } from "../../shared/scenes.
 import { socket } from "./connexion.ts";
 
 /** Onglets du panneau Gestion (MJ). */
-export type OngletGestion = "invitations" | "scenes" | "images" | "tables" | "armes" | "sorts" | "pnj" | "parties" | "export";
-const ONGLETS_GESTION: OngletGestion[] = ["invitations", "scenes", "images", "tables", "armes", "sorts", "pnj", "parties", "export"];
+export type OngletGestion = "invitations" | "scenes" | "images" | "tables" | "cartes" | "armes" | "sorts" | "pnj" | "parties" | "export";
+const ONGLETS_GESTION: OngletGestion[] = ["invitations", "scenes", "images", "tables", "cartes", "armes", "sorts", "pnj", "parties", "export"];
 const CLE_ONGLET_GESTION = "brumeland.gestion.onglet";
 
 function ongletGestionMemorise(): OngletGestion {
@@ -133,6 +134,8 @@ interface Etat {
   tables: TableAleatoire[];
   /** Liste d'armes importée par le MJ (préremplit le formulaire d'arme). */
   armes: ModeleArme[];
+  /** Cartes du jeu (armes de fortune, trésors) : MJ seulement. */
+  cartes: CarteJeu[];
   /** Liste des sorts importée par le MJ (on y choisit les sorts de la fiche). */
   sorts: ModeleSort[];
   /** Cadrage des avatars et portraits (identifiant d'image → zoom et centre). */
@@ -182,6 +185,7 @@ let etat: Etat = {
   portraits: [],
   tables: [],
   armes: [],
+  cartes: [],
   sorts: [],
   cadrages: {},
   horloge: null,
@@ -246,6 +250,7 @@ socket.on("images", (images) => modifier({ images }));
 socket.on("portraits", (portraits) => modifier({ portraits }));
 socket.on("tables", (tables) => modifier({ tables }));
 socket.on("armes", (armes) => modifier({ armes }));
+socket.on("cartes", (cartes) => modifier({ cartes }));
 socket.on("sorts", (sorts) => modifier({ sorts }));
 socket.on("cadrages", (cadrages) => modifier({ cadrages }));
 socket.on("horloge", (horloge) => modifier({ horloge }));
@@ -346,7 +351,7 @@ function verserAuJournal(entree: EntreeJournal): void {
 /** Un jet qui fait rouler des dés (pas la présentation d'un PNJ). */
 function aDesDes(entree: EntreeJournal): boolean {
   const r = entree.resultat;
-  if (r === null) return true; // jet secret vu par un joueur : les dés roulent sans résultat
+  if (r === null) return !entree.indice; // jet secret vu par un joueur : les dés roulent sans résultat
   if (r.type === "libre") return r.termes.some((t) => t.nombre > 0);
   return r.type === "competence" || r.type === "table";
 }

@@ -1,6 +1,8 @@
 // Messages échangés entre le serveur et l'interface.
 // Ce fichier est partagé : le serveur et l'interface utilisent les mêmes définitions.
 
+import type { GenreObjet } from "./objets.ts";
+import type { CarteJeu } from "./cartes.ts";
 import type { TableAleatoire } from "./tables.ts";
 import type { ActionHorloge, EtatHorloge, Meteo } from "./horloge.ts";
 import type { SorteRepos } from "./repos.ts";
@@ -103,6 +105,8 @@ export interface MessagesServeur {
   tables: (tables: TableAleatoire[]) => void;
   /** Liste d'armes importée par le MJ (préremplit le formulaire d'arme de la fiche). */
   armes: (armes: ModeleArme[]) => void;
+  /** Cartes du jeu (armes de fortune, trésors) : au MJ seul. */
+  cartes: (cartes: CarteJeu[]) => void;
   /** Cadrage des avatars et portraits dans leur cadre rond, par identifiant d'image. */
   cadrages: (cadrages: Record<string, Cadrage>) => void;
   /** Liste des sorts du livre (importée par le MJ), commune à toutes les parties. */
@@ -316,6 +320,36 @@ export interface MessagesClient {
   "mj:importerTables": (demande: { contenu: string }, reponse: (r: Reponse) => void) => void;
   /** Le MJ importe la liste d'armes (JSON) : elle remplace la précédente. */
   "mj:importerArmes": (demande: { contenu: string }, reponse: (r: Reponse) => void) => void;
+  "mj:importerCartes": (demande: { contenu: string }, reponse: (r: Reponse) => void) => void;
+  "mj:viderCartes": (demande: Record<string, never>, reponse: (r: Reponse) => void) => void;
+  /** Objets de la grille (MJ) : arme de fortune (carte choisie, ou au hasard si carteId est vide) ou coffre. */
+  "mj:objet:poser": (
+    demande: {
+      sceneId: string;
+      genre: GenreObjet;
+      carteId?: string | null;
+      tresorId?: string | null;
+      contenu?: string;
+      col: number;
+      lig: number;
+      mystere?: boolean;
+    },
+    reponse: (r: Reponse) => void,
+  ) => void;
+  "mj:objet:deplacer": (demande: { sceneId: string; id: string; col: number; lig: number }, reponse: (r: Reponse) => void) => void;
+  "mj:objet:mystere": (d: { sceneId: string; id: string; mystere: boolean }, repondre: (r: Reponse) => void) => void;
+  "mj:objet:contenu": (
+    demande: { sceneId: string; id: string; tresorId: string | null; contenu: string },
+    reponse: (r: Reponse) => void,
+  ) => void;
+  "mj:objet:cacher": (demande: { sceneId: string; id: string; cache: boolean }, reponse: (r: Reponse) => void) => void;
+  "mj:objet:retirer": (demande: { sceneId: string; id: string }, reponse: (r: Reponse) => void) => void;
+  /** Arme de fortune utilisée (au journal) ou coffre ouvert : l'objet quitte la grille. */
+  "mj:objet:utiliser": (demande: { sceneId: string; id: string }, reponse: (r: Reponse) => void) => void;
+  /** Trésor au hasard (carte tirée, dés lancés), au journal. */
+  "mj:tresor:tirer": (demande: { secret?: boolean }, reponse: (r: Reponse) => void) => void;
+  /** Donner un trésor du journal à un personnage : bourse ou inventaire, une seule fois. */
+  "mj:tresor:donner": (demande: { id: number; joueurId: number }, reponse: (r: Reponse) => void) => void;
   "mj:viderArmes": (demande: Record<string, never>, reponse: (r: Reponse) => void) => void;
   /** Recadrer un avatar (joueur de la fiche ou MJ) ou un portrait de PNJ (MJ). */
   /** Le MJ avance (sens 1) ou recule (sens −1) l'horloge du jour. */

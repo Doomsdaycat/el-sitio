@@ -1,5 +1,6 @@
 // Journal partagé des jets de dés, du plus récent au plus ancien.
 
+import { estPiege, gainTresor, type ResultatTresor } from "../../shared/cartes.ts";
 import { momentDe, plageIntervalle, texteHeure, type Meteo } from "../../shared/horloge.ts";
 import { CielPixels } from "./Horloge.tsx";
 import { Chevron } from "./Chevron.tsx";
@@ -124,6 +125,59 @@ function DesTable({ r }: { r: ResultatTable }) {
           (même attaque que la précédente : la suivante)
         </span>
       )}
+    </div>
+  );
+}
+
+/** Trésor tiré au hasard : la carte, ses dés (pièces ou sous-table) et ce qu'on obtient. */
+function DesTresor({ r }: { r: ResultatTresor }) {
+  return (
+    <div className="detail-jet">
+      <span className="des">
+        {r.pieces?.des.map((d, i) => (
+          <span key={i} className="de garde" title={`D${r.pieces!.faces}`}>
+            {d}
+          </span>
+        ))}
+        {r.sousTable && (
+          <span className="de garde" title={`D${r.sousTable.faces}`}>
+            {r.sousTable.de}
+          </span>
+        )}
+      </span>
+      <span className="discret">💰 {r.titre}</span>
+      {r.sousTable && <strong className="titre-table">{r.sousTable.ligne}</strong>}
+      {r.pieces && r.pieces.fois > 1 && <span className="discret petit">× {r.pieces.fois}</span>}
+    </div>
+  );
+}
+
+/** MJ : donner un trésor à un personnage (bourse ou inventaire), une seule fois. */
+function DonnerTresor({ id, r, repondre }: { id: number; r: ResultatTresor; repondre: (rep: Reponse) => void }) {
+  const fiches = useEtat("fiches") ?? [];
+  const [joueurId, setJoueurId] = useState<number | "">("");
+  if (r.donneA) return <p className="discret petit note-jet">Donné à {r.donneA}.</p>;
+  if (estPiege(r) || fiches.length === 0) return null;
+  const gain = gainTresor(r);
+  return (
+    <div className="donner-tresor">
+      <select value={joueurId} onChange={(e) => setJoueurId(e.target.value === "" ? "" : Number(e.target.value))} aria-label="Personnage qui reçoit le trésor">
+        <option value="">Donner à…</option>
+        {fiches.map((f) => (
+          <option key={f.joueurId} value={f.joueurId}>
+            {f.nomPersonnage || "Personnage sans nom"}
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        className="secondaire"
+        disabled={joueurId === ""}
+        title={gain.pieces ? `Ajoute ${gain.pieces.montant} ${gain.pieces.piece} à sa bourse` : `Ajoute « ${gain.objet} » à son inventaire`}
+        onClick={() => joueurId !== "" && socket.emit("mj:tresor:donner", { id, joueurId }, repondre)}
+      >
+        {gain.pieces ? "💰 Bourse" : "🎒 Inventaire"}
+      </button>
     </div>
   );
 }
@@ -485,7 +539,11 @@ export function Entree(props: {
   if (speciale) {
     contexte.push(
       <span title={speciale.aide}>
-        {speciale.icone} {speciale.resistance ? `pas de dégâts, la cible résiste (${speciale.resistance})` : "si elle touche, l'armure ne compte pas"}
+        {speciale.icone} {speciale.resistance
+          ? `pas de dégâts, la cible résiste (${speciale.resistance})`
+          : speciale.id === "lancer"
+            ? "arme lancée, aux pieds de la cible"
+            : "si elle touche, l'armure ne compte pas"}
       </span>,
     );
   }
@@ -619,7 +677,7 @@ export function Entree(props: {
           </div>
         )}
         {masque ? (
-          <p className="discret jet-cache">Le MJ lance les dés en secret…</p>
+          <p className="discret jet-cache">{entree.indice ?? "Le MJ lance les dés en secret…"}</p>
         ) : r.type === "competence" ? (
           <DesCompetence r={r} />
         ) : r.type === "table" ? (
@@ -632,6 +690,10 @@ export function Entree(props: {
           <ApercuRepos r={r} feminin={feminin} />
         ) : r.type === "voyage" ? (
           <ApercuVoyage r={r} />
+        ) : r.type === "tresor" ? (
+          <DesTresor r={r} />
+        ) : r.type === "fortune" ? (
+          <p className="detail-jet discret">Arme de fortune</p>
         ) : r.type === "tour" ? (
           <p className="detail-jet discret">Tour de magie : réussi d'office · −{r.pv} PV</p>
         ) : (
@@ -675,10 +737,29 @@ export function Entree(props: {
           <span className="verdict total" title={`Résultat du D${r.faces}`}>
             = {r.de}
           </span>
+        ) : r?.type === "tresor" && r.pieces ? (
+          <span className="verdict total">
+            {r.pieces.total} {r.pieces.piece}
+          </span>
         ) : null}
         <div className="entree-actions">{actions}</div>
       </div>
       {r?.type === "table" && <EffetTable texte={r.texte} />}
+      {r?.type === "tresor" && r.texte && <EffetTable texte={r.texte} />}
+      {r?.type === "fortune" && <EffetTable texte={r.texte} />}
+      {r?.type === "fortune" && estMj && r.degats && (
+        <div className="donner-tresor">
+          <button
+            type="button"
+            className="secondaire"
+            title={`Lancer ${r.degats} (le bonus aux dégâts éventuel se lance à part)`}
+            onClick={() => socket.emit("jet:libre", { libelle: `${r.titre} : dégâts`, formule: r.degats!, secret: false }, repondre)}
+          >
+            💥 Dégâts {r.degats}
+          </button>
+        </div>
+      )}
+      {r?.type === "tresor" && estMj && <DonnerTresor id={entree.id} r={r} repondre={repondre} />}
       {paire && <ResultatOpposition entree={entree} paire={paire} journal={journal} estMj={estMj} />}
 
       {choixEtat && (

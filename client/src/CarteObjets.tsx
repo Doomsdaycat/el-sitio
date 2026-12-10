@@ -1,0 +1,96 @@
+// Objets de la grille (scène immersive) : armes de fortune et coffres. Une petite tuile sur sa
+// case ; survol = la carte (posée par Carte.tsx au-dessus de la scène) ; le MJ les glisse
+// (outil Déplacer) et un clic ouvre leurs actions.
+
+import Konva from "konva";
+import { Group, Image as ImageKonva, Rect, Text } from "react-konva";
+import { caseSous, coinCase, type Grille } from "../../shared/carte.ts";
+import { ICONE_MYSTERE, type ObjetGrille } from "../../shared/objets.ts";
+import { useImageIcone } from "./iconesObjets.tsx";
+import { FOND, OBJET_COFFRE_BORD, OBJET_COFFRE_FOND, OBJET_FORTUNE_BORD, OBJET_FORTUNE_FOND } from "./couleurs.ts";
+
+export function ObjetCarte(props: {
+  objet: ObjetGrille;
+  grille: Grille;
+  estMj: boolean;
+  deplacable: boolean;
+  surDeplacer: (col: number, lig: number) => void;
+  surSurvol: (oui: boolean, node: Konva.Node) => void;
+  surClic?: () => void;
+}) {
+  const { objet, grille } = props;
+  const coin = coinCase(objet, grille);
+  const t = grille.taille;
+  const marge = t * 0.14;
+  const cote = t - marge * 2;
+  // Icône dessinée (coffre, terre, caillou, « ? ») ou emoji.
+  const dessin = useImageIcone(objet.icone);
+  const dessinMystere = useImageIcone(ICONE_MYSTERE);
+  const dessinee = objet.icone.startsWith("@");
+  return (
+    <Group
+      x={coin.x}
+      y={coin.y}
+      opacity={objet.cache ? 0.45 : 1}
+      draggable={props.deplacable}
+      onDragEnd={(e) => {
+        const n = e.target;
+        const c = caseSous(n.x() + t / 2, n.y() + t / 2, grille);
+        const col = Math.max(0, c.col);
+        const lig = Math.max(0, c.lig);
+        // Recalé tout de suite ; la position définitive vient du serveur.
+        n.position(coinCase({ col, lig }, grille));
+        if (col !== objet.col || lig !== objet.lig) props.surDeplacer(col, lig);
+      }}
+      onMouseEnter={(e) => {
+        props.surSurvol(true, e.currentTarget);
+        const stage = e.target.getStage();
+        if (stage && props.surClic) stage.container().style.cursor = "pointer";
+      }}
+      onMouseLeave={(e) => {
+        props.surSurvol(false, e.currentTarget);
+        const stage = e.target.getStage();
+        if (stage) stage.container().style.cursor = "";
+      }}
+      onClick={(e) => {
+        if (!props.surClic || e.evt.button !== 0) return;
+        e.cancelBubble = true;
+        props.surClic();
+      }}
+    >
+      <Rect
+        x={marge}
+        y={marge}
+        width={cote}
+        height={cote}
+        cornerRadius={cote * 0.2}
+        fill={objet.genre === "coffre" ? OBJET_COFFRE_FOND : OBJET_FORTUNE_FOND}
+        stroke={objet.genre === "coffre" ? OBJET_COFFRE_BORD : OBJET_FORTUNE_BORD}
+        strokeWidth={Math.max(1, t * 0.05)}
+        dash={objet.cache ? [t * 0.08, t * 0.06] : undefined}
+        shadowColor={FOND}
+        shadowBlur={t * 0.12}
+        shadowOpacity={0.6}
+      />
+      {dessinee ? (
+        dessin && <ImageKonva image={dessin} x={marge + cote * 0.12} y={marge + cote * 0.12} width={cote * 0.76} height={cote * 0.76} listening={false} />
+      ) : (
+        <Text
+          x={marge}
+          y={marge}
+          width={cote}
+          height={cote}
+          text={objet.icone}
+          fontSize={cote * 0.62}
+          align="center"
+          verticalAlign="middle"
+          listening={false}
+        />
+      )}
+      {props.estMj && objet.mystere && dessinMystere && (
+        // Pour le MJ : un petit « ? » bleu en coin rappelle que les joueurs ne voient pas l'objet.
+        <ImageKonva image={dessinMystere} x={t * 0.62} y={-t * 0.04} width={t * 0.42} height={t * 0.42} listening={false} />
+      )}
+    </Group>
+  );
+}

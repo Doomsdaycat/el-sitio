@@ -305,6 +305,16 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   `,
   // Gestionnaire de voyage : réglages et compte du jour, en JSON (voir shared/voyage.ts).
   "ALTER TABLE partie ADD COLUMN voyage TEXT",
+  // Cartes du jeu (armes de fortune, trésors), importées par le MJ, jamais dans le dépôt ;
+  // communes à toutes les parties. Une ligne par carte, dans l'ordre du fichier.
+  `
+  CREATE TABLE carte_modele (
+    rang INTEGER PRIMARY KEY,
+    donnees TEXT NOT NULL
+  );
+  `,
+  // Armes de fortune et coffres posés sur la grille d'une scène immersive (JSON, voir shared/objets.ts).
+  "ALTER TABLE scene ADD COLUMN objets TEXT",
 ];
 
 /** Nombre de migrations : la version du schéma d'une base à jour. */

@@ -23,6 +23,9 @@ import { apresJet, changerAnimationDes, changerReglages, choisirCibleOpposition,
 
 type Mode = "competence" | "libre" | "table";
 
+/** Valeur de la liste des tables pour « Trésor au hasard » (cartes du jeu). */
+const TRESOR = "carte:tresor";
+
 /** Valeur proposée au départ : une compétence moyenne. */
 const VALEUR_DEFAUT = 10;
 
@@ -86,7 +89,10 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
   const tables = useEtat("tables");
   const [tableChoisie, setTable] = useState("");
   const remplies = tables.filter((t) => t.lignes.length > 0);
-  const table = remplies.find((t) => t.cle === tableChoisie) ?? remplies[0];
+  // Trésor au hasard (cartes du jeu, MJ) : proposé dans la même liste, groupe « Cartes ».
+  const avecTresors = useEtat("cartes").some((c) => c.genre === "tresor");
+  const tresor = avecTresors && (tableChoisie === TRESOR || remplies.length === 0);
+  const table = tresor ? undefined : (remplies.find((t) => t.cle === tableChoisie) ?? remplies[0]);
   // MJ : pour qui lance-t-il ? "" = PNJ ou monstre, sinon l'id du joueur.
   const [pour, setPour] = useState("");
   const presents = useEtat("presents");
@@ -130,7 +136,8 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
         terminer,
       );
     } else if (mode === "table") {
-      if (table) socket.emit("jet:table", { cle: table.cle, secret: estMj && secret, pourId }, terminer);
+      if (tresor) socket.emit("mj:tresor:tirer", { secret: estMj && secret }, terminer);
+      else if (table) socket.emit("jet:table", { cle: table.cle, secret: estMj && secret, pourId }, terminer);
     } else {
       socket.emit("jet:libre", { libelle, formule, secret: estMj && secret, pourId }, terminer);
     }
@@ -138,7 +145,7 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
 
   const valeurOk =
     /^\d+$/.test(valeur) && Number(valeur) >= VALEUR_MIN && Number(valeur) <= VALEUR_MAX;
-  const pret = mode === "competence" ? valeurOk : mode === "table" ? table !== undefined : formule.trim() !== "";
+  const pret = mode === "competence" ? valeurOk : mode === "table" ? table !== undefined || tresor : formule.trim() !== "";
 
   // Rappel des options actives quand elles sont repliées (faveurs posées depuis une fiche…).
   const pourNom = pourId !== null ? joueurs.find((j) => j.id === pourId)?.nom : null;
@@ -279,12 +286,12 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
           {mode === "table" ? (
             <select
               className="champ-libelle"
-              value={table?.cle ?? ""}
+              value={tresor ? TRESOR : (table?.cle ?? "")}
               onChange={(e) => setTable(e.target.value)}
               aria-label="Table à lancer"
-              disabled={remplies.length === 0}
+              disabled={remplies.length === 0 && !avecTresors}
             >
-              {remplies.length === 0 && <option value="">Aucune table remplie (Gestion › Tables)</option>}
+              {remplies.length === 0 && !avecTresors && <option value="">Aucune table remplie (Gestion › Tables)</option>}
               {GROUPES_TABLES.map((g) => (
                 <optgroup key={g} label={g}>
                   {tables
@@ -296,6 +303,11 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
                     ))}
                 </optgroup>
               ))}
+              {avecTresors && (
+                <optgroup label="Cartes">
+                  <option value={TRESOR}>💰 Trésor (carte au hasard)</option>
+                </optgroup>
+              )}
             </select>
           ) : (
           <input

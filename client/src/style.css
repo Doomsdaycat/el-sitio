@@ -304,6 +304,7 @@ button.danger {
 .choix-modifier-fiche button:not(.lien),
 .bloc-pnj > button.secondaire,
 .horloge-avancer button,
+.actions-objet button:not(.lien),
 .repos-options button:not(.lien):not(.bascule) {
   padding: var(--esp-2) var(--esp-5);
 }
@@ -313,6 +314,8 @@ button.danger {
 .issue-opposition .appliquer-effet,
 .actions-pion button,
 .boutons-arme button,
+.donner-tresor button,
+.donner-tresor select,
 .ligne-arme .recuperer-arme,
 .horloge-corriger button {
   padding: var(--esp-1) var(--esp-4);
@@ -3067,6 +3070,7 @@ button.nom-depliable {
 .nom-options {
   font-weight: 700;
   color: var(--accent);
+  white-space: nowrap;
 }
 
 .taille-pinceau {
@@ -6681,4 +6685,214 @@ button.recadrer-vignette:hover {
   align-items: center;
   gap: var(--esp-2);
   margin-left: var(--esp-3);
+}
+
+/* ===== Cartes du jeu (Gestion › Cartes, trésor au journal) ===== */
+
+.liste-cartes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: var(--esp-6);
+}
+
+.carte-jeu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+  height: 100%;
+  box-sizing: border-box;
+  padding: var(--esp-6) var(--esp-7);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-m);
+  background: var(--fond-carte);
+}
+
+.carte-jeu > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--esp-3);
+  padding-bottom: var(--esp-4);
+  border-bottom: 1px solid var(--bordure);
+}
+
+.carte-jeu h4 {
+  margin: 0 auto 0 0;
+  font-size: var(--texte-xl);
+  line-height: 1.2;
+}
+
+.regles-carte,
+.sous-table-carte {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+  line-height: 1.45;
+}
+
+/* Une règle par ligne, précédée d'un petit losange vert. */
+.regles-carte li {
+  position: relative;
+  padding-left: var(--esp-6);
+}
+
+.regles-carte li::before {
+  content: "◆";
+  position: absolute;
+  left: 0;
+  top: 0.15em;
+  font-size: var(--texte-xs);
+  color: var(--accent);
+}
+
+.sous-table-carte {
+  gap: var(--esp-2);
+}
+
+.sous-table-carte li {
+  display: flex;
+  gap: var(--esp-4);
+  align-items: baseline;
+}
+
+.de-ligne {
+  min-width: 1.4rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--discret);
+}
+
+.donner-tresor {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--esp-2);
+  align-items: center;
+}
+
+.donner-tresor select {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Objets de la grille : la carte au survol (et les actions du MJ), posée à côté de la case. */
+.bulle-objet {
+  position: absolute;
+  z-index: var(--plan-panneau);
+  width: 16rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  pointer-events: none;
+}
+
+.bulle-objet .carte-jeu {
+  height: auto;
+  gap: var(--esp-3);
+  padding: var(--esp-5);
+  box-shadow: var(--ombre-flottante);
+}
+
+.bulle-objet .carte-jeu > p {
+  margin: 0;
+}
+
+/* Survol : règles en petit, sans ascenseur (la carte entière tient à côté de l'objet). */
+.bulle-objet .carte-jeu h4 {
+  font-size: var(--texte-m);
+}
+
+.bulle-objet .regles-carte,
+.bulle-objet .carte-jeu > p {
+  font-size: var(--texte-xs);
+  line-height: 1.35;
+}
+
+.bulle-objet .regles-carte {
+  gap: var(--esp-2);
+}
+
+/* Icône dessinée d'un objet (coffre, terre, caillou, « ? ») : à la taille du texte. */
+.icone-objet {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: -0.25em;
+}
+
+/* Joueurs : le nom de l'objet seul, en étiquette. */
+.nom-objet {
+  align-self: flex-start;
+  margin: 0;
+  padding: var(--esp-2) var(--esp-4);
+  font-size: var(--texte-s);
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-m);
+  box-shadow: var(--ombre-flottante);
+}
+
+.actions-objet {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3);
+  padding: var(--esp-4);
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-m);
+  box-shadow: var(--ombre-flottante);
+}
+
+.actions-objet .fermer-objet {
+  margin-left: auto;
+}
+
+/* Barre de l'outil Objets : le choix (arme, ou contenu du coffre) prend la place qui reste,
+   « Mystère » est poussé à droite. */
+.choix-objet {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.choix-objet select {
+  width: 13rem;
+  min-width: 0;
+}
+
+.choix-objet .contenu-coffre {
+  width: 13rem;
+  min-width: 0;
+}
+
+.a-droite-objets {
+  margin-left: auto;
+}
+
+/* Coffre posé : son contenu, modifiable, sur une ligne à part du menu. */
+.contenu-objet {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+.contenu-coffre {
+  min-width: 12rem;
+}
+
+.contenu-objet select,
+.contenu-objet .contenu-coffre {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
 }
