@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { cadrageBorne, carreVisible, CADRAGE_NEUTRE, ErreurCadrage, lireCadrage } from "../shared/cadrage.ts";
+import { cadrageBorne, carreVisible, CADRAGE_NEUTRE, ErreurCadrage, fenetreBornee, fenetreVisible, lireCadrage } from "../shared/cadrage.ts";
 
 describe("cadrage des avatars et portraits", () => {
   it("sans cadrage : le plus grand carré, au centre", () => {
@@ -17,5 +17,14 @@ describe("cadrage des avatars et portraits", () => {
     assert.deepEqual(lireCadrage({ zoom: 9, x: -1, y: 0.5 }), { zoom: 5, x: 0, y: 0.5 });
     assert.throws(() => lireCadrage({ zoom: "2", x: 0.5, y: 0.5 }), ErreurCadrage);
     assert.throws(() => lireCadrage({ zoom: Number.NaN, x: 0.5, y: 0.5 }), ErreurCadrage);
+  });
+});
+
+describe("cadrage d'une image de présentation (même forme que l'image)", () => {
+  it("zoom 2 : la moitié de l'image, jamais hors de l'image", () => {
+    assert.deepEqual(fenetreVisible(CADRAGE_NEUTRE), { fraction: 1, gauche: 0, haut: 0 });
+    assert.deepEqual(fenetreVisible({ zoom: 2, x: 0.5, y: 0.5 }), { fraction: 0.5, gauche: 0.25, haut: 0.25 });
+    assert.deepEqual(fenetreVisible({ zoom: 2, x: 1, y: 0 }), { fraction: 0.5, gauche: 0.5, haut: 0 });
+    assert.deepEqual(fenetreBornee({ zoom: 2, x: 0.9, y: 0.1 }), { zoom: 2, x: 0.75, y: 0.25 });
   });
 });

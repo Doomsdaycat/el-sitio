@@ -839,24 +839,16 @@ export function Carte(props: {
                 )}
                 {!estMj ? (
                   <span className="nom-objet">
-                    {/* Objet mystère : « ??? » seul, sans redire le « ? » de la case. */}
-                    {montre.icone !== ICONE_MYSTERE && (
-                      <>
-                        <IconeObjet icone={montre.icone} />{" "}
-                      </>
-                    )}
                     {montre.titre}
                   </span>
                 ) : montre.genre === "fortune" ? (
                   <CarteJeuVue
-                    carte={{ id: montre.id, genre: "fortune", icone: montre.icone, titre: montre.titre, texte: montre.texte, valeur: null, de: null, lignes: [] }}
+                    carte={{ id: montre.id, genre: "fortune", titre: montre.titre, texte: montre.texte, valeur: null, de: null, lignes: [] }}
                   />
                 ) : (
                   <div className="carte-jeu">
                     <header>
-                      <h4>
-                        <IconeObjet icone={montre.icone} /> Coffre
-                      </h4>
+                      <h4>Coffre</h4>
                     </header>
                     <p className="petit">
                       <strong>Contenu :</strong> {resumeContenu({ tresorId: montre.tresor, contenu: montre.contenu }, titresTresors)}

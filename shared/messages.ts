@@ -11,6 +11,7 @@ import type { ChoixCritique, IdManoeuvre } from "./manoeuvres.ts";
 import type { EtatVoyage, SorteLumiere } from "./voyage.ts";
 import type { ModeleSort } from "./sorts.ts";
 import type { Cadrage } from "./cadrage.ts";
+import type { PolicePresentation } from "./presentations.ts";
 import type { FichePnj, SaisiePnj } from "./pnj.ts";
 import type { TraitDessin } from "./dessin.ts";
 import type { TraitBrouillard } from "./brouillard.ts";
@@ -139,7 +140,16 @@ export interface MessagesServeur {
   /** Quelqu'un montre un endroit d'une scène (en pixels de l'image). */
   "carte:pointeur": (p: { sceneId: string; auteurId: number; auteur: string; x: number; y: number }) => void;
   /** Le MJ présente un PNJ : fenêtre au centre de l'écran (id : sa ligne du journal). */
-  presentation: (p: { id: number; nom: string; image: string | null; phrase: string | null; libre?: boolean; texte?: string | null }) => void;
+  presentation: (p: {
+    id: number;
+    nom: string;
+    image: string | null;
+    phrase: string | null;
+    libre?: boolean;
+    texte?: string | null;
+    cadrage?: Cadrage | null;
+    police?: PolicePresentation;
+  }) => void;
   /** Le MJ ferme la présentation chez tous. */
   "presentation:fermer": () => void;
   /** Combat en cours (null : pas de combat). Les joueurs reçoivent une version sans secrets. */
@@ -425,7 +435,7 @@ export interface MessagesClient {
   "mj:presenter": (demande: { pionId?: string | null; pnjId?: string | null; phrase: string }, reponse: (r: Reponse) => void) => void;
   "mj:presentation:creer": (demande: { image?: string | null }, reponse: (r: Reponse) => void) => void;
   "mj:presentation:modifier": (
-    demande: { id: string; titre?: string; image?: string | null; texte?: string },
+    demande: { id: string; titre?: string; image?: string | null; texte?: string; cadrage?: Cadrage | null; police?: PolicePresentation },
     reponse: (r: Reponse) => void,
   ) => void;
   "mj:presentation:supprimer": (demande: { id: string }, reponse: (r: Reponse) => void) => void;

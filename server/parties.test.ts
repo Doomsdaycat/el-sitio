@@ -707,6 +707,33 @@ describe("plusieurs parties sur un même serveur", () => {
     assert.equal(ligneLibre.libelle, "présente « Une lettre »");
     assert.deepEqual(await demander(mj.socket, "mj:presentation:supprimer", { id: pid }), { ok: true });
     assert.equal((await demander<R>(mj.socket, "mj:presentation:montrer", { id: pid })).ok, false);
+    // Image ajustée : zoom et centre gardés (centre ramené dans l'image), envoyés avec la présentation.
+    const avecImage = (await demander<R>(mj.socket, "mj:presentation:creer", { image: "a".repeat(32) })).id!;
+    assert.deepEqual(await demander(mj.socket, "mj:presentation:modifier", { id: avecImage, cadrage: { zoom: 2, x: 0.9, y: 0.5 } }), { ok: true });
+    assert.equal((await demander<R>(mj.socket, "mj:presentation:modifier", { id: avecImage, cadrage: { zoom: "x" } })).ok, false);
+    await attendre(50);
+    type AvecCadrage = { id: string; cadrage?: { zoom: number; x: number; y: number } | null };
+    const cadree = () => (mj.recu.filter((x) => x.evenement === "presentations").at(-1)!.donnees as AvecCadrage[]).find((x) => x.id === avecImage)!;
+    assert.deepEqual(cadree().cadrage, { zoom: 2, x: 0.75, y: 0.5 });
+    const avantCadree = j1.recu.length;
+    assert.deepEqual(await demander(mj.socket, "mj:presentation:montrer", { id: avecImage }), { ok: true });
+    await attendre(100);
+    const montree = j1.recu.slice(avantCadree).find((x) => x.evenement === "presentation")?.donnees as AvecCadrage;
+    assert.deepEqual(montree.cadrage, { zoom: 2, x: 0.75, y: 0.5 });
+    // Écriture choisie : gardée, envoyée avec la présentation ; une inconnue redevient la normale.
+    assert.deepEqual(await demander(mj.socket, "mj:presentation:modifier", { id: avecImage, police: "gothique" }), { ok: true });
+    const avantPolice = j1.recu.length;
+    await demander(mj.socket, "mj:presentation:montrer", { id: avecImage });
+    await attendre(100);
+    assert.equal((j1.recu.slice(avantPolice).find((x) => x.evenement === "presentation")?.donnees as { police: string }).police, "gothique");
+    await demander(mj.socket, "mj:presentation:modifier", { id: avecImage, police: "comic" });
+    await attendre(50);
+    assert.equal((cadree() as AvecCadrage & { police?: string }).police, "normale");
+    // Une autre image (ou plus d'image) repart entière.
+    assert.deepEqual(await demander(mj.socket, "mj:presentation:modifier", { id: avecImage, image: null }), { ok: true });
+    await attendre(50);
+    assert.equal(cadree().cadrage, null);
+    await demander(mj.socket, "mj:presentation:supprimer", { id: avecImage });
 
     // Jets : attaque avec une arme (dégâts proposés), attaque monstrueuse ; refusés aux joueurs.
     const garde1 = pions[0];

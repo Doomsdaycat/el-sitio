@@ -2,6 +2,8 @@
 // titre et un texte (lieu, objet, lettre…), enregistrés avec la partie et montrés aux joueurs d'un
 // clic. Avec une image, le texte d'accompagnement est court ; sans image, il peut être long.
 
+import type { Cadrage } from "./cadrage.ts";
+
 /** Longueur maximale du titre. */
 export const TITRE_PRESENTATION_MAX = 80;
 /** Texte d'accompagnement d'une image : limité pour tenir sous l'image. */
@@ -16,8 +18,28 @@ export interface PresentationPreparee {
   titre: string;
   /** Image de la bibliothèque, ou null. */
   image: string | null;
+  /** Zoom et centre de l'image (même forme que l'image), ou absent : l'image entière. */
+  cadrage?: Cadrage | null;
   texte: string;
+  /** Police du titre et du texte (lettre, grimoire…), absente : celle de l'outil. */
+  police?: PolicePresentation;
 }
+
+/** Polices d'un message : celle de l'outil, ou une écriture d'ambiance (polices libres livrées avec l'outil). */
+export type PolicePresentation = "normale" | "manuscrite" | "calligraphiee" | "grimoire" | "gothique" | "gravee";
+
+export const POLICES_PRESENTATION: { id: PolicePresentation; nom: string }[] = [
+  { id: "normale", nom: "Normale" },
+  { id: "manuscrite", nom: "Lettre manuscrite" },
+  { id: "calligraphiee", nom: "Lettre calligraphiée" },
+  { id: "grimoire", nom: "Vieux grimoire" },
+  { id: "gothique", nom: "Écriture gothique" },
+  { id: "gravee", nom: "Gravé dans la pierre" },
+];
+
+/** Police reçue : une police connue, sinon la normale. */
+export const lirePolice = (brut: unknown): PolicePresentation =>
+  POLICES_PRESENTATION.find((p) => p.id === brut)?.id ?? "normale";
 
 /** Texte sur plusieurs lignes : fins de ligne unifiées, espaces resserrés, trois lignes vides au plus. */
 export function lireTextePresentation(brut: unknown, max = TEXTE_SANS_IMAGE_MAX): string {

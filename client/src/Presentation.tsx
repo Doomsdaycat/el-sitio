@@ -8,6 +8,8 @@ import type { Reponse } from "../../shared/messages.ts";
 import { urlImage } from "../../shared/scenes.ts";
 import { initiales } from "./CarteDessins.tsx";
 import { socket } from "./connexion.ts";
+import { ImagePresentation } from "./ImagePresentation.tsx";
+import { lirePolice } from "../../shared/presentations.ts";
 import { montrerPresentation, useEtat } from "./etat.ts";
 
 export function Presentation({ estMj }: { estMj: boolean }) {
@@ -29,7 +31,7 @@ export function Presentation({ estMj }: { estMj: boolean }) {
     <div className="fond-presentation" onClick={fermer}>
       <div
         key={p.id}
-        className="presentation"
+        className={p.libre ? `presentation police-${lirePolice(p.police)}` : "presentation"}
         role="dialog"
         aria-modal="true"
         aria-label={p.nom ? `Présentation : ${p.nom}` : "Présentation"}
@@ -40,7 +42,7 @@ export function Presentation({ estMj }: { estMj: boolean }) {
         </button>
         {p.libre ? (
           <>
-            {p.image && <img className="image-presentation" src={urlImage(p.image)} alt={p.nom} />}
+            {p.image && <ImagePresentation image={p.image} cadrage={p.cadrage} alt={p.nom} />}
             {p.nom && <h2 className="nom-presentation">{p.nom}</h2>}
             {p.texte && <p className="texte-presentation">{p.texte}</p>}
           </>

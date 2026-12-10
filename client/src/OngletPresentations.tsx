@@ -10,10 +10,10 @@ import {
   erreurPresentation,
   TEXTE_AVEC_IMAGE_MAX,
   TITRE_PRESENTATION_MAX,
-  type PresentationPreparee,
-} from "../../shared/presentations.ts";
+  type PresentationPreparee, lirePolice, POLICES_PRESENTATION } from "../../shared/presentations.ts";
 import { urlImage } from "../../shared/scenes.ts";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
+import { ImagePresentation, ReglageImagePresentation } from "./ImagePresentation.tsx";
 import { socket } from "./connexion.ts";
 import { ouvrirGestion, ouvrirPresentation, useEtat } from "./etat.ts";
 import { CommandesOrdre, useOrdre } from "./Ordre.tsx";
@@ -118,6 +118,7 @@ function EditeurPresentation({ presentation: p }: { presentation: PresentationPr
   const [titre, setTitre] = useState(p.titre);
   const [texte, setTexte] = useState(p.texte);
   const [choixImage, setChoixImage] = useState(false);
+  const [ajuster, setAjuster] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const repondre = (r: Reponse) => setErreur(r.ok ? null : r.erreur);
 
@@ -140,6 +141,7 @@ function EditeurPresentation({ presentation: p }: { presentation: PresentationPr
   const choisirImage = (image: string | null) => {
     socket.emit("mj:presentation:modifier", { id: p.id, image }, repondre);
     setChoixImage(false);
+    setAjuster(false);
   };
 
   const refus = erreurPresentation({ titre: titre.trim(), image: p.image, texte: texte.trim() });
@@ -166,11 +168,25 @@ function EditeurPresentation({ presentation: p }: { presentation: PresentationPr
       {erreur && <p className="erreur">{erreur}</p>}
 
       {/* La présentation telle que les joueurs la verront. */}
-      <div className="apercu-editeur-presentation">
+      <div className={`apercu-editeur-presentation police-${lirePolice(p.police)}`}>
         {p.image ? (
           <>
-            <img className="image-presentation" src={urlImage(p.image)} alt="" />
+            {ajuster ? (
+              <ReglageImagePresentation
+                image={p.image}
+                cadrage={p.cadrage ?? null}
+                enregistrer={(cadrage) => socket.emit("mj:presentation:modifier", { id: p.id, cadrage }, repondre)}
+                fermer={() => setAjuster(false)}
+              />
+            ) : (
+              <ImagePresentation image={p.image} cadrage={p.cadrage} />
+            )}
             <div className="boutons-image-presentation">
+              {!ajuster && (
+                <button type="button" className="secondaire" title="Zoomer et choisir la partie de l'image montrée" onClick={() => setAjuster(true)}>
+                  ✂️ Ajuster l'image
+                </button>
+              )}
               <button type="button" className="secondaire" aria-expanded={choixImage} onClick={() => setChoixImage((o) => !o)}>
                 🖼️ Changer l'image
               </button>
@@ -187,6 +203,20 @@ function EditeurPresentation({ presentation: p }: { presentation: PresentationPr
         )}
         {choixImage && <ChoixImage choisie={p.image} surChoix={choisirImage} />}
 
+        <label className="police-presentation petit">
+          Écriture
+          <select
+            value={lirePolice(p.police)}
+            aria-label="Police du titre et du texte"
+            onChange={(e) => socket.emit("mj:presentation:modifier", { id: p.id, police: lirePolice(e.target.value) }, repondre)}
+          >
+            {POLICES_PRESENTATION.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.nom}
+              </option>
+            ))}
+          </select>
+        </label>
         <input
           className="titre-editeur-presentation"
           value={titre}

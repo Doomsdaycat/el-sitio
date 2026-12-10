@@ -1,6 +1,8 @@
 // Jets de dés : définitions partagées entre le serveur et l'interface.
 // Les tirages eux-mêmes sont toujours faits par le serveur.
 
+import type { Cadrage } from "./cadrage.ts";
+import type { PolicePresentation } from "./presentations.ts";
 import type { ResultatFortune } from "./objets.ts";
 import type { ResultatTresor } from "./cartes.ts";
 import type { CleTable, ResultatTable } from "./tables.ts";
@@ -180,6 +182,10 @@ export interface ResultatPresentation {
   libre?: boolean;
   /** Texte de la présentation libre, sur plusieurs lignes. */
   texte?: string | null;
+  /** Présentation libre : zoom et centre de l'image, ou absent (image entière). */
+  cadrage?: Cadrage | null;
+  /** Présentation libre : police du titre et du texte. */
+  police?: PolicePresentation;
 }
 
 /** Longueur maximale de la phrase d'accroche d'une présentation. */

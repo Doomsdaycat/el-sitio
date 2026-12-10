@@ -8,10 +8,12 @@ import type { Reponse } from "../shared/messages.ts";
 import {
   erreurPresentation,
   lireTextePresentation,
+  lirePolice,
   lireTitrePresentation,
   PRESENTATIONS_MAX,
   type PresentationPreparee,
 } from "../shared/presentations.ts";
+import { ErreurCadrage, fenetreBornee, lireCadrage } from "../shared/cadrage.ts";
 import { base } from "./base.ts";
 import { GENRE_BIBLIOTHEQUE } from "./images.ts";
 import { diffuserEntree } from "./jets-socket.ts";
@@ -72,7 +74,8 @@ export function envoyerPresentations(socket: SocketBrumeland, partieId: number):
 }
 
 export function brancherPresentations(io: Io, socket: SocketBrumeland, partieId: number): void {
-  const proteger = <D>(action: (demande: D) => Reponse) => protegerAction(socket, action, { mj: true, attendues: [ErreurPresentation] });
+  const proteger = <D>(action: (demande: D) => Reponse) =>
+    protegerAction(socket, action, { mj: true, attendues: [ErreurPresentation, ErreurCadrage] });
 
   socket.on(
     "mj:presentation:creer",
@@ -94,12 +97,24 @@ export function brancherPresentations(io: Io, socket: SocketBrumeland, partieId:
 
   socket.on(
     "mj:presentation:modifier",
-    proteger((d: { id: string; titre?: unknown; image?: unknown; texte?: unknown }): Reponse => {
+    proteger((d: { id: string; titre?: unknown; image?: unknown; texte?: unknown; cadrage?: unknown; police?: unknown }): Reponse => {
       const avant = lirePresentation(partieId, d?.id);
+      const image = d?.image === undefined ? avant.image : lireImage(d.image);
+      // Une autre image repart entière ; sinon, le cadrage envoyé (null = l'image entière).
+      const cadrage =
+        image !== avant.image || !image
+          ? null
+          : d?.cadrage === undefined
+            ? (avant.cadrage ?? null)
+            : d.cadrage === null
+              ? null
+              : fenetreBornee(lireCadrage(d.cadrage));
       const contenu: Contenu = {
         titre: d?.titre === undefined ? avant.titre : lireTitrePresentation(d.titre),
-        image: d?.image === undefined ? avant.image : lireImage(d.image),
+        image,
+        cadrage,
         texte: d?.texte === undefined ? avant.texte : lireTextePresentation(d.texte),
+        police: d?.police === undefined ? lirePolice(avant.police) : lirePolice(d.police),
       };
       ecrire(avant.id, contenu);
       diffuserPresentations(io, partieId);
@@ -143,6 +158,8 @@ export function brancherPresentations(io: Io, socket: SocketBrumeland, partieId:
       if (erreur) return { ok: false, erreur };
       const moi = socket.data.participant;
       const texte = p.texte || null;
+      const cadrage = image ? (p.cadrage ?? null) : null;
+      const police = lirePolice(p.police);
       const entree = enregistrerJet({
         partieId,
         auteurId: moi.id,
@@ -150,10 +167,10 @@ export function brancherPresentations(io: Io, socket: SocketBrumeland, partieId:
         auteurRole: moi.role,
         libelle: (p.titre ? `présente « ${p.titre} »` : image ? "présente une image" : "présente un texte").slice(0, LIBELLE_MAX),
         secret: false,
-        resultat: { type: "presentation", libre: true, nom: p.titre, image, phrase: null, texte },
+        resultat: { type: "presentation", libre: true, nom: p.titre, image, phrase: null, texte, cadrage, police },
       });
       diffuserEntree(io, partieId, entree);
-      io.to(sallePartie(partieId)).emit("presentation", { id: entree.id, libre: true, nom: p.titre, image, phrase: null, texte });
+      io.to(sallePartie(partieId)).emit("presentation", { id: entree.id, libre: true, nom: p.titre, image, phrase: null, texte, cadrage, police });
       return { ok: true };
     }),
   );

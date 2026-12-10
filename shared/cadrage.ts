@@ -48,3 +48,23 @@ export function cadrageBorne(c: Cadrage, l: number, h: number): Cadrage {
   const { cote, gauche, haut } = carreVisible(c, l, h);
   return { zoom: borne(c.zoom, ZOOM_MIN, ZOOM_MAX), x: (gauche + cote / 2) / l, y: (haut + cote / 2) / h };
 }
+
+/**
+ * Image recadrée sans changer de forme (présentation) : la partie visible garde les proportions de
+ * l'image ; elle en couvre `1 / zoom` en largeur et en hauteur. Rend cette fraction et le coin haut
+ * gauche, en fractions de l'image ; la partie visible reste toujours dans l'image.
+ */
+export function fenetreVisible(c: Cadrage): { fraction: number; gauche: number; haut: number } {
+  const fraction = 1 / borne(c.zoom, ZOOM_MIN, ZOOM_MAX);
+  return {
+    fraction,
+    gauche: borne(c.x - fraction / 2, 0, 1 - fraction),
+    haut: borne(c.y - fraction / 2, 0, 1 - fraction),
+  };
+}
+
+/** Le centre ramené pour que la partie visible (même forme que l'image) reste dans l'image. */
+export function fenetreBornee(c: Cadrage): Cadrage {
+  const { fraction, gauche, haut } = fenetreVisible(c);
+  return { zoom: borne(c.zoom, ZOOM_MIN, ZOOM_MAX), x: gauche + fraction / 2, y: haut + fraction / 2 };
+}

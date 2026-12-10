@@ -5762,10 +5762,50 @@ button:hover > .chevron-depliant.petit {
 
 /* Présentation libre : l'image entière (pas recadrée) à hauteur fixe, puis le titre et le texte. */
 .image-presentation {
-  height: min(56vh, 32rem);
+  --hauteur-image-presentation: min(56vh, 32rem);
+  height: var(--hauteur-image-presentation);
   max-width: 100%;
   border-radius: var(--arrondi-l);
   object-fit: contain;
+}
+
+/* Image recadrée (zoom, partie montrée) : le cadre garde la forme de l'image, la vue y est posée. */
+.image-presentation.cadree {
+  position: relative;
+  display: block;
+  height: auto;
+  overflow: hidden;
+  flex: none;
+}
+
+.image-presentation.cadree .vue-image {
+  position: absolute;
+  max-width: none;
+  user-select: none;
+}
+
+.image-presentation.en-reglage {
+  cursor: grab;
+  touch-action: none;
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+}
+
+.image-presentation.en-reglage:active {
+  cursor: grabbing;
+}
+
+.reglage-image-presentation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-5);
+}
+
+.reglage-image-presentation label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-3);
 }
 
 /* Texte sur plusieurs lignes (lettre, description) : lignes gardées, aligné à gauche. */
@@ -5920,6 +5960,54 @@ input.titre-editeur-presentation {
 .texte-editeur-presentation textarea {
   font-size: var(--texte-l);
   line-height: 1.5;
+}
+
+.police-presentation {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-3);
+  align-self: flex-start;
+}
+
+/* Écritures d'un message (titre et texte, dans l'éditeur et la fenêtre chez tous). */
+.police-manuscrite :is(.nom-presentation, .texte-presentation, input.titre-editeur-presentation, .texte-editeur-presentation textarea) {
+  font-family: "Homemade Apple", cursive;
+  line-height: 1.9;
+}
+
+.police-manuscrite :is(.nom-presentation, input.titre-editeur-presentation) {
+  font-size: 1.6rem;
+}
+
+.police-calligraphiee :is(.nom-presentation, .texte-presentation, input.titre-editeur-presentation, .texte-editeur-presentation textarea) {
+  font-family: "Pinyon Script", cursive;
+  font-size: 1.45em;
+  line-height: 1.35;
+}
+
+.police-calligraphiee :is(.nom-presentation, input.titre-editeur-presentation) {
+  font-size: 2.6rem;
+}
+
+.police-grimoire :is(.nom-presentation, .texte-presentation, input.titre-editeur-presentation, .texte-editeur-presentation textarea) {
+  font-family: "IM Fell English", serif;
+}
+
+.police-gothique :is(.nom-presentation, .texte-presentation, input.titre-editeur-presentation, .texte-editeur-presentation textarea) {
+  font-family: "UnifrakturMaguntia", serif;
+  font-size: 1.15em;
+}
+
+.police-gothique :is(.nom-presentation, input.titre-editeur-presentation) {
+  font-size: 2.2rem;
+}
+
+.police-gravee :is(.nom-presentation, .texte-presentation, input.titre-editeur-presentation, .texte-editeur-presentation textarea) {
+  font-family: "Cinzel", serif;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--texte) 75%, var(--discret));
+  text-shadow: 0 -1px 0 rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 18%);
 }
 
 .compteur-presentation {
@@ -6829,8 +6917,8 @@ button.recadrer-vignette:hover {
 .nom-objet {
   align-self: flex-start;
   margin: 0;
-  padding: var(--esp-2) var(--esp-4);
-  font-size: var(--texte-s);
+  padding: var(--esp-3) var(--esp-5);
+  font-size: var(--texte-m);
   background: var(--fond-carte);
   border: 1px solid var(--bordure);
   border-radius: var(--arrondi-m);
