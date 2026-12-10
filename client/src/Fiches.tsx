@@ -49,7 +49,6 @@ import {
   PHRASE_MAX,
   PIECES_MAX,
   RATIONS_MAX,
-  peutSeLancer,
   porteeEnMetres,
   HISTOIRE_MAX,
   valeurBourse,
@@ -665,7 +664,6 @@ function LigneArme(p: {
   const lancer = force === "inutilisable" ? null : p.lancer;
   const lancee = !!a.lancee;
   const pourquoiLancee = `${a.nom} : lancé. Décoche « lancé » quand l'arme est ramassée.`;
-  const deJet = peutSeLancer(a);
   const porteeJet = porteeEnMetres(fiche, a.portee);
   // Fléaux de ce jet, avec leur cause (affichée au survol de l'étiquette).
   const etat = etatGenant(fiche, competence.carac);
@@ -814,20 +812,17 @@ function LigneArme(p: {
               </Infobulle>
             )
           )}
-          {deJet && (
-            <Bascule
-              petit
-              actif={!!a.lancee}
-              desactive={!modifiable}
-              surChangement={(v) => modifier({ champ: "armeLancee", id: a.id, actif: v })}
-              aide={
-                a.lancee
-                  ? "Lancé : l'arme est aux pieds de la cible. Décoche quand elle est ramassée."
-                  : "Coché tout seul par l'attaque spéciale « Lancer » (menu ▾ d'Attaquer) : l'arme est aux pieds de la cible, plus d'attaque ni de parade avec elle."
-              }
+          {/* Arme lancée (attaque spéciale « Lancer ») : on la récupère d'un clic. */}
+          {lancee && (
+            <button
+              type="button"
+              className="secondaire recuperer-arme"
+              disabled={!modifiable}
+              title="L'arme est aux pieds de la cible. Clic quand elle est récupérée : Attaquer et Parer reviennent."
+              onClick={() => modifier({ champ: "armeLancee", id: a.id, actif: false })}
             >
-              🎯 lancé
-            </Bascule>
+              🎯 Récupérer
+            </button>
           )}
           {lancer && (
             <span className="boutons-arme">

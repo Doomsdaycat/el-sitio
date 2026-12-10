@@ -313,6 +313,7 @@ button.danger {
 .issue-opposition .appliquer-effet,
 .actions-pion button,
 .boutons-arme button,
+.ligne-arme .recuperer-arme,
 .horloge-corriger button {
   padding: var(--esp-1) var(--esp-4);
 }
