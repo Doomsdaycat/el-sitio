@@ -7,8 +7,9 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 
 ## Ordre proposé (mis à jour le 10 décembre 2026, priorisé par Antoine)
 
-1. Notes de séance par un bot Discord (projet à part, mis de côté le 10 décembre : cadrage à finir ; joueurs d'accord).
-2. Ensuite : séance test avec un cobaye, création de personnage, parcours d'accueil.
+1. **Armes de fortune** (priorisé par Antoine le 10 décembre 2026) : les ajouter (attaquer avec, depuis la fiche) et les poser sur la grille d'une scène immersive (voir les deux lignes « Armes improvisées »).
+2. Notes de séance par un bot Discord (projet à part, mis de côté le 10 décembre : cadrage à finir ; joueurs d'accord).
+3. Ensuite : séance test avec un cobaye, création de personnage, parcours d'accueil.
 
 Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne « Sorts : suite ». Nouveau bestiaire préparé et présentations préparées faites le 10 décembre 2026 (voir CLAUDE.md).
 
@@ -34,7 +35,7 @@ Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne
 |---|---|---|
 | Plusieurs personnages par joueur, avec un personnage actif | à faire | Un joueur crée plusieurs fiches (remplaçant après une mort, compagnon d'armes, partie ponctuelle) et choisit lequel est actif : c'est lui qui a le pion dans les scènes, qui entre en combat et pour qui partent les jets en un clic. Les autres fiches restent visibles. Demande de revoir le lien « une fiche = un joueur » (pion, combat, jets « pour » un joueur). |
 | Création de personnage pas à pas | à faire | Famille, profession, âge, caractéristiques, compétences, équipement de départ, guidés étape par étape et calculés par l'outil. Après la fiche améliorée. |
-| Armes improvisées | à faire | Reste de « Attaques depuis la fiche » (faite en F4) : choisir une arme improvisée et attaquer avec. Données dans `regles/`. |
+| Armes improvisées (armes de fortune) | à faire, prioritaire | Reste de « Attaques depuis la fiche » (faite en F4) : choisir une arme improvisée et attaquer avec. Données dans `regles/`. |
 | Export d'une partie avec ses fiches de PNJ | à faire | L'export d'une seule partie ne contient pas encore les fiches de la bibliothèque utilisées par ses pions. |
 | Sorts : suite | plus tard | Énergie du corps (lancer sans assez de PV, choix d'Antoine : plus tard) ; dés des invocations (Gnome, Ondine…) et de Coup puissant ; tours d'élémentalisme et de mentalisme absents du résumé (3 chacun) ; coût doublé en intérieur (Éclair, Foudre) laissé au MJ. |
 | Tables aléatoires | en cours | Combat et voyage faits (terreur, blessures graves, incidents, incidents de voyage, chasse ; voir CLAUDE.md). Tables de création de PNJ faites (« PNJ au hasard »). Ensuite possibles : rencontres par région (à remplir par le MJ), tables de création de personnage. |
@@ -44,7 +45,7 @@ Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne
 
 | Idée | Statut | Notes |
 |---|---|---|
-| Armes improvisées posables sur la carte | à faire | Petits objets sur la grille. Données dans `regles/`. |
+| Armes improvisées posables sur la carte | à faire, prioritaire (avec la ligne au-dessus) | Petits objets sur la grille. Données dans `regles/`. |
 | Dés de lumière des torches | à faire | Après chaque période avancée sur l'horloge du jour, proposer le dé de la source de lumière (bougie D4, torche et lampe D6, lanterne D8 ; sur un 1 elle s'éteint). À faire avec ou après le repos. |
 
 ## Habillage

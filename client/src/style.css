@@ -2088,6 +2088,9 @@ button.choix.actif {
 }
 
 .champ-nombre.poids {
+  /* Bordure et marge comprises dans la largeur : le chiffre reste au centre de la colonne,
+     aligné sur les poids fixes (armes au sac, rations, pièces) et sur l'en-tête. */
+  box-sizing: border-box;
   width: 2.2rem;
   padding: var(--esp-1);
   color: var(--discret);
@@ -2100,6 +2103,7 @@ button.choix.actif {
 
 .poids-fixe {
   text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .ligne-objet > button.lien {
