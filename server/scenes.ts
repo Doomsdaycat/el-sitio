@@ -283,7 +283,7 @@ export function envoyerScenes(socket: SocketBrumeland, partieId: number): void {
 
 /**
  * Les PS d'un combattant changent : à 0, son pion devient « à terre » (personnage joueur, dans
- * toutes les scènes) ou « mort » (PNJ). Si ses PS remontent, le pion redevient normal.
+ * toutes les scènes) ou « mort » (PNJ, même à terre). Si ses PS remontent, le pion redevient normal.
  */
 export function etatSelonPs(
   io: Io,
@@ -296,13 +296,15 @@ export function etatSelonPs(
   const releve = avant === 0 && apres > 0;
   if (!tombe && !releve) return;
   const etat = "joueurId" in cible ? "a-terre" : "mort";
-  const [nouvel, ancien] = tombe ? [etat, "normal"] : ["normal", etat];
+  // Un PNJ à terre qui tombe à 0 PS meurt aussi ; s'il remonte, il revient debout.
+  const [nouvel, anciens] = tombe ? [etat, etat === "mort" ? ["normal", "a-terre"] : ["normal"]] : ["normal", [etat]];
+  const dans = anciens.map(() => "?").join(", ");
   const r =
     "joueurId" in cible
       ? base
-          .prepare("UPDATE pion SET etat = ? WHERE partie_id = ? AND joueur_id = ? AND etat = ?")
-          .run(nouvel, partieId, cible.joueurId, ancien)
-      : base.prepare("UPDATE pion SET etat = ? WHERE partie_id = ? AND id = ? AND etat = ?").run(nouvel, partieId, cible.pionId, ancien);
+          .prepare(`UPDATE pion SET etat = ? WHERE partie_id = ? AND joueur_id = ? AND etat IN (${dans})`)
+          .run(nouvel, partieId, cible.joueurId, ...anciens)
+      : base.prepare(`UPDATE pion SET etat = ? WHERE partie_id = ? AND id = ? AND etat IN (${dans})`).run(nouvel, partieId, cible.pionId, ...anciens);
   if (r.changes > 0) diffuserScenes(io, partieId);
 }
 

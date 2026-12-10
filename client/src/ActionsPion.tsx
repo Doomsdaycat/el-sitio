@@ -91,18 +91,23 @@ export function ActionsPion(props: {
     </button>
   );
 
+  // À terre / Relever : même bouton pour un personnage joueur et pour un PNJ.
+  const aTerre = (
+    <button
+      type="button"
+      className={p.etat === "a-terre" ? "secondaire actif" : "secondaire"}
+      title={p.etat === "a-terre" ? `Relever ${nom}` : `Mettre ${nom} à terre (renversé, agrippé…)`}
+      onClick={() => modifierPion(p.id, { etat: p.etat === "a-terre" ? "normal" : "a-terre" }, repondre)}
+    >
+      {p.etat === "a-terre" ? "Relever" : "À terre"}
+    </button>
+  );
+
   if (p.type === "pj") {
     return (
       <span className="actions-pion">
         {marqueurs}
-        <button
-          type="button"
-          className={p.etat === "a-terre" ? "secondaire actif" : "secondaire"}
-          title={p.etat === "a-terre" ? "Relever" : "À terre"}
-          onClick={() => modifierPion(p.id, { etat: p.etat === "a-terre" ? "normal" : "a-terre" }, repondre)}
-        >
-          {p.etat === "a-terre" ? "Relever" : "À terre"}
-        </button>
+        {aTerre}
         <button
           type="button"
           className="secondaire"
@@ -133,6 +138,7 @@ export function ActionsPion(props: {
       >
         🙈
       </button>
+      {aTerre}
       <button
         type="button"
         className={p.etat === "mort" ? "secondaire actif" : "secondaire"}

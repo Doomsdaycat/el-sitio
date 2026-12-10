@@ -41,6 +41,10 @@ export interface ReglagesJet {
   secret: boolean;
   /** MJ seulement : la réponse en cours est une opposition ouverte. */
   ouverte: boolean;
+  /** Prochaine attaque : la cible est à terre (faveur, +1D6 dégâts). */
+  cibleATerre: boolean;
+  /** Prochaine attaque : attaque surprise (faveur, ni parade ni esquive). */
+  surprise: boolean;
 }
 
 /** Règle de mesure tenue par quelqu'un d'autre. */
@@ -185,7 +189,7 @@ let etat: Etat = {
   presentation: null,
   lancer: null,
   animationDes: lireAnimationDes(),
-  reglages: { faveurs: 0, fleaux: 0, secret: false, ouverte: false },
+  reglages: { faveurs: 0, fleaux: 0, secret: false, ouverte: false, cibleATerre: false, surprise: false },
   fiches: null,
   cibleOpposition: null,
   presents: null,
@@ -389,7 +393,7 @@ export function changerReglages(changement: Partial<ReglagesJet>): void {
 /** Après un jet réussi : faveurs et fléaux valent pour un seul jet, l'opposition est faite. */
 export function apresJet(): void {
   modifier({
-    reglages: { ...etat.reglages, faveurs: 0, fleaux: 0, ouverte: false },
+    reglages: { ...etat.reglages, faveurs: 0, fleaux: 0, ouverte: false, cibleATerre: false, surprise: false },
     cibleOpposition: null,
   });
 }

@@ -54,7 +54,10 @@ import {
   type IdCompetence,
   type Fiche,
   type ModificationFiche,
+  COMPETENCES_DISTANCE,
 } from "../../shared/fiche.ts";
+import { manoeuvresPossibles } from "../../shared/manoeuvres.ts";
+import { BoutonAttaque, SituationAttaque } from "./Manoeuvres.tsx";
 import { ETATS, nomEtat } from "../../shared/jets.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { jeton, socket } from "./connexion.ts";
@@ -775,14 +778,14 @@ function LigneArme(p: {
           )}
           {lancer && (
             <span className="boutons-arme">
-              <button
-                type="button"
-                className="secondaire"
-                title={`Attaquer avec ${a.nom} (${competence.nom} ${niveau})`}
-                onClick={() => lancer({ type: "attaque", armeId: a.id })}
+              <BoutonAttaque
+                titre={`Attaquer avec ${a.nom} (${competence.nom} ${niveau})`}
+                possibles={manoeuvresPossibles(a, COMPETENCES_DISTANCE.includes(a.competence))}
+                traits={a.traits}
+                surAttaque={(m) => lancer({ type: "attaque", armeId: a.id, manoeuvre: m })}
               >
                 ⚔️ Attaquer
-              </button>
+              </BoutonAttaque>
               <button
                 type="button"
                 className="secondaire"
@@ -1363,7 +1366,8 @@ function FicheVue(props: {
       "jet:fiche",
       {
         joueurId: fiche.joueurId,
-        cible,
+        // Attaque : cible à terre et attaque surprise, réglées au-dessus des armes.
+        cible: cible.type === "attaque" ? { ...cible, cibleATerre: reglages.cibleATerre, surprise: reglages.surprise } : cible,
         faveurs: reglages.faveurs,
         fleaux: reglages.fleaux,
         secret: reglages.secret,
@@ -1604,7 +1608,7 @@ function FicheVue(props: {
       </div>
 
       <div className="fiche-onglet" role="tabpanel">
-        {lanceur && (onglet === "competences" || onglet === "armes" || (onglet === "capacites" && fiche.sorts.length > 0)) && <ProchainJet />}
+        {lanceur && (onglet === "competences" || onglet === "armes" || (onglet === "capacites" && fiche.sorts.length > 0)) && <ProchainJet attaque={onglet === "armes"} />}
         {onglet === "competences" && (
           <section className="carte fiche-bloc fiche-competences">
             <div className="fiche-bloc-titre">
@@ -1778,7 +1782,7 @@ export function Fiches({ moiId, estMj }: { moiId: number; estMj: boolean }) {
  * Faveurs et fléaux du prochain jet lancé d'un clic depuis la fiche (compétence, attaque, parade).
  * Ce sont les mêmes que dans « Lancer les dés » › Options ; ils reviennent à zéro après le jet.
  */
-function ProchainJet() {
+function ProchainJet({ attaque = false }: { attaque?: boolean }) {
   const { faveurs, fleaux } = useEtat("reglages");
   return (
     <div className="prochain-jet" title="Valent pour le prochain jet lancé d'un clic, puis reviennent à zéro">
@@ -1790,6 +1794,7 @@ function ProchainJet() {
           Remettre à zéro
         </button>
       )}
+      {attaque && <SituationAttaque />}
     </div>
   );
 }

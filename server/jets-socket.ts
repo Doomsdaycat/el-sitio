@@ -38,6 +38,7 @@ import { estCleTable, ligneDuDe, tableProposee, type ResultatTable } from "../sh
 import { lireUneTable } from "./tables.ts";
 import { lirePnj } from "./pnj.ts";
 import { base } from "./base.ts";
+import { effetsAttaque, lireModificateurs, manoeuvre } from "../shared/manoeuvres.ts";
 import { attaqueMonstre, bonusEnDes, ErreurPnj, ESQUIVE_MONSTRE, NIVEAU_PAR_DEFAUT, type FichePnj } from "../shared/pnj.ts";
 import {
   derniersJets,
@@ -221,11 +222,12 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       // Valeur et états lus sur la fiche, côté serveur : un état ajoute un fléau.
       // L'armure et le heaume portés en ajoutent un chacun sur les compétences qu'ils gênent.
       // Attaque ou parade : la FOR requise de l'arme peut ajouter un fléau (ou la rendre inutilisable).
-      const { libelle, valeur, etat, equipement, arme } = preparerJetFiche(fiche, d?.cible as CibleJetFiche);
+      // Attaque spéciale, cible à terre, attaque surprise : faveurs et fléaux ajoutés d'office.
+      const { libelle, valeur, etat, equipement, arme, faveurs } = preparerJetFiche(fiche, d?.cible as CibleJetFiche);
       const fleauxDemandes = Number(d?.fleaux ?? 0);
       const resultat = jetCompetence({
         valeur,
-        faveurs: Number(d?.faveurs ?? 0),
+        faveurs: Math.min(BONUS_MAX, Number(d?.faveurs ?? 0) + (faveurs ?? 0)),
         fleaux: Math.min(BONUS_MAX, fleauxDemandes + (etat ? 1 : 0) + equipement.length),
       });
       resultat.fleauEtat = etat;
@@ -648,6 +650,8 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       let libelle: string;
       let valeur: number;
       let arme: ResultatCompetence["arme"] = null;
+      let faveursAuto = 0;
+      let fleauxAuto: string[] = [];
       if (cible?.type === "competence") {
         const c = fiche.competences.find((x) => x.nom.toLowerCase() === String(cible.nom).toLowerCase());
         libelle = c?.nom ?? String(cible.nom).slice(0, 30);
@@ -659,15 +663,47 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       } else if (cible?.type === "attaque" || cible?.type === "parade") {
         const a = fiche.armes[Number(cible.index)];
         if (!a) throw new ErreurPnj("Cette arme n'est plus sur la fiche.");
-        libelle = cible.type === "parade" ? `Parade : ${a.nom}` : a.nom;
-        valeur = a.niveau;
-        arme = { action: cible.type, nom: a.nom, competence: "", degats: a.degats, bonus: bonusEnDes(fiche), degatsLances: false };
+        const mods = cible.type === "attaque" ? lireModificateurs(cible) : null;
+        if (mods?.manoeuvre === "agripper") {
+          // Agripper : Bagarre du PNJ (5 si elle n'est pas notée).
+          const c = fiche.competences.find((x) => x.nom.toLowerCase() === "bagarre");
+          libelle = "Agripper (Bagarre)";
+          valeur = c?.niveau ?? NIVEAU_PAR_DEFAUT;
+          arme = { action: "attaque", nom: "Agripper", competence: "", degats: "", bonus: null, degatsLances: false, manoeuvre: "agripper" };
+          faveursAuto = effetsAttaque(mods, { degats: "" }).faveurs;
+          if (mods.cibleATerre) arme.cibleATerre = true;
+          if (mods.surprise) arme.surprise = true;
+        } else {
+          const effets = mods ? effetsAttaque(mods, a) : { faveurs: 0, fleaux: [], degats: a.degats, supplement: null };
+          const nomManoeuvre = mods?.manoeuvre === "point-faible" ? "Point faible" : mods?.manoeuvre ? manoeuvre(mods.manoeuvre)?.nom : null;
+          libelle = cible.type === "parade" ? `Parade : ${a.nom}` : nomManoeuvre ? `${nomManoeuvre} : ${a.nom}` : a.nom;
+          valeur = a.niveau;
+          faveursAuto = effets.faveurs;
+          fleauxAuto = effets.fleaux;
+          arme = { action: cible.type, nom: a.nom, competence: "", degats: effets.degats, bonus: bonusEnDes(fiche), degatsLances: false };
+          if (mods?.manoeuvre) arme.manoeuvre = mods.manoeuvre;
+          if (effets.supplement) arme.supplement = effets.supplement;
+          if (mods?.cibleATerre) arme.cibleATerre = true;
+          if (mods?.surprise) arme.surprise = true;
+        }
       } else {
         throw new ErreurPnj("Jet inconnu.");
       }
-      const resultat = jetCompetence({ valeur, faveurs: Number(d?.faveurs ?? 0), fleaux: Number(d?.fleaux ?? 0) });
+      const opposition = lireOpposition(d?.opposeA, d?.ouverte);
+      if (typeof opposition === "string") return { ok: false, erreur: opposition };
+      const resultat = jetCompetence({
+        valeur,
+        faveurs: Math.min(BONUS_MAX, Number(d?.faveurs ?? 0) + faveursAuto),
+        fleaux: Math.min(BONUS_MAX, Number(d?.fleaux ?? 0) + fleauxAuto.length),
+      });
+      if (fleauxAuto.length > 0) resultat.fleauxEquipement = fleauxAuto;
       if (arme) resultat.arme = arme;
-      enregistrerEtDiffuser(`${nom} : ${libelle}`, d?.secret === true, resultat, null);
+      try {
+        enregistrerEtDiffuser(`${nom} : ${libelle}`, d?.secret === true, resultat, null, opposition);
+      } catch (erreur) {
+        if (opposition && String(erreur).includes("UNIQUE")) return { ok: false, erreur: "Quelqu'un s'oppose déjà à ce jet." };
+        throw erreur;
+      }
       return { ok: true };
     }),
   );

@@ -18,6 +18,7 @@ import { GROUPES_TABLES } from "../../shared/tables.ts";
 import { Bascule } from "./Bascule.tsx";
 import { socket } from "./connexion.ts";
 import { nomCampAffiche } from "./noms.ts";
+import { manoeuvre } from "../../shared/manoeuvres.ts";
 import { apresJet, changerAnimationDes, changerReglages, choisirCibleOpposition, useEtat } from "./etat.ts";
 
 type Mode = "competence" | "libre" | "table";
@@ -65,6 +66,8 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
   const [modeChoisi, setMode] = useState<Mode>("competence");
   // Jet en opposition : choisi avec le bouton « S'opposer » du journal.
   const cible = useEtat("cibleOpposition");
+  // Résister à une attaque spéciale : la compétence à lancer (depuis la fiche ou ici).
+  const resistance = cible?.resultat?.type === "competence" ? manoeuvre(cible.resultat.arme?.manoeuvre) : undefined;
   // Une opposition se fait toujours avec un jet de compétence ou de caractéristique ;
   // le mode Table est réservé au MJ.
   const mode: Mode = cible || (modeChoisi === "table" && !estMj) ? "competence" : modeChoisi;
@@ -210,6 +213,12 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
             <strong>Jet en opposition</strong> à {nomCampAffiche(cible, fiches)}
             {cible.libelle && <> ({cible.libelle})</>}
           </p>
+          {resistance?.resistance && (
+            <p className="petit">
+              Résiste avec : <strong>{resistance.resistance}</strong>
+              {resistance.aideResistance && <span className="discret"> · {resistance.aideResistance}</span>}
+            </p>
+          )}
           {estMj && (
             <Bascule
               actif={ouverte}

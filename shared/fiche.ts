@@ -2,6 +2,7 @@
 // Partagé entre le serveur (qui valide et enregistre) et l'interface (qui affiche).
 
 import { ETATS, type ArmeDuJet, type IdEtat, type SortDuJet } from "./jets.ts";
+import { COMPETENCE_BAGARRE, effetsAttaque, lireModificateurs, manoeuvre, manoeuvresPossibles, type IdManoeuvre, type ModificateursAttaque } from "./manoeuvres.ts";
 import {
   coutSort,
   ecolePourSort,
@@ -967,16 +968,27 @@ export type CibleJetFiche =
   | { type: "carac"; carac: Carac }
   | { type: "ecole"; id: string }
   /** Attaque ou parade avec une arme de la fiche. */
-  | { type: "attaque" | "parade"; armeId: string };
+  | { type: "attaque"; armeId: string; manoeuvre?: IdManoeuvre | null; cibleATerre?: boolean; surprise?: boolean }
+  | { type: "parade"; armeId: string };
 
 /**
  * Ce qu'on lance en cliquant sur la fiche : libellé, valeur, et l'état qui ajoute un fléau.
  * Les écoles de magie dépendent de l'INT.
  */
+/** Ce que l'arme du jet retient des modificateurs (pour le journal et les dégâts). */
+function drapeaux(m: ModificateursAttaque, supplement: string | null): Partial<ArmeDuJet> {
+  return {
+    ...(m.manoeuvre ? { manoeuvre: m.manoeuvre } : {}),
+    ...(supplement ? { supplement } : {}),
+    ...(m.cibleATerre ? { cibleATerre: true } : {}),
+    ...(m.surprise ? { surprise: true } : {}),
+  };
+}
+
 export function preparerJetFiche(
   f: Fiche,
   cible: CibleJetFiche,
-): { libelle: string; valeur: number; etat: IdEtat | null; equipement: string[]; arme?: ArmeDuJet } {
+): { libelle: string; valeur: number; etat: IdEtat | null; equipement: string[]; faveurs?: number; arme?: ArmeDuJet } {
   if (cible?.type === "carac") {
     if (!CARACS.includes(cible.carac)) throw new ErreurFiche("Caractéristique inconnue.");
     return {
@@ -1006,21 +1018,41 @@ export function preparerJetFiche(
     if (!a) throw new ErreurFiche("Cette arme n'est plus sur la fiche.");
     const c = COMPETENCES.find((x) => x.id === a.competence);
     if (!c) throw new ErreurFiche("Compétence inconnue.");
+    const mods = cible.type === "attaque" ? lireModificateurs(cible) : null;
+    if (mods?.manoeuvre && !manoeuvresPossibles(a, COMPETENCES_DISTANCE.includes(c.id)).includes(mods.manoeuvre)) {
+      throw new ErreurFiche(`${manoeuvre(mods.manoeuvre)?.nom} : impossible avec ${a.nom}.`);
+    }
+    // Agripper : toujours en Bagarre, quelle que soit l'arme en main.
+    if (mods?.manoeuvre === "agripper") {
+      const effets = effetsAttaque(mods, { degats: "", traits: "" });
+      return {
+        libelle: "Agripper (Bagarre)",
+        valeur: niveauCompetence(f, COMPETENCE_BAGARRE).niveau,
+        etat: etatGenant(f, "FOR"),
+        equipement: fleauxEquipement(f, COMPETENCE_BAGARRE),
+        faveurs: effets.faveurs,
+        arme: { action: "attaque", nom: "Agripper", competence: COMPETENCE_BAGARRE, degats: "", bonus: null, degatsLances: false, ...drapeaux(mods, null) },
+      };
+    }
     // FOR requise (règle du livre) : fléau sur les attaques et les parades, ou arme inutilisable.
     const force = forceArme(f, a);
     if (force === "inutilisable") throw new ErreurFiche(`FOR ${a.forRequise} requise : ${a.nom} est inutilisable.`);
+    const effets = mods ? effetsAttaque(mods, a) : { faveurs: 0, fleaux: [], degats: a.degats, supplement: null };
+    const action = cible.type === "parade" ? "Parade" : mods?.manoeuvre ? (manoeuvre(mods.manoeuvre)?.nom ?? "Attaque") : "Attaque";
     return {
-      libelle: `${cible.type === "attaque" ? "Attaque" : "Parade"} : ${a.nom}`,
+      libelle: `${action === "Trouver le point faible" ? "Point faible" : action} : ${a.nom}`,
       valeur: niveauCompetence(f, c.id).niveau,
       etat: etatGenant(f, c.carac),
-      equipement: [...fleauxEquipement(f, c.id), ...(force === "fleau" ? [`FOR ${a.forRequise} requise`] : [])],
+      equipement: [...fleauxEquipement(f, c.id), ...(force === "fleau" ? [`FOR ${a.forRequise} requise`] : []), ...effets.fleaux],
+      faveurs: effets.faveurs,
       arme: {
         action: cible.type,
         nom: a.nom,
         competence: c.id,
-        degats: a.degats,
+        degats: effets.degats,
         bonus: a.sansBonus ? null : bonusDegats(f.caracs[c.carac]),
         degatsLances: false,
+        ...(mods ? drapeaux(mods, effets.supplement) : {}),
       },
     };
   }

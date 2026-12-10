@@ -12,7 +12,9 @@ import { bonusEnDes, CATEGORIES_PNJ, ESQUIVE_MONSTRE, ETIQUETTE_EN_JEU, NIVEAU_P
 import { PHRASE_PRESENTATION_MAX } from "../../shared/jets.ts";
 import { Bascule } from "./Bascule.tsx";
 import { socket } from "./connexion.ts";
-import { editerPnj, ouvrirFichePion, ouvrirGestion, useEtat } from "./etat.ts";
+import { apresJet, editerPnj, ouvrirFichePion, ouvrirGestion, useEtat } from "./etat.ts";
+import { manoeuvresPossibles, type IdManoeuvre } from "../../shared/manoeuvres.ts";
+import { BoutonAttaque, SituationAttaque } from "./Manoeuvres.tsx";
 import { MedaillonPnj } from "./GestionPnj.tsx";
 import { Infobulle } from "./Infobulle.tsx";
 import { ReglagePs } from "./ReglagePs.tsx";
@@ -69,6 +71,39 @@ export function NomPionModifiable({ pion }: { pion: Pion }) {
   );
 }
 
+/**
+ * Jet d'un PNJ avec les réglages communs (faveurs, fléaux de « Lancer les dés », cible à terre,
+ * surprise) et l'opposition en cours (« S'opposer » ou « Résister » dans le journal).
+ */
+function useLancerPnj(pionId: string | null, pnjId: string, secret: boolean, surErreur: (e: string | null) => void) {
+  const reglages = useEtat("reglages");
+  const cibleOpposition = useEtat("cibleOpposition");
+  return (
+    cible:
+      | { type: "competence"; nom: string }
+      | { type: "attaque"; index: number; manoeuvre?: IdManoeuvre | null }
+      | { type: "parade"; index: number }
+      | { type: "esquive" },
+  ) =>
+    socket.emit(
+      "jet:pnj",
+      {
+        pionId,
+        pnjId: pionId ? null : pnjId,
+        secret,
+        cible: cible.type === "attaque" ? { ...cible, cibleATerre: reglages.cibleATerre, surprise: reglages.surprise } : cible,
+        faveurs: reglages.faveurs,
+        fleaux: reglages.fleaux,
+        opposeA: cibleOpposition?.id ?? null,
+        ouverte: cibleOpposition !== null && reglages.ouverte,
+      },
+      (r: Reponse) => {
+        surErreur(r.ok ? null : r.erreur);
+        if (r.ok) apresJet();
+      },
+    );
+}
+
 /** Boutons de jet d'un PNJ : attaques (monstre) ou armes, esquive. `avecAttaques` : la table
  *  d'attaques du monstre juste sous son bouton (fiche du pion). */
 export function ActionsPnj({
@@ -87,7 +122,8 @@ export function ActionsPnj({
   const [erreur, setErreur] = useState<string | null>(null);
   const repondre = (r: Reponse) => setErreur(r.ok ? null : r.erreur);
   const qui = { pionId, pnjId: pionId ? null : fiche.id, secret };
-  const jet = (cible: { type: "attaque" | "parade"; index: number } | { type: "esquive" }) => socket.emit("jet:pnj", { ...qui, cible }, repondre);
+  const lancerPnj = useLancerPnj(pionId, fiche.id, secret, setErreur);
+  const jet = (cible: Parameters<typeof lancerPnj>[0]) => lancerPnj(cible);
   const esquive = fiche.competences.find((c) => c.nom.toLowerCase() === "esquive")?.niveau ?? (fiche.categorie === "monstre" ? ESQUIVE_MONSTRE : NIVEAU_PAR_DEFAUT);
   return (
     <div className={compact ? "actions-pnj-jeu compact" : "actions-pnj-jeu"}>
@@ -117,9 +153,14 @@ export function ActionsPnj({
       ) : (
         fiche.armes.map((a, i) => (
           <span key={i} className="arme-pnj-jeu">
-            <button type="button" className="secondaire" title={`Attaque : ${a.niveau}, dégâts ${a.degats}${bonusEnDes(fiche) ? `+${bonusEnDes(fiche)}` : ""}`} onClick={() => jet({ type: "attaque", index: i })}>
+            <BoutonAttaque
+              titre={`Attaque : ${a.niveau}, dégâts ${a.degats}${bonusEnDes(fiche) ? `+${bonusEnDes(fiche)}` : ""}`}
+              possibles={compact ? [] : manoeuvresPossibles(a, false)}
+              traits={a.traits}
+              surAttaque={(m) => jet({ type: "attaque", index: i, manoeuvre: m })}
+            >
               ⚔️ {a.nom}
-            </button>
+            </BoutonAttaque>
             {!compact && (
               <button type="button" className="secondaire" title={`Parade : ${a.niveau}`} onClick={() => jet({ type: "parade", index: i })}>
                 🛡️ Parer
@@ -145,10 +186,8 @@ export function ActionsPnj({
 export function DetailFichePnj({ fiche, pionId, sansNotes = false }: { fiche: FichePnj; pionId: string | null; sansNotes?: boolean }) {
   const [secret, setSecret] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
-  const jetCompetence = (nom: string) =>
-    socket.emit("jet:pnj", { pionId, pnjId: pionId ? null : fiche.id, cible: { type: "competence", nom }, secret }, (r: Reponse) =>
-      setErreur(r.ok ? null : r.erreur),
-    );
+  const lancerPnj = useLancerPnj(pionId, fiche.id, secret, setErreur);
+  const jetCompetence = (nom: string) => lancerPnj({ type: "competence", nom });
   return (
     <>
       <ul className="chiffres-pnj">
@@ -162,6 +201,7 @@ export function DetailFichePnj({ fiche, pionId, sansNotes = false }: { fiche: Fi
         <Bascule petit actif={secret} aide="Les jets de cette fiche sont secrets (tu les révèles dans le journal)" surChangement={setSecret}>
           🥷 Jets secrets
         </Bascule>
+        {fiche.categorie !== "monstre" && fiche.armes.length > 0 && <SituationAttaque pnj />}
       </div>
       <ActionsPnj fiche={fiche} pionId={pionId} secret={secret} avecAttaques />
       {fiche.armes.length > 0 && (

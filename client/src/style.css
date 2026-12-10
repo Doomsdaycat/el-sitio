@@ -1680,6 +1680,56 @@ button.progression:disabled {
   white-space: nowrap;
 }
 
+/* Bouton d'attaque et sa flèche des attaques spéciales, soudés ; le menu s'ouvre dessous à droite. */
+.bouton-attaque {
+  position: relative;
+  display: inline-flex;
+}
+
+.bouton-attaque .attaque-simple {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.boutons-arme .bouton-attaque .attaque-speciale,
+.bouton-attaque .attaque-speciale {
+  margin-left: -1px;
+  padding-inline: var(--esp-3);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.bouton-attaque .attaque-speciale.actif {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* Posé par le composant (position fixe, haut ou bas selon la place) : on annule le placement du menu du médaillon. */
+.menu-attaque {
+  top: auto;
+  left: auto;
+  z-index: var(--plan-bandeau);
+}
+
+/* Fiche d'un PNJ en jeu : « Jets secrets » puis la situation de l'attaque, sur une ligne. */
+.ligne-secret {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+.ligne-secret .situation-attaque {
+  margin-left: 0;
+}
+
+.situation-attaque {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+  margin-left: auto;
+}
+
 .boutons-arme {
   grid-area: boutons;
   display: inline-flex;

@@ -156,6 +156,7 @@ export function ReglagesMj(props: {
                       <NomPionModifiable pion={p} />
                       {p.taille > 1 && <span className="discret petit"> {p.taille}×{p.taille}</span>}
                       {p.etat === "mort" && <span className="etiquette danger plein">mort</span>}
+                      {p.etat === "a-terre" && <span className="etiquette danger plein">à terre</span>}
                       <IconesMarqueurs pion={p} />
                       {p.cache && <span className="etiquette pointilles">caché</span>}
                     </span>

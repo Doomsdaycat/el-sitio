@@ -701,6 +701,23 @@ describe("plusieurs parties sur un même serveur", () => {
     const attaque = journal().at(-1)!;
     assert.equal(attaque.libelle, "Garde 1 : Lance");
     assert.deepEqual([attaque.resultat.valeur, attaque.resultat.arme?.degats, attaque.resultat.arme?.bonus], [12, "2D8", "1D4"]);
+    // Attaque spéciale : renverser (libellé, pas de dégâts), puis un autre garde résiste avec son esquive.
+    assert.deepEqual(
+      await demander(mj.socket, "jet:pnj", { pionId: garde1.id, cible: { type: "attaque", index: 0, manoeuvre: "renverser", cibleATerre: true } }),
+      { ok: true },
+    );
+    await attendre(100);
+    const renverser = mj.recu.filter((x) => x.evenement === "journal:entree").at(-1)!.donnees as {
+      id: number;
+      libelle: string;
+      resultat: { faveurs: number; arme: { manoeuvre: string; supplement?: string } };
+    };
+    assert.deepEqual([renverser.libelle, renverser.resultat.faveurs, renverser.resultat.arme.manoeuvre, renverser.resultat.arme.supplement], ["Garde 1 : Renverser : Lance", 1, "renverser", undefined]);
+    assert.equal((await demander<R>(mj.socket, "jet:degats", { id: renverser.id })).ok, false, "renverser ne fait pas de dégâts");
+    assert.deepEqual(await demander(mj.socket, "jet:pnj", { pionId: pions[1].id, cible: { type: "esquive" }, opposeA: renverser.id }), { ok: true });
+    await attendre(100);
+    const resiste = mj.recu.filter((x) => x.evenement === "journal:entree").at(-1)!.donnees as { opposeA: number };
+    assert.equal(resiste.opposeA, renverser.id);
     assert.match((await demander<R>(mj.socket, "jet:attaqueMonstre", { pionId: garde1.id })).erreur ?? "", /pas un monstre/);
     const titres: string[] = [];
     for (let k = 0; k < 8; k++) {

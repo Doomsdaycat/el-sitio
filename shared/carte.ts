@@ -56,7 +56,7 @@ export function lireMarqueurs(brut: unknown): IdMarqueur[] {
 
 /** États possibles selon le type de pion. */
 export const ETATS_PION: Record<TypePion, EtatPion[]> = {
-  pnj: ["normal", "mort"],
+  pnj: ["normal", "mort", "a-terre"],
   pj: ["normal", "a-terre"],
 };
 

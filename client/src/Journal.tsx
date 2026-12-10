@@ -30,6 +30,7 @@ import { choisirCibleOpposition, montrerPresentation, useEtat } from "./etat.ts"
 import { MedaillonPnj } from "./GestionPnj.tsx";
 import type { ResultatPresentation } from "../../shared/jets.ts";
 import { urlImage } from "../../shared/scenes.ts";
+import { issueManoeuvre, manoeuvre } from "../../shared/manoeuvres.ts";
 import type { GainRepos as Gain, ResultatRepos } from "../../shared/repos.ts";
 import { estFeminin } from "../../shared/fiche.ts";
 import { nomAuteur, nomCampAffiche, nomPour } from "./noms.ts";
@@ -218,7 +219,9 @@ function ResultatOpposition(props: {
         ? "Égalité : relancez (chacun peut forcer la chance)."
         : `${majuscule(issue === "actif" ? a : o)} l'emporte.`;
   } else {
-    texte = issue === "actif" ? `${majuscule(a)} réussit face à ${o}.` : `${majuscule(a)} échoue face à ${o}.`;
+    // Attaque spéciale (renverser, désarmer, agripper) : ce qui arrive, à appliquer par le MJ.
+    const speciale = rA.arme?.manoeuvre ? issueManoeuvre(rA.arme.manoeuvre, issue === "actif", majuscule(a), o) : null;
+    texte = speciale ?? (issue === "actif" ? `${majuscule(a)} réussit face à ${o}.` : `${majuscule(a)} échoue face à ${o}.`);
   }
   return (
     <p className={`issue-opposition ${issue}`}>
@@ -375,6 +378,18 @@ export function Entree(props: {
     );
   }
   if (etat) contexte.push(<>devient {nomEtat(etat, feminin)} ({etat.carac})</>);
+  // Attaque spéciale et situation de l'attaque (cible à terre, surprise).
+  const armeDuJet = r?.type === "competence" ? r.arme : null;
+  const speciale = manoeuvre(armeDuJet?.manoeuvre);
+  if (speciale) {
+    contexte.push(
+      <span title={speciale.aide}>
+        {speciale.icone} {speciale.resistance ? `pas de dégâts, la cible résiste (${speciale.resistance})` : "si elle touche, l'armure ne compte pas"}
+      </span>,
+    );
+  }
+  if (armeDuJet?.cibleATerre) contexte.push(<>🎯 cible à terre{armeDuJet.supplement ? ` (+${armeDuJet.supplement})` : ""}</>);
+  if (armeDuJet?.surprise) contexte.push(<>🥷 surprise : ni parade ni esquive</>);
 
   const actions = (
     <>
@@ -384,8 +399,13 @@ export function Entree(props: {
         </button>
       )}
       {peutSOpposer && (
-        <button type="button" className="secondaire" onClick={() => choisirCibleOpposition(entree)}>
-          S'opposer
+        <button
+          type="button"
+          className="secondaire"
+          title={speciale?.resistance ? `La cible résiste avec : ${speciale.resistance}. ${speciale.aideResistance ?? ""}` : undefined}
+          onClick={() => choisirCibleOpposition(entree)}
+        >
+          {speciale?.resistance ? "Résister" : "S'opposer"}
         </button>
       )}
       {degats && r?.type === "competence" && r.sort?.formule && (

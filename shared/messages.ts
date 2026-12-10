@@ -5,6 +5,7 @@ import type { TableAleatoire } from "./tables.ts";
 import type { ActionHorloge, EtatHorloge, Meteo } from "./horloge.ts";
 import type { SorteRepos } from "./repos.ts";
 import type { PresentationPreparee } from "./presentations.ts";
+import type { IdManoeuvre } from "./manoeuvres.ts";
 import type { ModeleSort } from "./sorts.ts";
 import type { Cadrage } from "./cadrage.ts";
 import type { FichePnj, SaisiePnj } from "./pnj.ts";
@@ -373,8 +374,12 @@ export interface MessagesClient {
       pnjId?: string | null;
       cible:
         | { type: "competence"; nom: string }
-        | { type: "attaque" | "parade"; index: number }
+        | { type: "attaque"; index: number; manoeuvre?: IdManoeuvre | null; cibleATerre?: boolean; surprise?: boolean }
+        | { type: "parade"; index: number }
         | { type: "esquive" };
+      /** Jet en opposition (résister à une attaque spéciale, par exemple). */
+      opposeA?: number | null;
+      ouverte?: boolean;
       secret?: boolean;
       faveurs?: number;
       fleaux?: number;

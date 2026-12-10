@@ -3,6 +3,7 @@
 
 import type { CleTable, ResultatTable } from "./tables.ts";
 import type { ResultatRepos } from "./repos.ts";
+import { sansDegats, type IdManoeuvre } from "./manoeuvres.ts";
 
 /** Les six états de Dragonbane, chacun lié à une caractéristique. */
 export const ETATS = [
@@ -101,6 +102,13 @@ export interface ArmeDuJet {
   bonus: string | null;
   /** Les dégâts de cette attaque ont déjà été lancés. */
   degatsLances: boolean;
+  /** Attaque spéciale (renverser, désarmer…), sinon absente. */
+  manoeuvre?: IdManoeuvre | null;
+  /** Dégâts ajoutés (cible à terre : 1D6). */
+  supplement?: string | null;
+  cibleATerre?: boolean;
+  /** Attaque surprise : ni parade ni esquive. */
+  surprise?: boolean;
 }
 
 /**
@@ -108,9 +116,9 @@ export interface ArmeDuJet {
  * Coup critique (`double`) : on lance deux fois plus de dés de l'arme, avant les bonus
  * (2D6 avec +1D4 devient 4D6+1D4).
  */
-export function formuleDegats(arme: Pick<ArmeDuJet, "degats" | "bonus">, double = false): string {
+export function formuleDegats(arme: Pick<ArmeDuJet, "degats" | "bonus" | "supplement">, double = false): string {
   const des = double ? arme.degats.replace(/^(\d+)D/, (_, n: string) => `${Number(n) * 2}D`) : arme.degats;
-  return arme.bonus ? `${des}+${arme.bonus}` : des;
+  return [des, arme.bonus, arme.supplement].filter(Boolean).join("+");
 }
 
 /** Un terme d'une formule libre : « 2D6 », « D3 » ou un nombre fixe. */
@@ -283,7 +291,7 @@ export function peutForcerPar(entree: EntreeJournal, moi: { id: number; role: "m
 export function peutLancerDegats(entree: EntreeJournal): boolean {
   const r = entree.resultat;
   if (r?.type === "competence" && r.sort) return r.reussi && !!r.sort.formule && !r.sort.effetLance;
-  if (r?.type !== "competence" || !r.arme || r.arme.degatsLances) return false;
+  if (r?.type !== "competence" || !r.arme || r.arme.degatsLances || sansDegats(r.arme.manoeuvre)) return false;
   return r.arme.action === "attaque" ? r.reussi : estContreAttaque(r);
 }
 
