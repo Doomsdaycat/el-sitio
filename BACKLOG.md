@@ -7,7 +7,7 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 
 ## Ordre proposé (mis à jour le 10 décembre 2026, priorisé par Antoine)
 
-1. **Armes de fortune** (priorisé par Antoine le 10 décembre 2026) : les ajouter (attaquer avec, depuis la fiche) et les poser sur la grille d'une scène immersive (voir les deux lignes « Armes improvisées »).
+1. **Armes de fortune et trésors** (priorisé par Antoine le 10 décembre 2026) : armes de fortune posées sur la grille d'une scène immersive et utilisées en combat ; trésor tiré au hasard (voir les lignes « Armes improvisées » et « Trésor au hasard »). Données : `regles/Dragonbane Cartes Front.txt` (faces des cartes du jeu : initiative 1-10, 18 armes de fortune, 40 trésors et pièges, 11 rumeurs d'aventure), hors dépôt.
 2. Notes de séance par un bot Discord (projet à part, mis de côté le 10 décembre : cadrage à finir ; joueurs d'accord).
 3. Ensuite : séance test avec un cobaye, création de personnage, parcours d'accueil.
 
@@ -46,6 +46,7 @@ Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne
 | Idée | Statut | Notes |
 |---|---|---|
 | Armes improvisées posables sur la carte | à faire, prioritaire (avec la ligne au-dessus) | Petits objets sur la grille. Données dans `regles/`. |
+| Trésor au hasard | à faire, prioritaire (demandé le 10 décembre 2026) | Tirer une carte de trésor au hasard (pièces, bijoux, gemme, vêtement, armes, armure, grimoire, bouteille, livre, instrument, marchandise, pièges : dague empoisonnée, clou rouillé, rat) ; le serveur lance les dés de la carte (valeur, sous-table) ; résultat au journal ; à ajouter à la bourse ou à l'inventaire. Données dans `regles/`. |
 | Dés de lumière des torches | à faire | Après chaque période avancée sur l'horloge du jour, proposer le dé de la source de lumière (bougie D4, torche et lampe D6, lanterne D8 ; sur un 1 elle s'éteint). À faire avec ou après le repos. |
 
 ## Habillage
