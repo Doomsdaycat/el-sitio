@@ -2,7 +2,7 @@
 // Partagé entre le serveur (qui valide et enregistre) et l'interface (qui affiche).
 
 import { ETATS, type ArmeDuJet, type IdEtat, type SortDuJet } from "./jets.ts";
-import { aLeTrait, COMPETENCE_BAGARRE, effetsAttaque, lireModificateurs, manoeuvre, manoeuvresPossibles, type IdManoeuvre, type ModificateursAttaque } from "./manoeuvres.ts";
+import { aLeTrait, COMPETENCE_BAGARRE, effetsAttaque, estArmeDeJet, lireModificateurs, manoeuvre, manoeuvresPossibles, type IdManoeuvre, type ModificateursAttaque } from "./manoeuvres.ts";
 import {
   coutSort,
   ecolePourSort,
@@ -275,6 +275,22 @@ export interface Arme {
   sansBonus: boolean;
   /** À portée de main (ceinture) ; sinon au sac, et compte dans l'encombrement. */
   enMain: boolean;
+  /** Arme de jet lancée : elle est aux pieds de la cible, plus en main (coché par le joueur). */
+  lancee?: boolean;
+}
+
+/** Arme de jet : portée « FOR » (ou « FOR×2 »), ou trait « peut se lancer ». */
+export const peutSeLancer = (a: Pick<Arme, "portee" | "traits">): boolean => estArmeDeJet(a);
+
+/**
+ * Portée en mètres d'une arme de jet : la FOR du personnage (« FOR »), multipliée si le livre le dit
+ * (« FOR×2 »). Null pour une portée chiffrée ou vide.
+ */
+export function porteeEnMetres(f: Pick<Fiche, "caracs">, portee: string): { metres: number; facteur: number } | null {
+  const m = /^\s*FOR\s*(?:[x×*]\s*(\d+))?\s*$/i.exec(portee);
+  if (!m) return null;
+  const facteur = m[1] ? Number(m[1]) : 1;
+  return { metres: f.caracs.FOR * facteur, facteur };
 }
 
 export type GenreProtection = "armure" | "heaume";
@@ -612,6 +628,7 @@ export type ModificationFiche =
   | { champ: "retirerSort"; id: string }
   | { champ: "preparerSort"; id: string; prepare: boolean }
   | { champ: "armeEnMain"; id: string; actif: boolean }
+  | { champ: "armeLancee"; id: string; actif: boolean }
   /** Ajoute (sans id) ou remplace une armure ou un heaume. */
   | { champ: "protection"; protection: Omit<Protection, "id" | "portee"> & { id?: string } }
   | { champ: "retirerProtection"; id: string }
@@ -918,6 +935,13 @@ export function appliquerModification(
       arme.enMain = m.actif === true;
       break;
     }
+    case "armeLancee": {
+      const arme = f.armes.find((a) => a.id === m.id);
+      if (!arme) throw new ErreurFiche("Cette arme n'est plus sur la fiche.");
+      if (!peutSeLancer(arme)) throw new ErreurFiche("Cette arme ne se lance pas.");
+      arme.lancee = m.actif === true;
+      break;
+    }
     case "protection": {
       const p = m.protection ?? ({} as Partial<Protection>);
       if (p.genre !== "armure" && p.genre !== "heaume") throw new ErreurFiche("Armure ou heaume ?");
@@ -1035,6 +1059,7 @@ export function preparerJetFiche(
   if (cible?.type === "attaque" || cible?.type === "parade") {
     const a = f.armes.find((x) => x.id === cible.armeId);
     if (!a) throw new ErreurFiche("Cette arme n'est plus sur la fiche.");
+    if (a.lancee) throw new ErreurFiche(`${a.nom} : lancé. Ramasse l'arme d'abord (décoche « lancé »).`);
     const c = COMPETENCES.find((x) => x.id === a.competence);
     if (!c) throw new ErreurFiche("Compétence inconnue.");
     const mods = cible.type === "attaque" ? lireModificateurs(cible) : null;
@@ -1072,7 +1097,8 @@ export function preparerJetFiche(
         bonus: a.sansBonus ? null : bonusDegats(f.caracs[c.carac]),
         degatsLances: false,
         ...(aLeTrait(a.traits, "perforant") ? { perforante: true } : {}),
-        ...(COMPETENCES_DISTANCE.includes(c.id) ? { distance: true } : {}),
+        // Une arme lancée est une attaque à distance (ni attaque de plus sur un Dragon, ni repousser).
+        ...(COMPETENCES_DISTANCE.includes(c.id) || mods?.manoeuvre === "lancer" ? { distance: true } : {}),
         ...(mods ? drapeaux(mods, effets.supplement) : {}),
       },
     };

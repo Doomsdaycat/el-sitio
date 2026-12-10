@@ -6,7 +6,7 @@
 /** Compétence de Bagarre (agripper se joue toujours en Bagarre contre Bagarre). */
 export const COMPETENCE_BAGARRE = "bagarre";
 
-export type IdManoeuvre = "point-faible" | "renverser" | "desarmer" | "agripper";
+export type IdManoeuvre = "point-faible" | "renverser" | "desarmer" | "agripper" | "lancer";
 
 export interface Manoeuvre {
   id: IdManoeuvre;
@@ -53,6 +53,14 @@ export const MANOEUVRES: readonly Manoeuvre[] = [
     resistance: "Bagarre",
     aideResistance: "Un monstre ne peut pas être agrippé.",
   },
+  {
+    id: "lancer",
+    nom: "Lancer",
+    icone: "🎯",
+    aide: "Arme de jet : portée égale à la FOR en mètres. Attaque normale avec la compétence de l'arme, la cible peut parer ou esquiver. L'arme atterrit à ses pieds : elle est marquée « lancé ».",
+    resistance: null,
+    aideResistance: null,
+  },
 ];
 
 export const manoeuvre = (id: unknown): Manoeuvre | undefined => MANOEUVRES.find((m) => m.id === id);
@@ -64,13 +72,20 @@ export const sansDegats = (id: IdManoeuvre | null | undefined): boolean => !!id 
 const simple = (texte: string) => texte.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 export const aLeTrait = (traits: string | null | undefined, trait: string): boolean => simple(traits ?? "").includes(simple(trait));
 
+/** Arme de jet : portée « FOR » (ou « FOR×2 »), ou trait « peut se lancer ». */
+export const estArmeDeJet = (arme: { portee?: string | null; traits?: string | null }): boolean =>
+  /^\s*FOR\b/i.test(arme.portee ?? "") || aLeTrait(arme.traits, "peut se lancer");
+
 /**
  * Attaques spéciales possibles avec une arme : aucune à distance ; le point faible seulement
- * avec une arme perforante. (Pour un PNJ, la compétence est inconnue : `distance` à false.)
+ * avec une arme perforante ; lancer seulement une arme de jet. (Pour un PNJ, la compétence est
+ * inconnue : `distance` à false.)
  */
-export function manoeuvresPossibles(arme: { traits?: string | null }, distance: boolean): IdManoeuvre[] {
+export function manoeuvresPossibles(arme: { traits?: string | null; portee?: string | null }, distance: boolean): IdManoeuvre[] {
   if (distance) return [];
-  return MANOEUVRES.map((m) => m.id).filter((id) => id !== "point-faible" || aLeTrait(arme.traits, "perforante"));
+  return MANOEUVRES.map((m) => m.id).filter(
+    (id) => (id !== "point-faible" || aLeTrait(arme.traits, "perforante")) && (id !== "lancer" || estArmeDeJet(arme)),
+  );
 }
 
 /** Choix d'une attaque : attaque spéciale, cible à terre, attaque surprise. */

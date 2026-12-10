@@ -371,6 +371,23 @@ describe("plusieurs parties sur un même serveur", () => {
     const encore = await demander<{ ok: boolean; erreur?: string }>(j1.socket, "jet:degats", { id: attaque!.id });
     assert.equal(encore.ok, false);
     assert.match(encore.erreur!, /déjà lancés/);
+    // Lancer (attaque spéciale) : l'arme de jet est marquée « lancé », plus d'attaque avec elle.
+    await fiche({ champ: "arme", arme: { nom: "Couteau", competence: "couteaux", degats: "1D8", portee: "FOR", solidite: 6, forRequise: null, traits: "", sansBonus: false } });
+    await attendre(100);
+    type ArmeVue = { id: string; nom: string; lancee?: boolean };
+    const armesVues = () => (j1.recu.filter((x) => x.evenement === "fiche").at(-1)!.donnees as { armes: ArmeVue[] }).armes;
+    const couteau = armesVues().find((a) => a.nom === "Couteau")!;
+    const jetFiche = (cible: unknown) => demander<{ ok: boolean; erreur?: string }>(j1.socket, "jet:fiche", { joueurId: moi, cible, faveurs: 0, fleaux: 0, secret: false });
+    assert.match((await jetFiche({ type: "attaque", armeId, manoeuvre: "lancer" })).erreur ?? "", /impossible/, "l'épée ne se lance pas");
+    assert.deepEqual(await jetFiche({ type: "attaque", armeId: couteau.id, manoeuvre: "lancer" }), { ok: true });
+    await attendre(100);
+    const lance = j1.recu.filter((x) => x.evenement === "journal:entree").at(-1)!.donnees as { libelle: string; resultat: { arme?: { distance?: boolean } } };
+    assert.equal(lance.libelle, "Lancer : Couteau");
+    assert.equal(lance.resultat.arme?.distance, true);
+    assert.equal(armesVues().find((a) => a.id === couteau.id)!.lancee, true);
+    assert.match((await jetFiche({ type: "parade", armeId: couteau.id })).erreur ?? "", /lancé/);
+    await fiche({ champ: "armeLancee", id: couteau.id, actif: false });
+    await fiche({ champ: "retirerArme", id: couteau.id });
     // Avatar (F5) : le joueur le dépose pour sa fiche, pas pour une autre ; il n'entre pas dans la bibliothèque.
     const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(16)]);
     const envoyer = (id: number, jeton: string) =>

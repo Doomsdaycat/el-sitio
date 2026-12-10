@@ -16,6 +16,10 @@ export function BoutonAttaque(props: {
   /** Traits de l'arme : le menu dit ce qu'ils changent (faveur du renversement…). */
   traits?: string | null;
   surAttaque: (manoeuvre: IdManoeuvre | null) => void;
+  /** Précision affichée après une attaque du menu, à la place de celle des traits (« 14 m » pour Lancer). */
+  precisions?: Partial<Record<IdManoeuvre, string>>;
+  /** Grisé (arme lancée…) : le titre dit pourquoi. */
+  desactive?: boolean;
 }) {
   // Le menu est posé sur la page (portail, position fixe) : jamais coupé par une zone qui défile.
   // Il s'ouvre sous la flèche, ou au-dessus s'il manque de place en bas.
@@ -60,7 +64,7 @@ export function BoutonAttaque(props: {
   }
   return (
     <span className="bouton-attaque" ref={zone}>
-      <button type="button" className="secondaire attaque-simple" title={props.titre} onClick={() => props.surAttaque(null)}>
+      <button type="button" className="secondaire attaque-simple" title={props.titre} disabled={props.desactive} onClick={() => props.surAttaque(null)}>
         {props.children}
       </button>
       <button
@@ -70,6 +74,7 @@ export function BoutonAttaque(props: {
         aria-label="Attaques spéciales"
         aria-haspopup="menu"
         aria-expanded={ouvert}
+        disabled={props.desactive}
         onClick={() => setOuvert(!ouvert)}
       >
         ▾
@@ -91,7 +96,9 @@ export function BoutonAttaque(props: {
                 }}
               >
                 {m.icone} {m.nom}
-                {effetDeLArme(id, props.traits) && <span className="discret petit"> · {effetDeLArme(id, props.traits)}</span>}
+                {(props.precisions?.[id] ?? effetDeLArme(id, props.traits)) && (
+                  <span className="discret petit"> · {props.precisions?.[id] ?? effetDeLArme(id, props.traits)}</span>
+                )}
               </button>
             );
           })}

@@ -39,7 +39,7 @@ import { estCleTable, ligneDuDe, tableProposee, type ResultatTable } from "../sh
 import { lireUneTable } from "./tables.ts";
 import { lirePnj } from "./pnj.ts";
 import { base } from "./base.ts";
-import { aLeTrait, choixCritiques, CRITIQUES, effetManoeuvre, effetsAttaque, lireModificateurs, manoeuvre, type ChoixCritique } from "../shared/manoeuvres.ts";
+import { aLeTrait, choixCritiques, CRITIQUES, effetManoeuvre, effetsAttaque, lireModificateurs, manoeuvre, manoeuvresPossibles, type ChoixCritique } from "../shared/manoeuvres.ts";
 import { attaqueMonstre, bonusEnDes, ErreurPnj, ESQUIVE_MONSTRE, NIVEAU_PAR_DEFAUT, type FichePnj } from "../shared/pnj.ts";
 import {
   derniersJets,
@@ -325,6 +325,13 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
           return { ok: false, erreur: "Quelqu'un s'oppose déjà à ce jet." };
         }
         throw erreur;
+      }
+      // Arme lancée : elle est aux pieds de la cible, marquée « lancé » jusqu'à ce qu'on la ramasse.
+      if (arme?.manoeuvre === "lancer") {
+        const cible = d?.cible as { armeId?: string };
+        const apres = appliquerModification(fiche, { champ: "armeLancee", id: String(cible.armeId), actif: true });
+        enregistrerFiche(partieId, apres);
+        diffuserFiche(io, partieId, apres);
       }
       return { ok: true };
     }),
@@ -780,8 +787,12 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
           faveursAuto = effets.faveurs;
           fleauxAuto = effets.fleaux;
           arme = { action: cible.type, nom: a.nom, competence: "", degats: effets.degats, bonus: bonusEnDes(fiche), degatsLances: false };
+          if (mods?.manoeuvre && !manoeuvresPossibles(a, false).includes(mods.manoeuvre)) {
+            throw new ErreurPnj(`${manoeuvre(mods.manoeuvre)?.nom} : impossible avec ${a.nom}.`);
+          }
           if (aLeTrait(a.traits, "perforant")) arme.perforante = true;
           if (mods?.manoeuvre) arme.manoeuvre = mods.manoeuvre;
+          if (mods?.manoeuvre === "lancer") arme.distance = true;
           if (effets.supplement) arme.supplement = effets.supplement;
           if (mods?.cibleATerre) arme.cibleATerre = true;
           if (mods?.surprise) arme.surprise = true;

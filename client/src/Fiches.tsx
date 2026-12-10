@@ -49,6 +49,8 @@ import {
   PHRASE_MAX,
   PIECES_MAX,
   RATIONS_MAX,
+  peutSeLancer,
+  porteeEnMetres,
   HISTOIRE_MAX,
   valeurBourse,
   type Carac,
@@ -659,8 +661,12 @@ function LigneArme(p: {
   const bonus = a.sansBonus ? null : bonusDegats(fiche.caracs[competence.carac]);
   const force = forceArme(fiche, a);
   const enMain = fiche.armes.filter((x) => x.enMain).length;
-  // Une arme inutilisable (FOR trop faible) ne se lance pas.
+  // Une arme inutilisable (FOR trop faible) ne sert pas ; lancée sur l'ennemi, ses boutons sont grisés.
   const lancer = force === "inutilisable" ? null : p.lancer;
+  const lancee = !!a.lancee;
+  const pourquoiLancee = `${a.nom} : lancé. Décoche « lancé » quand l'arme est ramassée.`;
+  const deJet = peutSeLancer(a);
+  const porteeJet = porteeEnMetres(fiche, a.portee);
   // Fléaux de ce jet, avec leur cause (affichée au survol de l'étiquette).
   const etat = etatGenant(fiche, competence.carac);
   const raisons = [
@@ -671,7 +677,7 @@ function LigneArme(p: {
   const nbFleaux = raisons.length > 1 ? `${raisons.length} fléaux` : "1 fléau";
   const bonusCourt = bonus ? bonus.replace(/^1D/, "D") : null;
   const classes = ["ligne-arme"];
-  if (!a.enMain) classes.push("au-sac");
+  if (!a.enMain || a.lancee) classes.push("au-sac");
   if (ordre) classes.push("ordonnable", ...ordre.classes);
   return (
     <li className={classes.join(" ")} onDragOver={ordre?.surDragOver} onDrop={ordre?.surDrop}>
@@ -743,7 +749,24 @@ function LigneArme(p: {
               {bonus && `+${bonusCourt}`}
             </Infobulle>
             {/* Case vide si la valeur manque : les colonnes restent alignées d'une arme à l'autre. */}
-            {a.portee ? (
+            {porteeJet ? (
+              <Infobulle
+                libelle={`Portée : ${porteeJet.metres} m`}
+                bulle={
+                  <>
+                    <strong>Portée : {porteeJet.metres} m</strong>
+                    <span>
+                      Arme de jet : portée égale à la FOR en mètres{porteeJet.facteur > 1 ? `, ×${porteeJet.facteur} pour cette arme` : ""} (FOR{" "}
+                      {fiche.caracs.FOR}{porteeJet.facteur > 1 ? ` × ${porteeJet.facteur}` : ""} = {porteeJet.metres} m).
+                    </span>
+                    <span>Attaque avec la compétence de l'arme ; la cible peut parer ou esquiver. L'arme atterrit à ses pieds.</span>
+                  </>
+                }
+              >
+                <span aria-hidden="true">📏</span>
+                {porteeJet.metres} m
+              </Infobulle>
+            ) : a.portee ? (
               <Infobulle libelle={`Portée : ${a.portee}`} bulle={<strong>Portée : {a.portee}</strong>}>
                 <span aria-hidden="true">📏</span>
                 {a.portee}
@@ -791,12 +814,29 @@ function LigneArme(p: {
               </Infobulle>
             )
           )}
+          {deJet && (
+            <Bascule
+              petit
+              actif={!!a.lancee}
+              desactive={!modifiable}
+              surChangement={(v) => modifier({ champ: "armeLancee", id: a.id, actif: v })}
+              aide={
+                a.lancee
+                  ? "Lancé : l'arme est aux pieds de la cible. Décoche quand elle est ramassée."
+                  : "Coché tout seul par l'attaque spéciale « Lancer » (menu ▾ d'Attaquer) : l'arme est aux pieds de la cible, plus d'attaque ni de parade avec elle."
+              }
+            >
+              🎯 lancé
+            </Bascule>
+          )}
           {lancer && (
             <span className="boutons-arme">
               <BoutonAttaque
-                titre={`Attaquer avec ${a.nom} (${competence.nom} ${niveau})`}
+                desactive={lancee}
+                titre={lancee ? pourquoiLancee : `Attaquer avec ${a.nom} (${competence.nom} ${niveau})`}
                 possibles={manoeuvresPossibles(a, COMPETENCES_DISTANCE.includes(a.competence))}
                 traits={a.traits}
+                precisions={porteeJet ? { lancer: `portée ${porteeJet.metres} m` } : undefined}
                 surAttaque={(m) => lancer({ type: "attaque", armeId: a.id, manoeuvre: m })}
               >
                 ⚔️ Attaquer
@@ -804,7 +844,8 @@ function LigneArme(p: {
               <button
                 type="button"
                 className="secondaire"
-                title={`Parer avec ${a.nom} (${competence.nom} ${niveau})`}
+                title={lancee ? pourquoiLancee : `Parer avec ${a.nom} (${competence.nom} ${niveau})`}
+                disabled={lancee}
                 onClick={() => lancer({ type: "parade", armeId: a.id })}
               >
                 🛡️ Parer

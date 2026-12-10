@@ -28,6 +28,9 @@ import {
   type Arme,
   type Fiche,
   type ModificationFiche,
+  peutSeLancer,
+  porteeEnMetres,
+  preparerJetFiche as preparerPourLancer,
 } from "../shared/fiche.ts";
 import { formuleDegats } from "../shared/jets.ts";
 
@@ -505,5 +508,26 @@ describe("contre-attaque", () => {
     assert.deepEqual(apres.armes.map((a) => a.nom), ["Arc", "Épée", "Dague"]);
     assert.throws(() => appliquerModification(f, { champ: "ordreArmes", ids: [ids[0], ids[1]] }), ErreurFiche);
     assert.throws(() => appliquerModification(f, { champ: "ordreArmes", ids: [ids[0], ids[0], ids[1]] }), ErreurFiche);
+  });
+});
+
+describe("Armes de jet", () => {
+  it("portée égale à la FOR en mètres (×2 si le livre le dit) ; statut « lancée »", () => {
+    const f = { ...ficheVide(1), caracs: { ...ficheVide(1).caracs, FOR: 14 } };
+    assert.deepEqual(porteeEnMetres(f, "FOR"), { metres: 14, facteur: 1 });
+    assert.deepEqual(porteeEnMetres(f, "FORx2"), { metres: 28, facteur: 2 });
+    assert.deepEqual(porteeEnMetres(f, "FOR×2"), { metres: 28, facteur: 2 });
+    assert.equal(porteeEnMetres(f, "30"), null);
+    assert.equal(peutSeLancer({ portee: "", traits: "Discrète, peut se lancer" }), true);
+    assert.equal(peutSeLancer({ portee: "2", traits: "Tranchante" }), false);
+    let g = appliquerModification(f, { champ: "arme", arme: { nom: "Couteau", competence: "couteaux", degats: "1D8", portee: "FOR", solidite: 6, forRequise: null, traits: "", sansBonus: false } });
+    const id = g.armes[0].id;
+    g = appliquerModification(g, { champ: "armeLancee", id, actif: true });
+    assert.equal(g.armes[0].lancee, true);
+    assert.throws(() => preparerPourLancer(g, { type: "attaque", armeId: id }), /lancé/);
+    g = appliquerModification(g, { champ: "armeLancee", id, actif: false });
+    assert.equal(preparerPourLancer(g, { type: "attaque", armeId: id }).arme !== undefined, true);
+    g = appliquerModification(g, { champ: "arme", arme: { nom: "Épée", competence: "epees", degats: "2D6", portee: "2", solidite: 9, forRequise: null, traits: "", sansBonus: false } });
+    assert.throws(() => appliquerModification(g, { champ: "armeLancee", id: g.armes[1].id, actif: true }), ErreurFiche);
   });
 });
