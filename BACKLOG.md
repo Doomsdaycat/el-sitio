@@ -7,10 +7,9 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 
 ## Ordre proposé (mis à jour le 10 décembre 2026, priorisé par Antoine)
 
-1. **Prioritaire** : gestionnaire de voyage (choix et jets du voyage, du camp, de la chasse, du froid, de la nourriture).
-2. Dés de lumière des torches (après chaque période de l'horloge du jour ; peut entrer dans le gestionnaire de voyage).
-3. Notes de séance par un bot Discord (projet à part, mis de côté le 10 décembre : cadrage à finir ; joueurs d'accord).
-4. Ensuite : séance test avec un cobaye, création de personnage, parcours d'accueil.
+1. Voyage V2, après un essai en séance : suivi de la faim et du manque de sommeil, dés de lumière des torches après chaque période, rations comptées dans l'inventaire.
+2. Notes de séance par un bot Discord (projet à part, mis de côté le 10 décembre : cadrage à finir ; joueurs d'accord).
+3. Ensuite : séance test avec un cobaye, création de personnage, parcours d'accueil.
 
 Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne « Sorts : suite ». Nouveau bestiaire préparé et présentations préparées faites le 10 décembre 2026 (voir CLAUDE.md).
 
@@ -37,7 +36,6 @@ Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne
 | Plusieurs personnages par joueur, avec un personnage actif | à faire | Un joueur crée plusieurs fiches (remplaçant après une mort, compagnon d'armes, partie ponctuelle) et choisit lequel est actif : c'est lui qui a le pion dans les scènes, qui entre en combat et pour qui partent les jets en un clic. Les autres fiches restent visibles. Demande de revoir le lien « une fiche = un joueur » (pion, combat, jets « pour » un joueur). |
 | Création de personnage pas à pas | à faire | Famille, profession, âge, caractéristiques, compétences, équipement de départ, guidés étape par étape et calculés par l'outil. Après la fiche améliorée. |
 | Armes improvisées | à faire | Reste de « Attaques depuis la fiche » (faite en F4) : choisir une arme improvisée et attaquer avec. Données dans `regles/`. |
-| Gestionnaire de voyage | à faire (prioritaire) | Accompagner le MJ et les joueurs pendant un voyage : choix et jets à faire (orientation, marche, camp, chasse, pêche, cueillette, froid, nourriture et eau, fatigue), d'après le résumé des règles. Se branche sur l'horloge du jour, les jets de repos et les tables de voyage (incident D12, chasse D6). À cadrer avec Antoine avant de coder. |
 | Export d'une partie avec ses fiches de PNJ | à faire | L'export d'une seule partie ne contient pas encore les fiches de la bibliothèque utilisées par ses pions. |
 | Sorts : suite | plus tard | Énergie du corps (lancer sans assez de PV, choix d'Antoine : plus tard) ; dés des invocations (Gnome, Ondine…) et de Coup puissant ; tours d'élémentalisme et de mentalisme absents du résumé (3 chacun) ; coût doublé en intérieur (Éclair, Foudre) laissé au MJ. |
 | Tables aléatoires | en cours | Combat et voyage faits (terreur, blessures graves, incidents, incidents de voyage, chasse ; voir CLAUDE.md). Tables de création de PNJ faites (« PNJ au hasard »). Ensuite possibles : rencontres par région (à remplir par le MJ), tables de création de personnage. |

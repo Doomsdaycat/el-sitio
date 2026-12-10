@@ -6,6 +6,7 @@ import type { ActionHorloge, EtatHorloge, Meteo } from "./horloge.ts";
 import type { SorteRepos } from "./repos.ts";
 import type { PresentationPreparee } from "./presentations.ts";
 import type { ChoixCritique, IdManoeuvre } from "./manoeuvres.ts";
+import type { EtatVoyage } from "./voyage.ts";
 import type { ModeleSort } from "./sorts.ts";
 import type { Cadrage } from "./cadrage.ts";
 import type { FichePnj, SaisiePnj } from "./pnj.ts";
@@ -106,6 +107,8 @@ export interface MessagesServeur {
   sorts: (sorts: ModeleSort[]) => void;
   /** Horloge du jour de la partie (périodes depuis le jour 1 à 6 h 00). */
   horloge: (horloge: EtatHorloge) => void;
+  /** MJ : réglages et compte du jour du gestionnaire de voyage. */
+  voyage: (etat: EtatVoyage) => void;
   /** Bibliothèque de PNJ et de monstres (MJ seulement, commune à toutes les parties). */
   pnj: (pnj: FichePnj[]) => void;
   /** MJ : les fiches de la bibliothèque placées dans cette partie (onglet PNJ), dans l'ordre d'arrivée. */
@@ -322,6 +325,16 @@ export interface MessagesClient {
   ) => void;
   /** Le MJ choisit la météo du ciel de l'horloge. */
   "mj:meteo": (demande: { meteo: Meteo }, reponse: (r: Reponse) => void) => void;
+  /** Gestionnaire de voyage (MJ) : réglages, marche d'un intervalle, groupe épuisé, camp, froid, se nourrir. */
+  "mj:voyage:reglages": (demande: Partial<EtatVoyage> & { remettreTotal?: boolean }, reponse: (r: Reponse) => void) => void;
+  "mj:voyage:avancer": (demande: Record<string, never>, reponse: (r: Reponse) => void) => void;
+  "mj:voyage:epuiser": (demande: Record<string, never>, reponse: (r: Reponse) => void) => void;
+  "mj:voyage:camp": (demande: Record<string, never>, reponse: (r: Reponse) => void) => void;
+  "mj:voyage:froid": (demande: Record<string, never>, reponse: (r: Reponse) => void) => void;
+  "mj:voyage:nourrir": (
+    demande: { joueurId: number; action: "chasser" | "pecher" | "glaner" | "cuisiner"; filet?: boolean; cuisine?: boolean },
+    reponse: (r: Reponse) => void,
+  ) => void;
   "image:cadrer": (demande: { id: string; cadrage: Cadrage }, reponse: (r: Reponse) => void) => void;
   /**
    * Tirage sur une table aléatoire. `depuis` : le jet du journal dont on suit la proposition

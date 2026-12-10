@@ -37,30 +37,39 @@ export function envoyerHorloge(socket: SocketBrumeland, partieId: number): void 
   socket.emit("horloge", lireHorloge(partieId));
 }
 
+/**
+ * Change l'horloge (MJ) : envoyée à tous, et une ligne au journal quand un nouvel intervalle
+ * commence. Renvoie la nouvelle valeur.
+ */
+export function changerHorloge(io: Io, socket: SocketBrumeland, partieId: number, action: ActionHorloge, sens: number): number {
+  const { valeur: avant, meteo } = lireHorloge(partieId);
+  const apres = avancerHorloge(avant, action, sens);
+  if (apres === avant) return apres;
+  base.prepare("UPDATE partie SET horloge = ? WHERE id = ?").run(apres, partieId);
+  io.to(sallePartie(partieId)).emit("horloge", { valeur: apres, meteo });
+  if (nouvelIntervalle(avant, apres)) {
+    const moi = socket.data.participant;
+    const entree = enregistrerJet({
+      partieId,
+      auteurId: moi.id,
+      auteurNom: moi.nom ?? "Meneur de jeu",
+      auteurRole: moi.role,
+      libelle: libelleIntervalle(momentDe(apres)),
+      secret: false,
+      resultat: { type: "horloge", horloge: apres, meteo },
+    });
+    diffuserEntree(io, partieId, entree);
+  }
+  return apres;
+}
+
 export function brancherHorloge(io: Io, socket: SocketBrumeland, partieId: number): void {
   socket.on(
     "mj:horloge",
     proteger(
       socket,
       (d: { action: ActionHorloge; sens: 1 | -1 }): Reponse => {
-        const { valeur: avant, meteo } = lireHorloge(partieId);
-        const apres = avancerHorloge(avant, d?.action, d?.sens ?? 1);
-        if (apres === avant) return { ok: true };
-        base.prepare("UPDATE partie SET horloge = ? WHERE id = ?").run(apres, partieId);
-        io.to(sallePartie(partieId)).emit("horloge", { valeur: apres, meteo });
-        if (nouvelIntervalle(avant, apres)) {
-          const moi = socket.data.participant;
-          const entree = enregistrerJet({
-            partieId,
-            auteurId: moi.id,
-            auteurNom: moi.nom ?? "Meneur de jeu",
-            auteurRole: moi.role,
-            libelle: libelleIntervalle(momentDe(apres)),
-            secret: false,
-            resultat: { type: "horloge", horloge: apres, meteo },
-          });
-          diffuserEntree(io, partieId, entree);
-        }
+        changerHorloge(io, socket, partieId, d?.action, d?.sens ?? 1);
         return { ok: true };
       },
       { mj: true, attendues: [ErreurHorloge] },

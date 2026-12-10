@@ -3,6 +3,7 @@
 
 import type { CleTable, ResultatTable } from "./tables.ts";
 import type { ResultatRepos } from "./repos.ts";
+import type { ActionVoyage, ResultatVoyage } from "./voyage.ts";
 import { sansDegats, type ChoixCritique, type IdManoeuvre } from "./manoeuvres.ts";
 
 /** Les six états de Dragonbane, chacun lié à une caractéristique. */
@@ -92,6 +93,12 @@ export interface ResultatCompetence {
   pionId?: string | null;
   /** Jet d'un PNJ depuis sa fiche : son nom (camp affiché dans une opposition). */
   pnjNom?: string | null;
+  /** Jet lancé par le gestionnaire de voyage (éclaireur, camp, froid, chasse…). */
+  voyage?: ActionVoyage | null;
+  /** Froid raté : PS et PV perdus (rendus si la chance forcée réussit). */
+  perteVoyage?: { ps: number; pv: number } | null;
+  /** Pêche, glanage : rations à lancer sur une réussite (aussi après la chance forcée). */
+  rationsVoyage?: string | null;
 }
 
 /** L'arme d'une attaque ou d'une parade lancée depuis la fiche, de quoi lancer ensuite ses dégâts. */
@@ -183,7 +190,7 @@ export interface ResultatHorloge {
   meteo?: "degage" | "nuageux" | "pluvieux";
 }
 
-export type Resultat = ResultatCompetence | ResultatLibre | ResultatTable | ResultatPresentation | ResultatHorloge | ResultatRepos | ResultatTour;
+export type Resultat = ResultatCompetence | ResultatLibre | ResultatTable | ResultatPresentation | ResultatHorloge | ResultatRepos | ResultatTour | ResultatVoyage;
 
 /** Une ligne du journal, telle que le serveur l'envoie. */
 export interface EntreeJournal {

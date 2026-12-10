@@ -6,6 +6,7 @@ import type { TableAleatoire } from "../../shared/tables.ts";
 import type { ModeleArme } from "../../shared/fiche.ts";
 import type { Cadrage } from "../../shared/cadrage.ts";
 import type { EtatHorloge } from "../../shared/horloge.ts";
+import type { EtatVoyage } from "../../shared/voyage.ts";
 import type { PresentationPreparee } from "../../shared/presentations.ts";
 import type { ModeleSort } from "../../shared/sorts.ts";
 import type { FichePnj } from "../../shared/pnj.ts";
@@ -116,6 +117,8 @@ interface Etat {
   brouillonScene: { imageId: string; nom: string } | null;
   /** MJ : présentations préparées de la partie (onglet « Présentations »). */
   presentations: PresentationPreparee[];
+  /** MJ : gestionnaire de voyage (réglages et compte du jour). */
+  voyage: EtatVoyage | null;
   /** MJ : présentation à ouvrir dans l'onglet « Présentations » (créée depuis la bibliothèque). */
   presentationOuverte: string | null;
   reglesDistantes: RegleDistante[];
@@ -167,6 +170,7 @@ let etat: Etat = {
   scenePreparee: null,
   brouillonScene: null,
   presentations: [],
+  voyage: null,
   presentationOuverte: null,
   reglagesOuverts: false,
   gestionOuverte: false,
@@ -247,6 +251,7 @@ socket.on("cadrages", (cadrages) => modifier({ cadrages }));
 socket.on("horloge", (horloge) => modifier({ horloge }));
 socket.on("pnj", (pnj) => modifier({ pnj }));
 socket.on("presentations", (presentations) => modifier({ presentations }));
+socket.on("voyage", (voyage) => modifier({ voyage }));
 socket.on("pnj:partie", (pnjPartie) => modifier({ pnjPartie }));
 socket.on("scenes", (scenes) => {
   // Si la scène en préparation a été supprimée, on la ferme.

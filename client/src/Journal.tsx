@@ -32,6 +32,7 @@ import type { ResultatPresentation } from "../../shared/jets.ts";
 import { urlImage } from "../../shared/scenes.ts";
 import { AIDE_REPOUSSER, choixCritiques, CRITIQUES, effetManoeuvre, issueManoeuvre, manoeuvre, peutRepousser, texteEffet, type ChoixCritique } from "../../shared/manoeuvres.ts";
 import type { GainRepos as Gain, ResultatRepos } from "../../shared/repos.ts";
+import { ACTIONS_VOYAGE, type ResultatVoyage } from "../../shared/voyage.ts";
 import { estFeminin } from "../../shared/fiche.ts";
 import { nomAuteur, nomCampAffiche, nomPour } from "./noms.ts";
 
@@ -254,6 +255,44 @@ function ResultatOpposition(props: {
 }
 
 
+/** Ligne de voyage : étape de marche, camp, froid, groupe épuisé. */
+function ApercuVoyage({ r }: { r: ResultatVoyage }) {
+  const liste = (noms: string[]) => noms.join(", ");
+  if (r.sorte === "etape") {
+    return (
+      <p className="detail-jet">
+        🧭 {r.km} km {r.mode === "cheval" ? "à cheval" : "à pied"}
+        {r.raccourci && " (raccourci : distance doublée)"} · {r.kmJour} km aujourd'hui, intervalle de marche {r.intervalle}
+        {r.forcee && <span className="attention"> · marche forcée : le groupe est Épuisé</span>}
+      </p>
+    );
+  }
+  if (r.sorte === "camp") {
+    return (
+      <p className="detail-jet">
+        {r.dorment.length > 0 && <>💤 Dorment : {liste(r.dorment)}. </>}
+        {r.abrites.length > 0 && <>⛺ Sous la tente : {liste(r.abrites)}. </>}
+        {r.eveilles.length > 0 && <span className="attention">Ne dorment pas (pas de repos) : {liste(r.eveilles)}.</span>}
+      </p>
+    );
+  }
+  if (r.sorte === "froid") {
+    return (
+      <p className="detail-jet">
+        {r.resistent.length > 0 && <>Résistent : {liste(r.resistent)}. </>}
+        {r.pertes.map((p) => (
+          <span key={p.nom} className="attention">
+            {p.nom} : −{p.ps} PS, −{p.pv} PV.{" "}
+          </span>
+        ))}
+        {r.pertes.length > 0 && <span className="discret">Plus de récupération ni de guérison avant de se réchauffer.</span>}
+      </p>
+    );
+  }
+  if (r.sorte === "chance") return <p className="detail-jet">🍀 {r.texte}</p>;
+  return <p className="detail-jet">😩 Épuisés : {liste(r.noms)}.</p>;
+}
+
 /** Ligne de points rendus par un repos : « PS 3 → 7 (🎲 2 + 2) ». */
 function GainRepos({ sigle, g }: { sigle: string; g: Gain | null }) {
   if (!g) return null;
@@ -372,7 +411,7 @@ export function Entree(props: {
   // jet de VOL raté ; une seule fois, par le joueur concerné ou le MJ.
   const proposee =
     r?.type === "competence" && !r.tableLancee && !r.contreLaMort && (estMj || concerne === moiId)
-      ? tableProposee({ libelle: entree.libelle, reussi: r.reussi, demon: r.demon, arme: r.arme, sort: r.sort })
+      ? tableProposee({ libelle: entree.libelle, reussi: r.reussi, demon: r.demon, arme: r.arme, sort: r.sort, voyage: r.voyage })
       : null;
   function lancerTable() {
     if (proposee) socket.emit("jet:table", { cle: proposee, depuis: entree.id }, repondre);
@@ -412,6 +451,11 @@ export function Entree(props: {
   }
   if (armeDuJet?.cibleATerre) contexte.push(<>🎯 cible à terre{armeDuJet.supplement ? ` (+${armeDuJet.supplement})` : ""}</>);
   if (armeDuJet?.surprise) contexte.push(<>🥷 surprise : ni parade ni esquive</>);
+  // Jet du gestionnaire de voyage.
+  if (r?.type === "competence" && r.voyage) {
+    const a = ACTIONS_VOYAGE[r.voyage];
+    contexte.push(<>{a.icone} voyage : {a.nom}</>);
+  }
   // Coup au corps à corps qui touche : on peut repousser la cible (selon les bonus de FOR).
   if (r?.type === "competence" && r.reussi && armeDuJet && peutRepousser(armeDuJet)) {
     contexte.push(<span title={AIDE_REPOUSSER}>↔️ repousser possible (survol)</span>);
@@ -536,6 +580,8 @@ export function Entree(props: {
           <ApercuHorloge horloge={r.horloge} meteo={r.meteo} />
         ) : r.type === "repos" ? (
           <ApercuRepos r={r} feminin={feminin} />
+        ) : r.type === "voyage" ? (
+          <ApercuVoyage r={r} />
         ) : r.type === "tour" ? (
           <p className="detail-jet discret">Tour de magie : réussi d'office · −{r.pv} PV</p>
         ) : (

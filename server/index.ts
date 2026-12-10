@@ -36,6 +36,7 @@ import { brancherTables, envoyerTables } from "./tables.ts";
 import { brancherArmes, envoyerArmes } from "./armes.ts";
 import { brancherCadrages, envoyerCadrages } from "./cadrages.ts";
 import { brancherHorloge, envoyerHorloge } from "./horloge.ts";
+import { brancherVoyage, envoyerVoyage } from "./voyage.ts";
 import { brancherRepos } from "./repos.ts";
 import { brancherSorts, envoyerSorts } from "./sorts.ts";
 import { brancherPnj, envoyerPnj, envoyerPnjPartie } from "./pnj.ts";
@@ -257,6 +258,7 @@ io.on("connection", (socket) => {
   envoyerSorts(socket);
   envoyerCadrages(socket);
   envoyerHorloge(socket, partieId);
+  envoyerVoyage(socket, partieId);
   envoyerPnj(socket);
   envoyerPnjPartie(socket, partieId);
   envoyerPresentations(socket, partieId);
@@ -266,6 +268,7 @@ io.on("connection", (socket) => {
   brancherSorts(io, socket);
   brancherCadrages(io, socket, partieId);
   brancherHorloge(io, socket, partieId);
+  brancherVoyage(io, socket, partieId);
   brancherRepos(io, socket, partieId);
   brancherPnj(io, socket, partieId);
   brancherPresentations(io, socket, partieId);

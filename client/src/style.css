@@ -4655,7 +4655,8 @@ button.bouton-image-pion.actif {
 /* Onglet PNJ (MJ) : liste des PNJ de la partie à gauche, fiche et pions à droite ; chaque
    colonne défile seule. */
 .centre > .onglet-pnj,
-.centre > .onglet-presentations {
+.centre > .onglet-presentations,
+.centre > .onglet-voyage {
   flex: 1 1 auto;
   min-height: 0;
 }
@@ -6563,4 +6564,72 @@ button.recadrer-vignette:hover {
 .ajout-arme-pnj select {
   width: auto;
   min-width: 14rem;
+}
+
+/* Onglet « Voyage » (MJ) : blocs Marche, Le groupe, Camp et froid, Se nourrir. */
+.onglet-voyage {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+  align-content: start;
+  gap: var(--esp-5);
+  overflow-y: auto;
+  padding-right: var(--esp-3);
+}
+
+.voyage-erreur {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.bloc-voyage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+.bloc-voyage h3 {
+  margin: 0;
+}
+
+.bloc-voyage p {
+  margin: 0;
+}
+
+.ligne-voyage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+.champ-voyage {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+.groupe-voyage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.groupe-voyage li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.nom-voyageur {
+  min-width: 9rem;
+  font-weight: 600;
+}
+
+.bloc-voyage .attention,
+.detail-jet .attention {
+  color: var(--attente);
 }

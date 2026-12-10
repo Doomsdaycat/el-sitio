@@ -779,6 +779,60 @@ describe("plusieurs parties sur un même serveur", () => {
     await demander(mj.socket, "mj:horloge", { action: "intervalle", sens: -1 });
     await demander(mj.socket, "mj:horloge", { action: "periode", sens: -1 });
   });
+  it("voyage : éclaireur, marche du jour, marche forcée, groupe épuisé, froid", async () => {
+    const mj = await ouvrir(jetons.mj1);
+    const j1 = await ouvrir(jetons.joueur1);
+    const moi = (j1.recu.find((r) => r.evenement === "bienvenue")!.donnees as { moi: { id: number } }).moi.id;
+    await demander(j1.socket, "joueur:choisirNom", { nom: "Testeur" });
+    type R = { ok: boolean; erreur?: string };
+    const agir = (evenement: string, d: unknown = {}) => demander<R>(mj.socket, evenement, d);
+    assert.equal((await demander<R>(j1.socket, "mj:voyage:avancer", {})).ok, false, "réservé au MJ");
+    assert.match((await agir("mj:voyage:avancer")).erreur ?? "", /éclaireur/);
+    assert.equal((await agir("mj:voyage:reglages", { eclaireurId: moi, sansCarte: true })).ok, true);
+    assert.deepEqual(await agir("mj:voyage:avancer"), { ok: true });
+    await attendre(100);
+    const entrees = () => j1.recu.filter((r) => r.evenement === "journal:entree").map((r) => r.donnees as { libelle: string; resultat: { type: string; voyage?: string; fleauxEquipement?: string[]; sorte?: string; km?: number } });
+    const eclaireur = entrees().find((x) => x.resultat.voyage === "eclaireur")!;
+    assert.equal(eclaireur.libelle, "Survie");
+    assert.ok(eclaireur.resultat.fleauxEquipement?.includes("sans carte"));
+    const etape = entrees().find((x) => x.resultat.type === "voyage" && x.resultat.sorte === "etape")!;
+    assert.ok(etape.resultat.km === 15 || etape.resultat.km === 30);
+    await agir("mj:voyage:reglages", { sentier: true });
+    assert.deepEqual(await agir("mj:voyage:avancer"), { ok: true });
+    assert.equal((await agir("mj:voyage:epuiser")).ok, true);
+    assert.deepEqual(await agir("mj:voyage:avancer"), { ok: true });
+    assert.match((await agir("mj:voyage:avancer")).erreur ?? "", /Trois intervalles/);
+    await attendre(100);
+    type F = { joueurId: number; etats: string[]; psActuels: number; pvActuels: number };
+    const fiche = () => [...j1.recu].reverse().find((r) => r.evenement === "fiche" && (r.donnees as F).joueurId === moi)!.donnees as F;
+    assert.ok(fiche().etats.includes("epuise"), "le groupe est Épuisé");
+    assert.match((await agir("mj:voyage:epuiser")).erreur ?? "", /déjà/);
+    const psAvant = fiche().psActuels;
+    const pvAvant = fiche().pvActuels;
+    assert.deepEqual(await agir("mj:voyage:froid"), { ok: true });
+    await attendre(100);
+    const froid = entrees().find((x) => x.resultat.type === "voyage" && x.resultat.sorte === "froid")!.resultat as unknown as { resistent: string[]; pertes: { ps: number }[] };
+    assert.equal(fiche().psActuels, Math.max(0, psAvant - (froid.pertes[0]?.ps ?? 0)));
+    // Froid raté : forcer la chance ; si la nouvelle tentative réussit, PS et PV sont rendus.
+    if (froid.pertes.length > 0) {
+      const jetFroid = j1.recu
+        .filter((r) => r.evenement === "journal:entree")
+        .map((r) => r.donnees as { id: number; forceDe: number | null; resultat: { voyage?: string; reussi?: boolean } })
+        .find((x) => x.resultat.voyage === "froid" && x.forceDe === null)!;
+      assert.deepEqual(await demander(mj.socket, "jet:forcer", { id: jetFroid.id, etat: "effraye" }), { ok: true });
+      await attendre(150);
+      const tentative = j1.recu.map((r) => r.donnees as { forceDe?: number; resultat?: { reussi: boolean } }).find((x) => x?.forceDe === jetFroid.id)!;
+      if (tentative.resultat!.reussi) assert.deepEqual([fiche().psActuels, fiche().pvActuels], [psAvant, pvAvant], "pertes du froid rendues");
+      else assert.equal(fiche().psActuels, Math.max(0, psAvant - froid.pertes[0].ps));
+      await demander(j1.socket, "fiche:modifier", { joueurId: moi, modification: { champ: "etat", etat: "effraye", actif: false } });
+    }
+    assert.deepEqual(await agir("mj:voyage:nourrir", { joueurId: moi, action: "pecher", filet: true }), { ok: true });
+    // Remise en état pour les autres tests : horloge, état, PS.
+    for (let k = 0; k < 3; k++) await agir("mj:horloge", { action: "intervalle", sens: -1 });
+    await demander(j1.socket, "fiche:modifier", { joueurId: moi, modification: { champ: "etat", etat: "epuise", actif: false } });
+    await demander(j1.socket, "fiche:modifier", { joueurId: moi, modification: { champ: "ps", valeur: psAvant } });
+    await demander(j1.socket, "fiche:modifier", { joueurId: moi, modification: { champ: "pv", valeur: pvAvant } });
+  });
   it("sorts : liste importée par le MJ, sort ajouté à la fiche, lancé avec ses PV", async () => {
     const mj = await ouvrir(jetons.mj1);
     const j1 = await ouvrir(jetons.joueur1);

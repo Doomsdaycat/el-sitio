@@ -81,7 +81,8 @@ export function copierPartie(
   destination.exec("BEGIN");
   try {
     // La partie (scène montrée et combat recopiés à la fin, une fois les numéros connus).
-    const { id: _id, scene_active_id: _scene, combat: _combat, ...restePartie } = partie;
+    // Le voyage (réglages par joueur, éclaireur) ne suit pas : les numéros des joueurs changent.
+    const { id: _id, scene_active_id: _scene, combat: _combat, voyage: _voyage, ...restePartie } = partie;
     const nouvellePartie = inserer(destination, "partie", { ...restePartie, nom: options.nom, cree_le: maintenant }, cols("partie"));
 
     // Invitations (MJ et joueurs).

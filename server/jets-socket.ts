@@ -56,7 +56,8 @@ import {
 import { diffuserFiche, peutGererFiche } from "./fiches-socket.ts";
 import { enregistrerFiche, lireFiche } from "./fiches.ts";
 import { appliquerEffetManoeuvre, diffuserScenes, etatSelonPs } from "./scenes.ts";
-import { listerParticipants } from "./partie.ts";
+import { listerParticipants, type Participant } from "./partie.ts";
+import { ACTIONS_VOYAGE, type ActionVoyage } from "../shared/voyage.ts";
 import { salleJoueurs, salleMj, sallePartie } from "./salles.ts";
 import { nettoyerTexte, proteger as protegerAction, type Io, type SocketBrumeland } from "./socket.ts";
 
@@ -97,6 +98,73 @@ function progressionSiBesoin(io: Io, partieId: number, entree: EntreeJournal): v
   const apres = cocherProgression(fiche, cle);
   enregistrerFiche(partieId, apres);
   diffuserFiche(io, partieId, apres);
+}
+
+/**
+ * Jet de compétence lancé par le MJ depuis la fiche d'un personnage, pour le gestionnaire de
+ * voyage : niveau, état et équipement lus sur la fiche, faveurs et fléaux du voyage en plus.
+ * Enregistré « pour » ce joueur et envoyé à tous ; marqueur de progression comme un jet de fiche.
+ */
+export function jetDeVoyage(
+  io: Io,
+  partieId: number,
+  auteur: Participant,
+  joueurId: number,
+  action: ActionVoyage,
+  mods: { faveurs: number; fleaux: string[] },
+  rations: string | null = null,
+): { r: ResultatCompetence; id: number } {
+  const fiche = lireFiche(partieId, joueurId);
+  if (!fiche) throw new ErreurFiche("Cette fiche n'existe plus.");
+  const { libelle, valeur, etat, equipement } = preparerJetFiche(fiche, { type: "competence", id: ACTIONS_VOYAGE[action].competence });
+  const fleaux = [...equipement, ...mods.fleaux];
+  const resultat = jetCompetence({
+    valeur,
+    faveurs: Math.min(BONUS_MAX, mods.faveurs),
+    fleaux: Math.min(BONUS_MAX, fleaux.length + (etat ? 1 : 0)),
+  });
+  resultat.fleauEtat = etat;
+  if (fleaux.length > 0) resultat.fleauxEquipement = fleaux;
+  resultat.voyage = action;
+  if (rations) resultat.rationsVoyage = rations;
+  const joueur = listerParticipants(partieId).find((p) => p.id === joueurId);
+  const entree = enregistrerJet({
+    partieId,
+    auteurId: auteur.id,
+    auteurNom: auteur.nom ?? "Meneur de jeu",
+    auteurRole: auteur.role,
+    libelle,
+    secret: false,
+    resultat,
+    pourId: joueur?.nom ? joueurId : null,
+    pourNom: joueur?.nom ?? null,
+  });
+  diffuserEntree(io, partieId, entree);
+  progressionSiBesoin(io, partieId, entree);
+  return { r: resultat, id: entree.id };
+}
+
+/**
+ * Suites d'une chance forcée, branchées par d'autres modules (voyage : PS rendus, sommeil…),
+ * appelées après l'enregistrement de la nouvelle tentative.
+ */
+export const apresChanceForcee: ((io: Io, partieId: number, auteur: Participant, origine: EntreeJournal, tentative: EntreeJournal) => void)[] = [];
+
+/** Jet libre enregistré par le MJ (rations trouvées…), envoyé à tous. */
+export function jetLibreDuMj(io: Io, partieId: number, auteur: Participant, formule: string, libelle: string, pourId: number | null): void {
+  const joueur = pourId !== null ? listerParticipants(partieId).find((p) => p.id === pourId) : undefined;
+  const entree = enregistrerJet({
+    partieId,
+    auteurId: auteur.id,
+    auteurNom: auteur.nom ?? "Meneur de jeu",
+    auteurRole: auteur.role,
+    libelle,
+    secret: false,
+    resultat: jetLibre(formule),
+    pourId: joueur?.nom ? joueur.id : null,
+    pourNom: joueur?.nom ?? null,
+  });
+  diffuserEntree(io, partieId, entree);
 }
 
 /** Dernière attaque d'un monstre lancé depuis sa fiche, sans pion (le temps de la séance). */
@@ -359,6 +427,9 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       if (arme) resultat.arme = { ...arme, degatsLances: false };
       // Sort : les PV ne sont pas dépensés une seconde fois.
       if (sort) resultat.sort = { ...sort, effetLance: false, choixDragon: null };
+      // Jet de voyage : même action (incident, table de chasse proposés sur la nouvelle tentative).
+      if (origine.resultat.voyage) resultat.voyage = origine.resultat.voyage;
+      if (origine.resultat.rationsVoyage) resultat.rationsVoyage = origine.resultat.rationsVoyage;
       diffuserEntree(io, partieId, { ...origine, dejaForce: true });
       // La nouvelle tentative appartient au même personnage que le jet d'origine,
       // quelle que soit la personne qui a cliqué (le joueur ou le MJ).
@@ -382,6 +453,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
         diffuserFiche(io, partieId, avecEtat);
       }
       progressionSiBesoin(io, partieId, tentative);
+      for (const suite of apresChanceForcee) suite(io, partieId, moi(), origine, tentative);
       return { ok: true };
     }),
   );
@@ -552,7 +624,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
         const origine = Number.isInteger(id) ? trouverJet(partieId, id) : undefined;
         const r = origine?.resultat;
         if (!origine || r?.type !== "competence") return { ok: false, erreur: "Ce jet n'existe plus." };
-        if (tableProposee({ libelle: origine.libelle, reussi: r.reussi, demon: r.demon, arme: r.arme, sort: r.sort }) !== table.cle) {
+        if (tableProposee({ libelle: origine.libelle, reussi: r.reussi, demon: r.demon, arme: r.arme, sort: r.sort, voyage: r.voyage }) !== table.cle) {
           return { ok: false, erreur: "Cette table ne suit pas ce jet." };
         }
         if (r.tableLancee) return { ok: false, erreur: "Cette table est déjà lancée pour ce jet." };

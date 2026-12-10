@@ -303,6 +303,8 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
     modifie_le TEXT NOT NULL
   );
   `,
+  // Gestionnaire de voyage : réglages et compte du jour, en JSON (voir shared/voyage.ts).
+  "ALTER TABLE partie ADD COLUMN voyage TEXT",
 ];
 
 /** Nombre de migrations : la version du schéma d'une base à jour. */

@@ -140,7 +140,11 @@ export function tableProposee(jet: {
   arme?: { action: "attaque" | "parade"; competence: string } | null;
   /** Sort lancé depuis la fiche : un Démon propose l'incident magique. */
   sort?: unknown;
+  /** Jet du voyage : l'éclaireur qui échoue propose un incident ; une traque réussie, la chasse. */
+  voyage?: string | null;
 }): CleTable | null {
+  if (jet.voyage === "eclaireur" && !jet.reussi) return "incident-voyage";
+  if (jet.voyage === "chasser" && jet.reussi) return "chasse";
   if (jet.sort && jet.demon) return "incident-magique";
   if (jet.arme?.action === "attaque" && jet.demon) {
     return COMPETENCES_DISTANCE.includes(jet.arme.competence) ? "incident-distance" : "incident-melee";

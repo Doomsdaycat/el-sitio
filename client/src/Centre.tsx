@@ -1,5 +1,5 @@
 // Zone centrale : onglets « Scène », « Personnages » et, pour le MJ, « PNJ » (PNJ de la partie)
-// et « Présentations » (préparées à l'avance, montrées aux joueurs d'un clic).
+// « Présentations » (préparées à l'avance, montrées aux joueurs d'un clic) et « Voyage ».
 // Quand le MJ montre une nouvelle scène, tout le monde passe sur l'onglet Scène.
 
 import { useEffect, useRef, useState } from "react";
@@ -7,9 +7,10 @@ import { useEtat } from "./etat.ts";
 import { Fiches } from "./Fiches.tsx";
 import { OngletPnj } from "./OngletPnj.tsx";
 import { OngletPresentations } from "./OngletPresentations.tsx";
+import { OngletVoyage } from "./OngletVoyage.tsx";
 import { Scene } from "./Scene.tsx";
 
-type Onglet = "scene" | "personnages" | "pnj" | "presentations";
+type Onglet = "scene" | "personnages" | "pnj" | "presentations" | "voyage";
 
 export function Centre({ moiId, estMj }: { moiId: number; estMj: boolean }) {
   const scene = useEtat("scene");
@@ -53,11 +54,13 @@ export function Centre({ moiId, estMj }: { moiId: number; estMj: boolean }) {
         {bouton("personnages", "Personnages", false)}
         {estMj && bouton("pnj", "PNJ", false)}
         {estMj && bouton("presentations", "Présentations", false)}
+        {estMj && bouton("voyage", "Voyage", false)}
       </div>
       {onglet === "scene" && <Scene estMj={estMj} moiId={moiId} />}
       {onglet === "personnages" && <Fiches moiId={moiId} estMj={estMj} />}
       {onglet === "pnj" && estMj && <OngletPnj surAllerSurScene={() => setOnglet("scene")} />}
       {onglet === "presentations" && estMj && <OngletPresentations />}
+      {onglet === "voyage" && estMj && <OngletVoyage />}
     </section>
   );
 }
