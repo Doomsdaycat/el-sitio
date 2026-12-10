@@ -986,12 +986,48 @@ select option {
   object-fit: cover;
 }
 
-/* Médaillon modifiable : un clic pour choisir l'image ; ✕ sous le médaillon pour la retirer. */
+/* Médaillon modifiable : un clic pour choisir l'image ; avec un avatar, un clic ouvre un petit
+   menu dessous (changer, recadrer, retirer). */
 .medaillon-zone {
+  position: relative;
   display: grid;
   justify-items: center;
   align-content: start;
-  gap: var(--esp-1);
+}
+
+.menu-medaillon {
+  position: absolute;
+  top: calc(100% + var(--esp-2));
+  left: 0;
+  z-index: var(--plan-menu);
+  display: grid;
+  min-width: 11rem;
+  padding: var(--esp-2);
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-m);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 45%);
+}
+
+.menu-medaillon button {
+  padding: var(--esp-2) var(--esp-3);
+  color: var(--texte);
+  background: none;
+  border: none;
+  border-radius: var(--arrondi-s);
+  text-align: left;
+  white-space: nowrap;
+  font-weight: normal;
+  font-size: var(--texte-m);
+  text-decoration: none;
+}
+
+.menu-medaillon button:hover {
+  background: var(--bordure);
+}
+
+.menu-medaillon button.danger {
+  color: var(--erreur);
 }
 
 .medaillon.modifiable {
@@ -1011,13 +1047,9 @@ select option {
 
 .medaillon.modifiable:hover .medaillon-indice,
 .medaillon.modifiable:focus-visible .medaillon-indice,
+.medaillon.modifiable.actif .medaillon-indice,
 .medaillon.envoi .medaillon-indice {
   opacity: 1;
-}
-
-.medaillon-zone .bouton-lien,
-.medaillon-zone button.lien {
-  font-size: var(--texte-xs);
 }
 
 .fiche-qui {

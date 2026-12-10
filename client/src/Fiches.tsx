@@ -255,11 +255,27 @@ async function deposerAvatar(joueurId: number, fichier: File): Promise<Reponse> 
 
 /**
  * Médaillon de la fiche : l'avatar (image ou GIF) ou, à défaut, les initiales.
- * Qui peut modifier la fiche clique dessus pour choisir une image ; « ✕ » la retire.
+ * Qui peut modifier la fiche clique dessus : sans avatar, le choix d'une image s'ouvre ; avec un
+ * avatar, un petit menu propose de changer l'image, de la recadrer ou de la retirer.
  */
 function Medaillon(p: { fiche: Fiche; nom: string; modifiable: boolean; repondre: (r: Reponse) => void; modifier: (m: ModificationFiche) => void }) {
   const choix = useRef<HTMLInputElement>(null);
+  const zone = useRef<HTMLDivElement>(null);
   const [envoi, setEnvoi] = useState(false);
+  const [menu, setMenu] = useState(false);
+  useEffect(() => {
+    if (!menu) return;
+    const dehors = (e: PointerEvent) => {
+      if (!zone.current?.contains(e.target as Node)) setMenu(false);
+    };
+    const touche = (e: globalThis.KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    document.addEventListener("pointerdown", dehors);
+    window.addEventListener("keydown", touche);
+    return () => {
+      document.removeEventListener("pointerdown", dehors);
+      window.removeEventListener("keydown", touche);
+    };
+  }, [menu]);
   const contenu = p.fiche.avatar ? <ImageCadree id={p.fiche.avatar} className="remplit" /> : initiales(p.nom);
   if (!p.modifiable) {
     return (
@@ -277,19 +293,22 @@ function Medaillon(p: { fiche: Fiche; nom: string; modifiable: boolean; repondre
     // Juste après le dépôt : l'éditeur de cadrage s'ouvre.
     if (r.ok && r.id) recadrer(r.id);
   }
+  const avatar = p.fiche.avatar;
   return (
-    <div className="medaillon-zone">
+    <div className="medaillon-zone" ref={zone}>
       <button
         type="button"
-        className={envoi ? "medaillon modifiable envoi" : "medaillon modifiable"}
-        title={p.fiche.avatar ? "Changer l'avatar" : "Choisir un avatar (JPG, PNG, WebP ou GIF)"}
-        aria-label={p.fiche.avatar ? "Changer l'avatar" : "Choisir un avatar"}
+        className={envoi ? "medaillon modifiable envoi" : menu ? "medaillon modifiable actif" : "medaillon modifiable"}
+        title={avatar ? "Avatar : changer, recadrer ou retirer" : "Choisir un avatar (JPG, PNG, WebP ou GIF)"}
+        aria-label={avatar ? "Options de l'avatar" : "Choisir un avatar"}
+        aria-haspopup={avatar ? "menu" : undefined}
+        aria-expanded={avatar ? menu : undefined}
         disabled={envoi}
-        onClick={() => choix.current?.click()}
+        onClick={() => (avatar ? setMenu((m) => !m) : choix.current?.click())}
       >
         {contenu}
         <span className="medaillon-indice" aria-hidden="true">
-          {envoi ? "…" : "🖼"}
+          {envoi ? "…" : "🖼️"}
         </span>
       </button>
       <input
@@ -302,15 +321,40 @@ function Medaillon(p: { fiche: Fiche; nom: string; modifiable: boolean; repondre
           e.target.value = "";
         }}
       />
-      {p.fiche.avatar && (
-        <span className="actions-medaillon">
-          <button type="button" className="lien" title="Recadrer l'avatar (zoom et position)" aria-label="Recadrer l'avatar" onClick={() => recadrer(p.fiche.avatar)}>
-            ✂️
+      {avatar && menu && (
+        <div className="menu-medaillon" role="menu" aria-label="Avatar">
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenu(false);
+              choix.current?.click();
+            }}
+          >
+            🖼️ Changer l'image
           </button>
-          <BoutonConfirmer variante="lien" confirmation="Retirer ?" surConfirmer={() => p.modifier({ champ: "retirerAvatar" })}>
-            ✕
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenu(false);
+              recadrer(avatar);
+            }}
+          >
+            ✂️ Recadrer
+          </button>
+          <BoutonConfirmer
+            variante="lien"
+            classe="retirer-medaillon"
+            confirmation="Retirer l'avatar ?"
+            surConfirmer={() => {
+              setMenu(false);
+              p.modifier({ champ: "retirerAvatar" });
+            }}
+          >
+            ✕ Retirer
           </BoutonConfirmer>
-        </span>
+        </div>
       )}
     </div>
   );
