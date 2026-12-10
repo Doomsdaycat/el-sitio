@@ -6251,3 +6251,16 @@ button.recadrer-vignette:focus-visible {
 button.recadrer-vignette:hover {
   border-color: var(--accent);
 }
+
+/* Formulaire d'un PNJ : « ＋ Arme » (vide) et le choix d'une arme de la liste, sur une ligne. */
+.ajout-arme-pnj {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-4);
+}
+
+.ajout-arme-pnj select {
+  width: auto;
+  min-width: 14rem;
+}

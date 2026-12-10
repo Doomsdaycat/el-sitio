@@ -21,7 +21,7 @@ import {
   TAILLES_PION,
   type TaillePion,
 } from "../shared/carte.ts";
-import { casesDuPnj, nomDuPionPnj, PLACER_MAX } from "../shared/pnj.ts";
+import { aDesPv, casesDuPnj, nomDuPionPnj, PLACER_MAX } from "../shared/pnj.ts";
 import { diffuserPnjPartie, lirePnj, noterPnjDansPartie } from "./pnj.ts";
 import type { Reponse } from "../shared/messages.ts";
 import {
@@ -520,7 +520,7 @@ export function brancherScenes(io: Io, socket: SocketBrumeland, partieId: number
       const deja = scene.pions.filter((p) => p.pnjId === fiche.id);
       const numeros = deja.map((p) => Number(/ (\d+)$/.exec(p.nom)?.[1] ?? 1));
       const premier = deja.length === 0 ? 1 : Math.max(...numeros) + 1;
-      const numeroter = nombre > 1 || deja.length > 0 || fiche.categorie !== "champion";
+      const numeroter = nombre > 1 || deja.length > 0 || !aDesPv(fiche.categorie);
       const parLigne = Math.max(1, Math.ceil(Math.sqrt(nombre)));
       const inserer = base.prepare(
         `INSERT INTO pion (id, partie_id, scene_id, type, joueur_id, nom, couleur, taille, col, lig, cache, image, pnj_id, ps, ps_max)

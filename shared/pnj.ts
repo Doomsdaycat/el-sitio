@@ -12,7 +12,7 @@
 
 import { lireTable, ErreurTable, type LigneTable } from "./tables.ts";
 
-export type CategoriePnj = "suppot" | "champion" | "monstre";
+export type CategoriePnj = "suppot" | "champion" | "protagoniste" | "monstre";
 
 export const CATEGORIES_PNJ: { id: CategoriePnj; nom: string; pluriel: string; aide: string }[] = [
   {
@@ -22,6 +22,12 @@ export const CATEGORIES_PNJ: { id: CategoriePnj; nom: string; pluriel: string; a
     aide: "PNJ de moindre importance : meurt à 0 PS ; un groupe peut partager une carte d'initiative.",
   },
   { id: "champion", nom: "Champion", pluriel: "Champions", aide: "PNJ important : sa propre carte d'initiative, des PV et des capacités héroïques." },
+  {
+    id: "protagoniste",
+    nom: "Protagoniste",
+    pluriel: "Protagonistes",
+    aide: "PNJ neutre ou allié des personnages : comme un champion (sa propre carte d'initiative, des PV, des capacités).",
+  },
   { id: "monstre", nom: "Monstre", pluriel: "Monstres", aide: "Férocité (cartes par round) et attaques tirées au D6, toujours réussies." },
 ];
 
@@ -102,6 +108,9 @@ export const FEROCITE_MAX = 5;
 
 export class ErreurPnj extends Error {}
 
+/** Catégories qui ont des PV et leur propre carte d'initiative (champion, protagoniste). */
+export const aDesPv = (categorie: CategoriePnj): boolean => categorie === "champion" || categorie === "protagoniste";
+
 export const FORMAT_DEGATS_PNJ = /^\d{1,2}D\d{1,3}([+-]\d{1,2})?$/;
 
 export function fichePnjVide(categorie: CategoriePnj = "suppot", nom = ""): SaisiePnj {
@@ -110,7 +119,7 @@ export function fichePnjVide(categorie: CategoriePnj = "suppot", nom = ""): Sais
     categorie,
     image: null,
     ps: 10,
-    pv: categorie === "champion" ? 10 : null,
+    pv: aDesPv(categorie) ? 10 : null,
     armure: 0,
     deplacement: 10,
     bonusDegats: "",
@@ -173,7 +182,7 @@ export function lireFichePnj(brut: unknown): Omit<FichePnj, "id"> {
   if (nom === "") throw new ErreurPnj("Donne un nom au PNJ.");
   if (nom.length > NOM_PNJ_MAX) throw new ErreurPnj(`Nom « ${nom.slice(0, 20)}… » : ${NOM_PNJ_MAX} caractères au plus.`);
   const categorie = CATEGORIES_PNJ.find((c) => c.id === d.categorie)?.id;
-  if (!categorie) throw new ErreurPnj(`${nom} : catégorie suppôt, champion ou monstre.`);
+  if (!categorie) throw new ErreurPnj(`${nom} : catégorie suppôt, champion, protagoniste ou monstre.`);
   const avecNom = <T>(f: () => T): T => {
     try {
       return f();
@@ -194,7 +203,7 @@ export function lireFichePnj(brut: unknown): Omit<FichePnj, "id"> {
       categorie,
       image: typeof d.image === "string" && /^[0-9a-f]{32}$/.test(d.image) ? d.image : null,
       ps: entier(d.ps, "PS", 1, 999),
-      pv: categorie === "champion" && d.pv !== null && d.pv !== undefined && d.pv !== "" ? entier(d.pv, "PV", 0, 999) : null,
+      pv: aDesPv(categorie) && d.pv !== null && d.pv !== undefined && d.pv !== "" ? entier(d.pv, "PV", 0, 999) : null,
       armure: d.armure === undefined || d.armure === null || d.armure === "" ? 0 : entier(d.armure, "Armure", 0, 20),
       deplacement: entier(d.deplacement ?? 10, "Déplacement", 0, 99),
       bonusDegats: monstre ? "" : bonus,

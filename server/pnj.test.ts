@@ -8,6 +8,13 @@ import { ajouterEtiquette, attaqueMonstre, casesDuPnj, ErreurPnj, ficheDuPion, f
 import { lireTable } from "../shared/tables.ts";
 
 describe("Fiche de PNJ : vérification", () => {
+  it("un protagoniste (PNJ neutre ou allié) garde ses PV comme un champion", () => {
+    const f = lireFichePnj({ ...fichePnjVide("protagoniste", "Ermite"), pv: 12 });
+    assert.equal(f.categorie, "protagoniste");
+    assert.equal(f.pv, 12);
+    assert.equal(lireFichePnj({ ...fichePnjVide("suppot", "Garde"), pv: 12 }).pv, null);
+  });
+
   it("garde ce qui sert à sa catégorie", () => {
     const suppot = lireFichePnj({
       ...fichePnjVide("suppot", "  Garde  "),

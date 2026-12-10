@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Reponse } from "../../shared/messages.ts";
 import {
   ARMES_PNJ_MAX,
+  aDesPv,
   CATEGORIES_PNJ,
   ETIQUETTE_MAX,
   ETIQUETTES_MAX,
@@ -20,7 +21,8 @@ import {
 } from "../../shared/pnj.ts";
 import { ecrireTable } from "../../shared/tables.ts";
 import { COULEUR_PNJ } from "../../shared/carte.ts";
-import { AVATAR_TAILLE_MAX } from "../../shared/fiche.ts";
+import { AVATAR_TAILLE_MAX, COMPETENCES, type ModeleArme } from "../../shared/fiche.ts";
+import { groupesArmes } from "./GestionArmes.tsx";
 import { FORMATS_IMAGE, urlImage } from "../../shared/scenes.ts";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import { Chevron } from "./Chevron.tsx";
@@ -30,11 +32,21 @@ import { editerPnj, recadrer, useEtat } from "./etat.ts";
 import { ImageCadree, VignettePortrait } from "./ImageCadree.tsx";
 import { ZoneTexte } from "./ZoneTexte.tsx";
 
+/**
+ * Arme du PNJ tirée de la liste d'armes : nom, dégâts, portée et traits ; le niveau est celui de la
+ * compétence de l'arme si elle est notée dans les compétences du PNJ (« Couteaux 14 »), sinon vide.
+ */
+function armeDuModele(m: ModeleArme, competences: string) {
+  const nomCompetence = COMPETENCES.find((c) => c.id === m.competence)?.nom ?? "";
+  const trouve = nomCompetence ? new RegExp(`(?:^|,)\\s*${nomCompetence}\\s+(\\d{1,2})`, "i").exec(competences) : null;
+  return { nom: m.nom.slice(0, 30), niveau: trouve ? trouve[1] : "", degats: m.degats, portee: m.portee ?? "", traits: m.traits ?? "" };
+}
+
 /** Résumé d'une fiche sur une ligne : PS, armure, et ce qui compte selon la catégorie. */
 export function resumePnj(f: FichePnj): string {
   const morceaux = [`PS ${f.ps}`];
   if (f.armure > 0) morceaux.push(`armure ${f.armure}`);
-  if (f.categorie === "champion" && f.pv !== null) morceaux.push(`PV ${f.pv}`);
+  if (aDesPv(f.categorie) && f.pv !== null) morceaux.push(`PV ${f.pv}`);
   if (f.categorie === "monstre") morceaux.push(`Férocité ${f.ferocite}`);
   const taille = TAILLES_PNJ.find((t) => t.id === f.taille);
   if (taille && f.taille !== "normale") morceaux.push(taille.nom.toLowerCase());
@@ -290,6 +302,7 @@ function EditeurPnj(props: { id: string | null; depart: SaisiePnj; surFin: (id: 
   };
   const { categorie } = b;
   const monstre = categorie === "monstre";
+  const modelesArmes = useEtat("armes");
   useEffect(
     () => () => {
       const { b: dernier, modifie, termine } = suivi.current;
@@ -327,7 +340,7 @@ function EditeurPnj(props: { id: string | null; depart: SaisiePnj; surFin: (id: 
             className={categorie === c.id ? "choix actif" : "choix"}
             title={c.aide}
             aria-pressed={categorie === c.id}
-            onClick={() => maj({ categorie: c.id, pv: c.id === "champion" && b.pv === "" ? "10" : b.pv })}
+            onClick={() => maj({ categorie: c.id, pv: aDesPv(c.id) && b.pv === "" ? "10" : b.pv })}
           >
             {c.nom}
           </button>
@@ -346,7 +359,7 @@ function EditeurPnj(props: { id: string | null; depart: SaisiePnj; surFin: (id: 
         <Champ libelle="PS">
           <input className="champ-nombre" inputMode="numeric" value={b.ps} onChange={(e) => maj({ ps: nombre(e.target.value) })} />
         </Champ>
-        {categorie === "champion" && (
+        {aDesPv(categorie) && (
           <Champ libelle="PV">
             <input className="champ-nombre" inputMode="numeric" value={b.pv} onChange={(e) => maj({ pv: nombre(e.target.value) })} />
           </Champ>
@@ -426,13 +439,36 @@ function EditeurPnj(props: { id: string | null; depart: SaisiePnj; surFin: (id: 
             );
           })}
           {b.armes.length < ARMES_PNJ_MAX && (
-            <button
-              type="button"
-              className="secondaire"
-              onClick={() => maj({ armes: [...b.armes, { nom: "", niveau: "", degats: "", portee: "", traits: "" }] })}
-            >
-              ＋ Arme
-            </button>
+            <div className="ajout-arme-pnj">
+              <button
+                type="button"
+                className="secondaire"
+                onClick={() => maj({ armes: [...b.armes, { nom: "", niveau: "", degats: "", portee: "", traits: "" }] })}
+              >
+                ＋ Arme
+              </button>
+              {modelesArmes.length > 0 && (
+                <select
+                  value=""
+                  aria-label="Ajouter une arme de la liste"
+                  onChange={(e) => {
+                    const m = modelesArmes.find((x) => x.nom === e.target.value);
+                    if (m) maj({ armes: [...b.armes.filter((a) => a.nom.trim() !== ""), armeDuModele(m, b.competences)] });
+                  }}
+                >
+                  <option value="">📖 Arme de la liste…</option>
+                  {groupesArmes(modelesArmes).map((g) => (
+                    <optgroup key={g.groupe} label={g.groupe}>
+                      {g.armes.map((m) => (
+                        <option key={m.nom} value={m.nom}>
+                          {m.nom} · {m.degats}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -450,7 +486,7 @@ function EditeurPnj(props: { id: string | null; depart: SaisiePnj; surFin: (id: 
         </Champ>
       )}
 
-      <Champ libelle={categorie === "champion" ? "Capacités héroïques" : "Capacités et particularités"} large>
+      <Champ libelle={aDesPv(categorie) ? "Capacités héroïques" : "Capacités et particularités"} large>
         <ZoneTexte hauteur={64} value={b.capacites} onChange={(e) => maj({ capacites: e.target.value })} />
       </Champ>
       <Champ libelle="Notes (équipement, apparence, tactique…)" large>
