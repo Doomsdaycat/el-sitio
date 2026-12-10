@@ -308,6 +308,33 @@ export function etatSelonPs(
   if (r.changes > 0) diffuserScenes(io, partieId);
 }
 
+/**
+ * Effet d'une attaque spéciale posé par le MJ : à terre (un pion mort le reste) et marqueur
+ * « Agrippé ». Un personnage joueur : tous ses pions (comme ses marqueurs). Ne diffuse pas.
+ */
+export function appliquerEffetManoeuvre(
+  partieId: number,
+  cible: { joueurId: number } | { pionId: string },
+  effet: { aTerre: boolean; agrippe: boolean },
+): void {
+  const [ou, valeur] = "joueurId" in cible ? ["joueur_id = ?", cible.joueurId] : ["id = ?", cible.pionId];
+  if (effet.aTerre) {
+    base.prepare(`UPDATE pion SET etat = 'a-terre' WHERE partie_id = ? AND ${ou} AND etat = 'normal'`).run(partieId, valeur);
+  }
+  if (effet.agrippe) {
+    const pions = base.prepare(`SELECT id, marqueurs FROM pion WHERE partie_id = ? AND ${ou}`).all(partieId, valeur) as {
+      id: string;
+      marqueurs: string | null;
+    }[];
+    for (const p of pions) {
+      const marqueurs = lireMarqueurs(p.marqueurs ? JSON.parse(p.marqueurs) : []);
+      if (!marqueurs.includes("agrippe")) {
+        base.prepare("UPDATE pion SET marqueurs = ? WHERE id = ?").run(JSON.stringify(lireMarqueurs([...marqueurs, "agrippe"])), p.id);
+      }
+    }
+  }
+}
+
 /** Appelé quand un joueur choisit son nom : son pion apparaît dans les scènes immersives. */
 export function apresNouveauJoueur(io: Io, partieId: number): void {
   assurerPionsPj(partieId);

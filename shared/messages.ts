@@ -5,7 +5,7 @@ import type { TableAleatoire } from "./tables.ts";
 import type { ActionHorloge, EtatHorloge, Meteo } from "./horloge.ts";
 import type { SorteRepos } from "./repos.ts";
 import type { PresentationPreparee } from "./presentations.ts";
-import type { IdManoeuvre } from "./manoeuvres.ts";
+import type { ChoixCritique, IdManoeuvre } from "./manoeuvres.ts";
 import type { ModeleSort } from "./sorts.ts";
 import type { Cadrage } from "./cadrage.ts";
 import type { FichePnj, SaisiePnj } from "./pnj.ts";
@@ -184,7 +184,7 @@ export interface MessagesClient {
   "mort:sauver": (demande: { joueurId: number }, reponse: (r: Reponse) => void) => void;
   "jet:forcer": (demande: { id: number; etat: IdEtat }, reponse: (r: Reponse) => void) => void;
   /** Dégâts d'une attaque réussie lancée depuis la fiche ; `double` : coup critique (Dragon). */
-  "jet:degats": (demande: { id: number; double?: boolean }, reponse: (r: Reponse) => void) => void;
+  "jet:degats": (demande: { id: number; double?: boolean; critique?: ChoixCritique | null }, reponse: (r: Reponse) => void) => void;
   "fiche:modifier": (
     demande: { joueurId: number; modification: ModificationFiche },
     reponse: (r: Reponse) => void,
@@ -303,6 +303,8 @@ export interface MessagesClient {
   "combat:reaction": (d: { combattantId: string }, reponse: (r: Reponse) => void) => void;
   "combat:course": (d: { combattantId: string; course: boolean }, reponse: (r: Reponse) => void) => void;
   "mj:revelerJet": (demande: { id: number }, reponse: (r: Reponse) => void) => void;
+  /** Pose sur les pions l'effet d'une attaque spéciale résolue (id : le jet de l'attaquant). */
+  "mj:manoeuvre:appliquer": (demande: { id: number }, reponse: (r: Reponse) => void) => void;
   /** Le MJ remplace le texte d'une table aléatoire (vide = table vidée). */
   "mj:table": (demande: { cle: string; texte: string }, reponse: (r: Reponse) => void) => void;
   /** Le MJ importe un fichier de tables (JSON : liste de { cle, texte }). */

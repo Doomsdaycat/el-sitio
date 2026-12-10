@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AIDE_CONTRE_ATTAQUE, formuleDegats, peutLancerDegatsPar, type EntreeJournal } from "../../shared/jets.ts";
 import type { Reponse } from "../../shared/messages.ts";
+import { choixCritiques, CRITIQUES, type ChoixCritique } from "../../shared/manoeuvres.ts";
 import { socket } from "./connexion.ts";
 import {
   CHIFFRE_DEMON,
@@ -138,9 +139,9 @@ function BoutonsDegats({ entree, moi }: { entree: EntreeJournal; moi: Moi }) {
   const r = entree.resultat;
   if (r?.type !== "competence" || !(r.arme || r.sort?.formule)) return null;
   const sort = r.sort;
-  const lancer = (double: boolean) => {
+  const lancer = (double: boolean, critique: ChoixCritique | null = null) => {
     setEnvoye(true);
-    socket.emit("jet:degats", { id: entree.id, double }, (rep: Reponse) => {
+    socket.emit("jet:degats", critique ? { id: entree.id, critique } : { id: entree.id, double }, (rep: Reponse) => {
       if (!rep.ok) {
         setErreur(rep.erreur);
         setEnvoye(false);
@@ -170,11 +171,18 @@ function BoutonsDegats({ entree, moi }: { entree: EntreeJournal; moi: Moi }) {
             <button type="button" className={r.dragon ? "secondaire" : undefined} disabled={envoye} title={`Lancer ${formuleDegats(r.arme)}`} onClick={() => lancer(false)}>
               💥 Dégâts
             </button>
-            {r.dragon && (
-              <button type="button" disabled={envoye} title={`Coup critique : lancer ${formuleDegats(r.arme, true)} (dés de l'arme doublés)`} onClick={() => lancer(true)}>
-                💥 Dégâts ×2
-              </button>
-            )}
+            {r.dragon &&
+              choixCritiques(r.arme).map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  disabled={envoye}
+                  title={`${CRITIQUES[c].aide} Lancer ${formuleDegats(r.arme!, c === "double")}.`}
+                  onClick={() => lancer(false, c)}
+                >
+                  {CRITIQUES[c].icone} {CRITIQUES[c].nom}
+                </button>
+              ))}
           </>
         )}
       </span>

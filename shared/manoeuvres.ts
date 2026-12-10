@@ -137,3 +137,56 @@ export function issueManoeuvre(id: IdManoeuvre, reussie: boolean, attaquant: str
       return null;
   }
 }
+
+// ---------------------------------------------------------------------------
+// V2 : effets appliqués d'un clic, coup critique, repousser.
+
+/** Ce qu'une attaque spéciale fait aux pions, selon qu'elle réussit ou non (null : rien à poser). */
+export interface EffetManoeuvre {
+  cibleATerre: boolean;
+  /** Marqueur « Agrippé » sur la cible. */
+  cibleAgrippee: boolean;
+  attaquantATerre: boolean;
+}
+
+/**
+ * Renverser réussi : la cible tombe. Agripper réussi : tous deux au sol, la cible agrippée ;
+ * raté : l'attaquant tombe seul. Désarmer : l'arme tombe, rien à poser sur un pion.
+ */
+export function effetManoeuvre(id: IdManoeuvre, reussie: boolean): EffetManoeuvre | null {
+  if (id === "renverser") return reussie ? { cibleATerre: true, cibleAgrippee: false, attaquantATerre: false } : null;
+  if (id === "agripper") return { cibleATerre: reussie, cibleAgrippee: reussie, attaquantATerre: true };
+  return null;
+}
+
+/** Texte du bouton qui applique l'effet : « Y à terre », « Y agrippé, tous deux à terre »… */
+export function texteEffet(e: EffetManoeuvre, attaquant: string, cible: string): string {
+  if (e.cibleAgrippee) return `${cible} agrippé(e), tous deux à terre`;
+  if (e.cibleATerre) return `${cible} à terre`;
+  return `${attaquant} à terre`;
+}
+
+/** Les effets au choix d'un coup critique (Dragon sur une attaque). */
+export type ChoixCritique = "double" | "armure" | "attaque";
+
+export const CRITIQUES: Record<ChoixCritique, { nom: string; icone: string; aide: string }> = {
+  double: { nom: "Dégâts ×2", icone: "💥", aide: "Coup critique : dés de l'arme doublés, avant les bonus." },
+  armure: { nom: "Armure ignorée", icone: "🔓", aide: "Coup critique (arme perforante) : l'armure ne compte pas contre ce coup ; dégâts normaux." },
+  attaque: { nom: "Attaque de plus", icone: "⚔️", aide: "Coup critique : dégâts normaux, puis une attaque gratuite contre un autre ennemi." },
+};
+
+/**
+ * Effets possibles d'un coup critique avec cette arme : toujours les dégâts doublés ; ignorer
+ * l'armure avec une arme perforante ; une attaque de plus au corps à corps seulement.
+ */
+export function choixCritiques(arme: { perforante?: boolean; distance?: boolean }): ChoixCritique[] {
+  return ["double", ...(arme.perforante ? (["armure"] as const) : []), ...(!arme.distance ? (["attaque"] as const) : [])];
+}
+
+/** Rappel « Repousser » : coup au corps à corps qui fait des dégâts. */
+export const AIDE_REPOUSSER =
+  "Repousser : si ton bonus aux dégâts de FOR est supérieur ou égal à celui de la cible, tu peux la faire reculer d'une case (2 m), en plus des dégâts. Ni déplacement compté ni attaque gratuite. Pas avec les monstres.";
+
+export function peutRepousser(arme: { action: string; distance?: boolean; manoeuvre?: IdManoeuvre | null }): boolean {
+  return arme.action === "attaque" && !arme.distance && !sansDegats(arme.manoeuvre ?? null);
+}

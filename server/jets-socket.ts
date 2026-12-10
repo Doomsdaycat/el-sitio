@@ -27,6 +27,7 @@ import {
   peutForcer,
   peutForcerPar,
   peutLancerDegatsPar,
+  resoudreOpposition,
   type EntreeJournal,
   type ResultatCompetence,
   type ResultatTour,
@@ -38,7 +39,7 @@ import { estCleTable, ligneDuDe, tableProposee, type ResultatTable } from "../sh
 import { lireUneTable } from "./tables.ts";
 import { lirePnj } from "./pnj.ts";
 import { base } from "./base.ts";
-import { effetsAttaque, lireModificateurs, manoeuvre } from "../shared/manoeuvres.ts";
+import { aLeTrait, choixCritiques, CRITIQUES, effetManoeuvre, effetsAttaque, lireModificateurs, manoeuvre, type ChoixCritique } from "../shared/manoeuvres.ts";
 import { attaqueMonstre, bonusEnDes, ErreurPnj, ESQUIVE_MONSTRE, NIVEAU_PAR_DEFAUT, type FichePnj } from "../shared/pnj.ts";
 import {
   derniersJets,
@@ -46,6 +47,7 @@ import {
   majResultat,
   marquerForce,
   opposantDe,
+  dernierEssaiDe,
   revelerJet,
   trouverJet,
   viderJournal,
@@ -53,7 +55,7 @@ import {
 } from "./journal.ts";
 import { diffuserFiche, peutGererFiche } from "./fiches-socket.ts";
 import { enregistrerFiche, lireFiche } from "./fiches.ts";
-import { etatSelonPs } from "./scenes.ts";
+import { appliquerEffetManoeuvre, diffuserScenes, etatSelonPs } from "./scenes.ts";
 import { listerParticipants } from "./partie.ts";
 import { salleJoueurs, salleMj, sallePartie } from "./salles.ts";
 import { nettoyerTexte, proteger as protegerAction, type Io, type SocketBrumeland } from "./socket.ts";
@@ -404,14 +406,20 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
         };
       }
       if (attaque.secret && !attaque.revele && !estMj()) return { ok: false, erreur: "Ce jet est secret." };
-      const double = d?.double === true;
+      // Coup critique : dégâts doublés, armure ignorée (arme perforante) ou attaque de plus.
+      const critique: ChoixCritique | null =
+        d?.critique !== undefined && d.critique !== null ? d.critique : d?.double === true ? "double" : null;
       const contre = r.arme.action === "parade";
-      if (double && (!r.dragon || contre)) {
-        return { ok: false, erreur: contre ? "Une contre-attaque fait des dégâts normaux." : "Dégâts doublés seulement sur un coup critique (Dragon)." };
+      if (critique && (!r.dragon || contre)) {
+        return { ok: false, erreur: contre ? "Une contre-attaque fait des dégâts normaux." : "Coup critique seulement sur un Dragon." };
       }
+      if (critique && !choixCritiques(r.arme).includes(critique)) {
+        return { ok: false, erreur: `${CRITIQUES[critique]?.nom ?? "Cet effet"} : impossible avec cette arme.` };
+      }
+      const double = critique === "double";
 
       const resultat = jetLibre(formuleDegats(r.arme, double));
-      majResultat(partieId, id, { ...r, arme: { ...r.arme, degatsLances: true } });
+      majResultat(partieId, id, { ...r, arme: { ...r.arme, degatsLances: true, ...(critique ? { critique } : {}) } });
       const maj = trouverJet(partieId, id);
       if (maj) diffuserEntree(io, partieId, maj);
       const entree = enregistrerJet({
@@ -419,7 +427,15 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
         auteurId: attaque.auteurId,
         auteurNom: attaque.auteurNom,
         auteurRole: attaque.auteurRole,
-        libelle: nettoyerLibelle(contre ? `Contre-attaque : ${r.arme.nom}` : `Dégâts${double ? " ×2" : ""} : ${r.arme.nom}`),
+        libelle: nettoyerLibelle(
+          contre
+            ? `Contre-attaque : ${r.arme.nom}`
+            : critique === "armure"
+              ? `Dégâts, armure ignorée : ${r.arme.nom}`
+              : critique === "attaque"
+                ? `Dégâts, puis une attaque de plus : ${r.arme.nom}`
+                : `Dégâts${double ? " ×2" : ""} : ${r.arme.nom}`,
+        ),
         secret: attaque.secret && !attaque.revele,
         resultat,
         pourId: attaque.pourId,
@@ -645,7 +661,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
   socket.on(
     "jet:pnj",
     proteger((d: Parameters<MessagesClient["jet:pnj"]>[0]) => {
-      const { fiche, nom } = lirePnjDuJet(d);
+      const { fiche, nom, pionId: pionDuJet } = lirePnjDuJet(d);
       const cible = d?.cible;
       let libelle: string;
       let valeur: number;
@@ -681,6 +697,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
           faveursAuto = effets.faveurs;
           fleauxAuto = effets.fleaux;
           arme = { action: cible.type, nom: a.nom, competence: "", degats: effets.degats, bonus: bonusEnDes(fiche), degatsLances: false };
+          if (aLeTrait(a.traits, "perforant")) arme.perforante = true;
           if (mods?.manoeuvre) arme.manoeuvre = mods.manoeuvre;
           if (effets.supplement) arme.supplement = effets.supplement;
           if (mods?.cibleATerre) arme.cibleATerre = true;
@@ -698,6 +715,8 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       });
       if (fleauxAuto.length > 0) resultat.fleauxEquipement = fleauxAuto;
       if (arme) resultat.arme = arme;
+      if (pionDuJet) resultat.pionId = pionDuJet;
+      resultat.pnjNom = nom;
       try {
         enregistrerEtDiffuser(`${nom} : ${libelle}`, d?.secret === true, resultat, null, opposition);
       } catch (erreur) {
@@ -731,6 +750,48 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
         ...(repetee ? { repetee: true } : {}),
       };
       enregistrerEtDiffuser(`${nom} : attaque`, d?.secret === true, resultat, null);
+      return { ok: true };
+    }),
+  );
+
+  // Attaque spéciale résolue (renverser, agripper) : le MJ pose l'effet sur les pions d'un clic.
+  socket.on(
+    "mj:manoeuvre:appliquer",
+    proteger((d: { id: number }) => {
+      if (!estMj()) return { ok: false, erreur: "Action réservée au Meneur de jeu." };
+      const id = Number(d?.id);
+      const actif = Number.isInteger(id) ? trouverJet(partieId, id) : undefined;
+      const opposant = actif ? opposantDe(partieId, actif.id) : undefined;
+      const r = actif?.resultat;
+      if (!actif || !opposant || r?.type !== "competence" || !r.arme?.manoeuvre || opposant.ouverte) {
+        return { ok: false, erreur: "Cette attaque spéciale n'existe plus." };
+      }
+      if (r.arme.effetApplique) return { ok: false, erreur: "L'effet est déjà posé." };
+      const essaiA = dernierEssaiDe(partieId, actif.id)?.resultat;
+      const essaiO = dernierEssaiDe(partieId, opposant.id)?.resultat;
+      if (essaiA?.type !== "competence" || essaiO?.type !== "competence") return { ok: false, erreur: "L'opposition n'est pas finie." };
+      const effet = effetManoeuvre(r.arme.manoeuvre, resoudreOpposition(essaiA, essaiO, false) === "actif");
+      if (!effet) return { ok: false, erreur: "Rien à poser sur les pions pour cette attaque spéciale." };
+      const camp = (e: EntreeJournal) => {
+        const joueurId = joueurConcerne(e);
+        if (joueurId !== null) return { joueurId };
+        const pionId = e.resultat?.type === "competence" ? e.resultat.pionId : null;
+        return pionId ? { pionId } : null;
+      };
+      const cible = camp(opposant);
+      const attaquant = camp(actif);
+      if ((effet.cibleATerre || effet.cibleAgrippee) && !cible) {
+        return { ok: false, erreur: "Pion de la cible introuvable : jet lancé hors de sa fiche. Pose l'effet à la main." };
+      }
+      if (effet.attaquantATerre && !attaquant) {
+        return { ok: false, erreur: "Pion de l'attaquant introuvable : jet lancé hors de sa fiche. Pose l'effet à la main." };
+      }
+      if (cible) appliquerEffetManoeuvre(partieId, cible, { aTerre: effet.cibleATerre, agrippe: effet.cibleAgrippee });
+      if (attaquant && effet.attaquantATerre) appliquerEffetManoeuvre(partieId, attaquant, { aTerre: true, agrippe: false });
+      majResultat(partieId, actif.id, { ...r, arme: { ...r.arme, effetApplique: true } });
+      const maj = trouverJet(partieId, actif.id);
+      if (maj) diffuserEntree(io, partieId, maj);
+      diffuserScenes(io, partieId);
       return { ok: true };
     }),
   );

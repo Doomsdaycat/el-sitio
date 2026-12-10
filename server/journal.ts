@@ -116,6 +116,14 @@ export function opposantDe(partieId: number, id: number): EntreeJournal | undefi
   return ligne && versEntree(ligne);
 }
 
+/** Le dernier essai d'un jet : sa nouvelle tentative (chance forcée) s'il y en a une, sinon lui-même. */
+export function dernierEssaiDe(partieId: number, id: number): EntreeJournal | undefined {
+  const ligne = base
+    .prepare(`SELECT ${COLONNES} FROM jet WHERE partie_id = ? AND force_de = ? ORDER BY id DESC LIMIT 1`)
+    .get(partieId, id) as unknown as LigneJet | undefined;
+  return ligne ? versEntree(ligne) : trouverJet(partieId, id);
+}
+
 /** Les derniers jets, du plus ancien au plus récent. */
 export function derniersJets(partieId: number, limite = TAILLE_JOURNAL): EntreeJournal[] {
   const lignes = base

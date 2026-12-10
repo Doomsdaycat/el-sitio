@@ -718,6 +718,18 @@ describe("plusieurs parties sur un même serveur", () => {
     await attendre(100);
     const resiste = mj.recu.filter((x) => x.evenement === "journal:entree").at(-1)!.donnees as { opposeA: number };
     assert.equal(resiste.opposeA, renverser.id);
+    // Le MJ pose l'effet d'un clic : la cible tombe si le renversement réussit ; une seule fois.
+    const pose = await demander<R>(mj.socket, "mj:manoeuvre:appliquer", { id: renverser.id });
+    await attendre(100);
+    const cibleRenversee = scenes().find((x) => x.id === scene.id)!.pions.find((p) => p.id === pions[1].id)!;
+    if (pose.ok) {
+      assert.equal(cibleRenversee.etat, "a-terre");
+      assert.match((await demander<R>(mj.socket, "mj:manoeuvre:appliquer", { id: renverser.id })).erreur ?? "", /déjà posé/);
+      await demander(mj.socket, "mj:modifierPion", { id: pions[1].id, etat: "normal" });
+    } else {
+      assert.match(pose.erreur ?? "", /Rien à poser/);
+      assert.equal(cibleRenversee.etat, "normal");
+    }
     assert.match((await demander<R>(mj.socket, "jet:attaqueMonstre", { pionId: garde1.id })).erreur ?? "", /pas un monstre/);
     const titres: string[] = [];
     for (let k = 0; k < 8; k++) {

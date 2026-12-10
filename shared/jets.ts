@@ -3,7 +3,7 @@
 
 import type { CleTable, ResultatTable } from "./tables.ts";
 import type { ResultatRepos } from "./repos.ts";
-import { sansDegats, type IdManoeuvre } from "./manoeuvres.ts";
+import { sansDegats, type ChoixCritique, type IdManoeuvre } from "./manoeuvres.ts";
 
 /** Les six états de Dragonbane, chacun lié à une caractéristique. */
 export const ETATS = [
@@ -88,6 +88,10 @@ export interface ResultatCompetence {
   sort?: SortDuJet | null;
   /** Table déjà lancée depuis ce jet (incident, terreur) : le bouton ne sert qu'une fois. */
   tableLancee?: CleTable | null;
+  /** Jet d'un PNJ lancé depuis son pion : le pion (pour poser l'effet d'une attaque spéciale). */
+  pionId?: string | null;
+  /** Jet d'un PNJ depuis sa fiche : son nom (camp affiché dans une opposition). */
+  pnjNom?: string | null;
 }
 
 /** L'arme d'une attaque ou d'une parade lancée depuis la fiche, de quoi lancer ensuite ses dégâts. */
@@ -109,6 +113,14 @@ export interface ArmeDuJet {
   cibleATerre?: boolean;
   /** Attaque surprise : ni parade ni esquive. */
   surprise?: boolean;
+  /** Arme perforante (coup critique : on peut ignorer l'armure). */
+  perforante?: boolean;
+  /** Arme à distance (pas d'attaque de plus sur un coup critique, pas de repousser). */
+  distance?: boolean;
+  /** Effet du coup critique choisi en lançant les dégâts. */
+  critique?: ChoixCritique | null;
+  /** Le MJ a posé sur les pions l'effet de l'attaque spéciale (à terre, agrippé). */
+  effetApplique?: boolean;
 }
 
 /**

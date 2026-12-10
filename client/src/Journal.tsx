@@ -30,7 +30,7 @@ import { choisirCibleOpposition, montrerPresentation, useEtat } from "./etat.ts"
 import { MedaillonPnj } from "./GestionPnj.tsx";
 import type { ResultatPresentation } from "../../shared/jets.ts";
 import { urlImage } from "../../shared/scenes.ts";
-import { issueManoeuvre, manoeuvre } from "../../shared/manoeuvres.ts";
+import { AIDE_REPOUSSER, choixCritiques, CRITIQUES, effetManoeuvre, issueManoeuvre, manoeuvre, peutRepousser, texteEffet, type ChoixCritique } from "../../shared/manoeuvres.ts";
 import type { GainRepos as Gain, ResultatRepos } from "../../shared/repos.ts";
 import { estFeminin } from "../../shared/fiche.ts";
 import { nomAuteur, nomCampAffiche, nomPour } from "./noms.ts";
@@ -193,9 +193,11 @@ function ResultatOpposition(props: {
   entree: EntreeJournal;
   paire: { actif: EntreeJournal; opposant: EntreeJournal };
   journal: EntreeJournal[];
+  estMj: boolean;
 }) {
-  const { entree, paire, journal } = props;
+  const { entree, paire, journal, estMj } = props;
   const fiches = useEtat("fiches");
+  const [erreur, setErreur] = useState<string | null>(null);
   const essaiA = dernierEssai(paire.actif.id, journal);
   const essaiO = dernierEssai(paire.opposant.id, journal);
   if (!essaiA || !essaiO) return null;
@@ -223,10 +225,30 @@ function ResultatOpposition(props: {
     const speciale = rA.arme?.manoeuvre ? issueManoeuvre(rA.arme.manoeuvre, issue === "actif", majuscule(a), o) : null;
     texte = speciale ?? (issue === "actif" ? `${majuscule(a)} réussit face à ${o}.` : `${majuscule(a)} échoue face à ${o}.`);
   }
+  // Renverser, agripper : le MJ pose l'effet sur les pions d'un clic (une fois).
+  const effet = !ouverte && rA.arme?.manoeuvre ? effetManoeuvre(rA.arme.manoeuvre, issue === "actif") : null;
+  const origine = paire.actif.resultat;
+  const pose = origine?.type === "competence" && !!origine.arme?.effetApplique;
   return (
     <p className={`issue-opposition ${issue}`}>
       <span className="discret">Opposition{ouverte ? " ouverte" : ""} : </span>
       {texte}
+      {((effet && estMj && !pose) || (effet && pose) || erreur) && (
+        <span className="effet-opposition">
+      {effet && estMj && !pose && (
+        <button
+          type="button"
+          className="secondaire appliquer-effet"
+          title="Poser l'effet sur les pions (état « à terre », marqueur « Agrippé »)"
+          onClick={() => socket.emit("mj:manoeuvre:appliquer", { id: paire.actif.id }, (rep: Reponse) => !rep.ok && setErreur(rep.erreur))}
+        >
+          Appliquer : {texteEffet(effet, majuscule(a), o)}
+        </button>
+      )}
+      {effet && pose && <span className="discret">✓ Effet posé sur les pions</span>}
+      {erreur && <span className="erreur">{erreur}</span>}
+        </span>
+      )}
     </p>
   );
 }
@@ -338,8 +360,8 @@ export function Entree(props: {
 
   // Attaque réussie : ses dégâts se lancent depuis le journal (le joueur concerné ou le MJ).
   const degats = !masque && peutLancerDegatsPar(entree, moi);
-  function lancerDegats(double: boolean) {
-    socket.emit("jet:degats", { id: entree.id, double }, repondre);
+  function lancerDegats(double: boolean, critique: ChoixCritique | null = null) {
+    socket.emit("jet:degats", critique ? { id: entree.id, critique } : { id: entree.id, double }, repondre);
   }
 
   // Dragon sur un sort : reprendre ses PV (un des trois effets au choix), tant qu'aucun n'est choisi.
@@ -390,6 +412,14 @@ export function Entree(props: {
   }
   if (armeDuJet?.cibleATerre) contexte.push(<>🎯 cible à terre{armeDuJet.supplement ? ` (+${armeDuJet.supplement})` : ""}</>);
   if (armeDuJet?.surprise) contexte.push(<>🥷 surprise : ni parade ni esquive</>);
+  // Coup au corps à corps qui touche : on peut repousser la cible (selon les bonus de FOR).
+  if (r?.type === "competence" && r.reussi && armeDuJet && peutRepousser(armeDuJet)) {
+    contexte.push(<span title={AIDE_REPOUSSER}>↔️ repousser possible (survol)</span>);
+  }
+  // Coup critique choisi en lançant les dégâts.
+  if (armeDuJet?.critique && armeDuJet.critique !== "double") {
+    contexte.push(<span title={CRITIQUES[armeDuJet.critique].aide}>{CRITIQUES[armeDuJet.critique].icone} coup critique : {CRITIQUES[armeDuJet.critique].nom.toLowerCase()}</span>);
+  }
 
   const actions = (
     <>
@@ -435,16 +465,18 @@ export function Entree(props: {
           <button type="button" className="secondaire" title={`Lancer ${formuleDegats(r.arme)}`} onClick={() => lancerDegats(false)}>
             Dégâts
           </button>
-          {r.dragon && (
-            <button
-              type="button"
-              className="secondaire"
-              title={`Coup critique : lancer ${formuleDegats(r.arme, true)} (dés de l'arme doublés)`}
-              onClick={() => lancerDegats(true)}
-            >
-              Dégâts ×2
-            </button>
-          )}
+          {r.dragon &&
+            choixCritiques(r.arme).map((c) => (
+              <button
+                key={c}
+                type="button"
+                className="secondaire"
+                title={`${CRITIQUES[c].aide} Lancer ${formuleDegats(r.arme!, c === "double")}.`}
+                onClick={() => lancerDegats(false, c)}
+              >
+                {CRITIQUES[c].nom}
+              </button>
+            ))}
         </>
       )}
       {proposee && (
@@ -538,7 +570,7 @@ export function Entree(props: {
         <div className="entree-actions">{actions}</div>
       </div>
       {r?.type === "table" && <EffetTable texte={r.texte} />}
-      {paire && <ResultatOpposition entree={entree} paire={paire} journal={journal} />}
+      {paire && <ResultatOpposition entree={entree} paire={paire} journal={journal} estMj={estMj} />}
 
       {choixEtat && (
         <div className="choix-etat">

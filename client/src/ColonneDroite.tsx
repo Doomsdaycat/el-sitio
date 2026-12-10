@@ -1,6 +1,6 @@
-// Colonne de droite : un seul bloc à deux onglets, « Jets » (le journal) et « Combat »
+// Colonne de droite : un seul bloc à deux onglets, « Journal » et « Combat »
 // (l'ordre d'initiative et le dernier jet), avec la barre pour lancer les dés toujours en bas.
-// Quand un combat commence, tout le monde passe sur Combat ; quand il finit, retour sur Jets.
+// Quand un combat commence, tout le monde passe sur Combat ; quand il finit, retour sur Journal.
 
 import { useEffect, useRef, useState } from "react";
 import { estSonTour } from "../../shared/combat.ts";
@@ -24,7 +24,7 @@ export function ColonneDroite({ moiId, estMj }: { moiId: number; estMj: boolean 
     avant.current = enCombat;
   }, [enCombat]);
 
-  // Jets arrivés pendant qu'on regarde l'onglet Combat (pastille sur « Jets »).
+  // Jets arrivés pendant qu'on regarde l'onglet Combat (pastille sur « Journal »).
   const nombre = journal?.length ?? 0;
   const vus = useRef(nombre);
   if (onglet === "jets") vus.current = nombre;
@@ -43,7 +43,7 @@ export function ColonneDroite({ moiId, estMj }: { moiId: number; estMj: boolean 
           className={onglet === "jets" ? "onglet-droite actif" : "onglet-droite"}
           onClick={() => setOnglet("jets")}
         >
-          🎲 Jets
+          📜 Journal
           {nouveaux > 0 && <span className="etiquette accent">{nouveaux}</span>}
         </button>
         <button

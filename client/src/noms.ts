@@ -21,9 +21,10 @@ export function nomPour(entree: EntreeJournal, fiches: Fiche[] | null): string |
   return nomPersonnage(fiches, entree.pourId, entree.pourNom ?? "?");
 }
 
-/** Camp d'un jet dans une opposition : le personnage concerné, ou « le MJ » pour un PNJ. */
+/** Camp d'un jet dans une opposition : le personnage concerné, le PNJ, ou « le MJ ». */
 export function nomCampAffiche(entree: EntreeJournal, fiches: Fiche[] | null): string {
   const pour = nomPour(entree, fiches);
   if (pour) return pour;
+  if (entree.resultat?.type === "competence" && entree.resultat.pnjNom) return entree.resultat.pnjNom;
   return entree.auteurRole === "mj" ? "le MJ" : nomAuteur(entree, fiches);
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ficheVide, niveauCompetence, preparerJetFiche, type Arme } from "../shared/fiche.ts";
 import { formuleDegats, peutLancerDegats, type EntreeJournal, type ResultatCompetence } from "../shared/jets.ts";
-import { effetsAttaque, issueManoeuvre, lireModificateurs, manoeuvresPossibles, unDeDePlus } from "../shared/manoeuvres.ts";
+import { choixCritiques, effetManoeuvre, effetsAttaque, issueManoeuvre, peutRepousser, lireModificateurs, manoeuvresPossibles, unDeDePlus } from "../shared/manoeuvres.ts";
 
 const arme = (x: Partial<Arme>): Arme => ({
   id: "e", nom: "Épée large", competence: "epees", degats: "2D6", portee: "2", solidite: 15,
@@ -59,5 +59,29 @@ describe("attaques spéciales", () => {
   it("phrase de l'issue", () => {
     assert.equal(issueManoeuvre("renverser", true, "Klopak", "le garde"), "Klopak renverse le garde : à terre.");
     assert.equal(issueManoeuvre("agripper", false, "Klopak", "le garde"), "Klopak rate sa prise et tombe à terre.");
+  });
+});
+
+describe("attaques spéciales V2", () => {
+  it("effet posé sur les pions selon l'issue", () => {
+    assert.deepEqual(effetManoeuvre("renverser", true), { cibleATerre: true, cibleAgrippee: false, attaquantATerre: false });
+    assert.equal(effetManoeuvre("renverser", false), null);
+    assert.deepEqual(effetManoeuvre("agripper", true), { cibleATerre: true, cibleAgrippee: true, attaquantATerre: true });
+    assert.deepEqual(effetManoeuvre("agripper", false), { cibleATerre: false, cibleAgrippee: false, attaquantATerre: true });
+    assert.equal(effetManoeuvre("desarmer", true), null);
+  });
+  it("coup critique : armure ignorée avec une arme perforante, attaque de plus au corps à corps", () => {
+    assert.deepEqual(choixCritiques({}), ["double", "attaque"]);
+    assert.deepEqual(choixCritiques({ perforante: true }), ["double", "armure", "attaque"]);
+    assert.deepEqual(choixCritiques({ perforante: true, distance: true }), ["double", "armure"]);
+    const epee = preparerJetFiche({ ...ficheVide(1), armes: [arme({ traits: "Perforante, tranchante" })] }, { type: "attaque", armeId: "e" });
+    assert.equal(epee.arme?.perforante, true);
+  });
+  it("repousser : coup au corps à corps qui fait des dégâts", () => {
+    assert.equal(peutRepousser({ action: "attaque" }), true);
+    assert.equal(peutRepousser({ action: "attaque", distance: true }), false);
+    assert.equal(peutRepousser({ action: "attaque", manoeuvre: "renverser" }), false);
+    assert.equal(peutRepousser({ action: "attaque", manoeuvre: "point-faible" }), true);
+    assert.equal(peutRepousser({ action: "parade" }), false);
   });
 });

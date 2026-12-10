@@ -2,7 +2,7 @@
 // Partagé entre le serveur (qui valide et enregistre) et l'interface (qui affiche).
 
 import { ETATS, type ArmeDuJet, type IdEtat, type SortDuJet } from "./jets.ts";
-import { COMPETENCE_BAGARRE, effetsAttaque, lireModificateurs, manoeuvre, manoeuvresPossibles, type IdManoeuvre, type ModificateursAttaque } from "./manoeuvres.ts";
+import { aLeTrait, COMPETENCE_BAGARRE, effetsAttaque, lireModificateurs, manoeuvre, manoeuvresPossibles, type IdManoeuvre, type ModificateursAttaque } from "./manoeuvres.ts";
 import {
   coutSort,
   ecolePourSort,
@@ -1052,6 +1052,8 @@ export function preparerJetFiche(
         degats: effets.degats,
         bonus: a.sansBonus ? null : bonusDegats(f.caracs[c.carac]),
         degatsLances: false,
+        ...(aLeTrait(a.traits, "perforant") ? { perforante: true } : {}),
+        ...(COMPETENCES_DISTANCE.includes(c.id) ? { distance: true } : {}),
         ...(mods ? drapeaux(mods, effets.supplement) : {}),
       },
     };

@@ -308,6 +308,7 @@ button.danger {
 }
 
 .entree-actions button,
+.issue-opposition .appliquer-effet,
 .actions-pion button,
 .boutons-arme button,
 .horloge-corriger button {
@@ -886,6 +887,21 @@ select option {
   border-top: 1px dashed var(--bordure);
   font-size: var(--texte-m);
   font-weight: 700;
+}
+
+/* Sous l'issue d'une attaque spéciale : bouton « Appliquer », effet posé, message d'erreur. */
+.effet-opposition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-3);
+  margin-top: var(--esp-3);
+  font-size: var(--texte-s);
+  font-weight: 400;
+}
+
+.effet-opposition .erreur {
+  margin: 0;
 }
 
 .issue-opposition.egalite {
