@@ -62,14 +62,16 @@ export function copierPartie(
   const pions = lire("pion");
   const jets = lire("jet", "id");
   const pnjSuivis = lire("partie_pnj");
+  const presentations = lire("presentation", "ordre, rowid");
   const images = options.images
     ? (source
         .prepare(
           `SELECT * FROM image WHERE id IN (SELECT image_id FROM scene WHERE partie_id = ?)
              OR id IN (SELECT json_extract(donnees, '$.avatar') FROM personnage WHERE partie_id = ?)
-             OR id IN (SELECT image FROM pion WHERE partie_id = ?)`,
+             OR id IN (SELECT image FROM pion WHERE partie_id = ?)
+             OR id IN (SELECT json_extract(donnees, '$.image') FROM presentation WHERE partie_id = ?)`,
         )
-        .all(partieId, partieId, partieId) as Ligne[])
+        .all(partieId, partieId, partieId, partieId) as Ligne[])
     : [];
 
   const cols = (table: string) => colonnes(destination, table);
@@ -129,6 +131,9 @@ export function copierPartie(
 
     // PNJ suivis par la partie (onglet PNJ) : les fiches restent celles de la bibliothèque.
     for (const l of pnjSuivis) inserer(destination, "partie_pnj", { ...l, partie_id: nouvellePartie }, cols("partie_pnj"));
+
+    // Présentations préparées (onglet Présentations).
+    for (const p of presentations) inserer(destination, "presentation", { ...p, id: idTexte(8), partie_id: nouvellePartie }, cols("presentation"));
 
     // Scènes et pions.
     const scenesMap = new Map<string, string>();

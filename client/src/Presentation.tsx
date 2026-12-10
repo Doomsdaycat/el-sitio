@@ -1,5 +1,6 @@
 // Présentation d'un PNJ : fenêtre au centre de l'écran, chez tous, quand le MJ présente un PNJ
-// (portrait en grand, nom, phrase d'accroche). Chacun la ferme chez soi (clic à côté, ✕ ou Échap) ;
+// (portrait en grand, nom, phrase d'accroche), ou fait une présentation libre (image entière,
+// titre, texte : PresenterLibre.tsx). Chacun la ferme chez soi (clic à côté, ✕ ou Échap) ;
 // le MJ peut aussi la fermer chez tous. « Revoir » dans le journal la rouvre.
 
 import { useEffect } from "react";
@@ -31,21 +32,31 @@ export function Presentation({ estMj }: { estMj: boolean }) {
         className="presentation"
         role="dialog"
         aria-modal="true"
-        aria-label={`Présentation : ${p.nom}`}
+        aria-label={p.nom ? `Présentation : ${p.nom}` : "Présentation"}
         onClick={(e) => e.stopPropagation()}
       >
         <button type="button" className="secondaire fermer-presentation" title="Fermer (Échap)" aria-label="Fermer" onClick={fermer}>
           ✕
         </button>
-        {p.image ? (
-          <img className="portrait-presentation" src={urlImage(p.image)} alt={`Portrait de ${p.nom}`} />
+        {p.libre ? (
+          <>
+            {p.image && <img className="image-presentation" src={urlImage(p.image)} alt={p.nom} />}
+            {p.nom && <h2 className="nom-presentation">{p.nom}</h2>}
+            {p.texte && <p className="texte-presentation">{p.texte}</p>}
+          </>
         ) : (
-          <span className="portrait-presentation sans-image" aria-hidden="true">
-            {initiales(p.nom)}
-          </span>
+          <>
+            {p.image ? (
+              <img className="portrait-presentation" src={urlImage(p.image)} alt={`Portrait de ${p.nom}`} />
+            ) : (
+              <span className="portrait-presentation sans-image" aria-hidden="true">
+                {initiales(p.nom)}
+              </span>
+            )}
+            <h2 className="nom-presentation">{p.nom}</h2>
+            {p.phrase && <p className="phrase-presentation">« {p.phrase} »</p>}
+          </>
         )}
-        <h2 className="nom-presentation">{p.nom}</h2>
-        {p.phrase && <p className="phrase-presentation">« {p.phrase} »</p>}
         {estMj && (
           <div className="actions-presentation">
             <span className="discret petit">Les joueurs la ferment chez eux.</span>

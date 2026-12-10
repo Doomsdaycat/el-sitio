@@ -39,6 +39,7 @@ import { brancherHorloge, envoyerHorloge } from "./horloge.ts";
 import { brancherRepos } from "./repos.ts";
 import { brancherSorts, envoyerSorts } from "./sorts.ts";
 import { brancherPnj, envoyerPnj, envoyerPnjPartie } from "./pnj.ts";
+import { brancherPresentations, envoyerPresentations } from "./presentations.ts";
 import { salleJoueurs, salleMj, salleParticipant, sallePartie } from "./salles.ts";
 import { nettoyerTexte, proteger, type DonneesSocket, type SocketBrumeland } from "./socket.ts";
 import { lienInvitation, MODE_PARTIE } from "./liens.ts";
@@ -258,6 +259,7 @@ io.on("connection", (socket) => {
   envoyerHorloge(socket, partieId);
   envoyerPnj(socket);
   envoyerPnjPartie(socket, partieId);
+  envoyerPresentations(socket, partieId);
   brancherJets(io, socket, partieId);
   brancherTables(io, socket);
   brancherArmes(io, socket);
@@ -266,6 +268,7 @@ io.on("connection", (socket) => {
   brancherHorloge(io, socket, partieId);
   brancherRepos(io, socket, partieId);
   brancherPnj(io, socket, partieId);
+  brancherPresentations(io, socket, partieId);
   brancherFiches(io, socket, partieId);
   brancherImages(io, socket, partieId);
   brancherScenes(io, socket, partieId);

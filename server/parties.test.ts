@@ -665,6 +665,32 @@ describe("plusieurs parties sur un même serveur", () => {
     await attendre(50);
     assert.ok(j1.recu.slice(avantPresentation).some((x) => x.evenement === "presentation:fermer"));
 
+    // Présentations préparées : réservées au MJ, enregistrées, montrées d'un clic.
+    assert.equal((await demander<R>(j1.socket, "mj:presentation:creer", {})).ok, false);
+    assert.equal((await demander<R>(mj.socket, "mj:presentation:creer", { image: "inconnue" })).ok, false);
+    const creation = await demander<R>(mj.socket, "mj:presentation:creer", {});
+    assert.equal(creation.ok, true);
+    const pid = creation.id!;
+    assert.equal((await demander<R>(mj.socket, "mj:presentation:montrer", { id: pid })).ok, false, "vide : rien à montrer");
+    const lettre = "Cher ami,\r\n\r\n  rendez-vous   à minuit.\n\n\n\n\nSigné : X";
+    assert.deepEqual(await demander(mj.socket, "mj:presentation:modifier", { id: pid, titre: " Une  lettre ", texte: lettre }), { ok: true });
+    await attendre(50);
+    const preparees = mj.recu.filter((x) => x.evenement === "presentations").at(-1)!.donnees as { id: string; titre: string; texte: string }[];
+    assert.deepEqual(preparees.map((x) => [x.titre, x.texte]), [["Une lettre", "Cher ami,\n\nrendez-vous à minuit.\n\n\nSigné : X"]]);
+    assert.ok(!j1.recu.some((x) => x.evenement === "presentations"), "jamais envoyées aux joueurs");
+    // Sans image, le texte n'est pas limité.
+    const long = "a".repeat(5000);
+    assert.deepEqual(await demander(mj.socket, "mj:presentation:modifier", { id: pid, texte: long }), { ok: true });
+    const avantLibre = j1.recu.length;
+    assert.deepEqual(await demander(mj.socket, "mj:presentation:montrer", { id: pid }), { ok: true });
+    await attendre(100);
+    const libre = j1.recu.slice(avantLibre).find((x) => x.evenement === "presentation")?.donnees as { nom: string; texte: string; libre: boolean };
+    assert.deepEqual([libre.nom, libre.texte.length, libre.libre], ["Une lettre", 5000, true]);
+    const ligneLibre = j1.recu.slice(avantLibre).find((x) => x.evenement === "journal:entree")?.donnees as { libelle: string };
+    assert.equal(ligneLibre.libelle, "présente « Une lettre »");
+    assert.deepEqual(await demander(mj.socket, "mj:presentation:supprimer", { id: pid }), { ok: true });
+    assert.equal((await demander<R>(mj.socket, "mj:presentation:montrer", { id: pid })).ok, false);
+
     // Jets : attaque avec une arme (dégâts proposés), attaque monstrueuse ; refusés aux joueurs.
     const garde1 = pions[0];
     assert.equal((await demander<R>(j1.socket, "jet:pnj", { pionId: garde1.id, cible: { type: "attaque", index: 0 } })).ok, false);

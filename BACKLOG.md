@@ -9,13 +9,12 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 
 1. **Prioritaires** (ordre à choisir par Antoine) :
    - gestionnaire de voyage (choix et jets du voyage, du camp, de la chasse, du froid, de la nourriture) ;
-   - présentation libre (image et texte au choix du MJ, comme « Présenter un PNJ »).
    - attaques et effets spéciaux en combat (renversement, désarmement, etc.).
 2. Dés de lumière des torches (après chaque période de l'horloge du jour ; peut entrer dans le gestionnaire de voyage).
 3. Notes de séance par un bot Discord (projet à part, mis de côté le 10 décembre : cadrage à finir ; joueurs d'accord).
 4. Ensuite : séance test avec un cobaye, création de personnage, parcours d'accueil.
 
-Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne « Sorts : suite ». Nouveau bestiaire préparé le 10 décembre 2026 (voir CLAUDE.md).
+Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne « Sorts : suite ». Nouveau bestiaire préparé et présentations préparées faites le 10 décembre 2026 (voir CLAUDE.md).
 
 ## Outillage
 
@@ -60,5 +59,4 @@ Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne
 |---|---|---|
 | Bustes illustrés pour PNJ et joueurs | à faire | Générés avec un outil externe (Claude ne génère pas d'images), puis déposés comme avatars. |
 | Lecteur de musique synchronisé | plus tard | Antoine utilise Kenku FM pour l'instant. |
-| Présentation libre | à faire (prioritaire) | Comme « Présenter un PNJ », mais avec une image et un texte au choix du MJ (lieu, objet, lettre, illustration d'ambiance) : fenêtre au centre chez tous, ligne au journal avec « Revoir ». |
 | Présentation d'un PNJ, V2 | plus tard | La V1 est faite (8 décembre). Idées gardées, pas de V2 pour l'instant (choix d'Antoine) : son de présentation (avec le lecteur de musique), illustration à part du portrait (buste, en pied), présenter à un seul joueur, phrase d'accroche préparée sur la fiche. |

@@ -6,7 +6,7 @@ import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import type { Reponse } from "../../shared/messages.ts";
 import { FORMATS_IMAGE, IMAGE_NOM_MAX, IMAGE_TAILLE_MAX, urlImage, type ImageBibliotheque } from "../../shared/scenes.ts";
 import { jeton, socket } from "./connexion.ts";
-import { useEtat } from "./etat.ts";
+import { fermerGestion, ouvrirPresentation, useEtat } from "./etat.ts";
 
 function mega(octets: number): string {
   return `${(octets / 1024 / 1024).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`;
@@ -83,6 +83,20 @@ function CarteImage(props: {
         <span className="discret petit">{mega(image.taille)}</span>
         <button type="button" className="secondaire" onClick={surNouvelleScene}>
           Nouvelle scène
+        </button>
+        <button
+          type="button"
+          className="secondaire"
+          title="Préparer une présentation avec cette image (onglet Présentations)"
+          onClick={() =>
+            socket.emit("mj:presentation:creer", { image: image.id }, (r: Reponse) => {
+              if (!r.ok) return surErreur(r.erreur);
+              fermerGestion();
+              ouvrirPresentation(r.id ?? null);
+            })
+          }
+        >
+          🎭 Présentation
         </button>
         <BoutonConfirmer variante="lien" confirmation="Confirmer" surConfirmer={supprimer}>
           Supprimer

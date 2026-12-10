@@ -135,13 +135,20 @@ export interface ResultatLibre {
   total: number;
 }
 
-/** Le MJ présente un PNJ aux joueurs : portrait, nom et phrase d'accroche (rien de ses chiffres). */
+/**
+ * Le MJ présente un PNJ aux joueurs : portrait, nom et phrase d'accroche (rien de ses chiffres).
+ * Présentation libre (`libre`) : une image de la bibliothèque, un titre et un texte au choix du MJ
+ * (lieu, objet, lettre…) ; `nom` est alors le titre, vide s'il n'y en a pas.
+ */
 export interface ResultatPresentation {
   type: "presentation";
   nom: string;
-  /** Portrait (identifiant d'image), ou null : initiales. */
+  /** Portrait ou image de la bibliothèque (identifiant), ou null : initiales (PNJ), rien (libre). */
   image: string | null;
   phrase: string | null;
+  libre?: boolean;
+  /** Texte de la présentation libre, sur plusieurs lignes. */
+  texte?: string | null;
 }
 
 /** Longueur maximale de la phrase d'accroche d'une présentation. */

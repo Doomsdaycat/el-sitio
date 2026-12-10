@@ -4,6 +4,7 @@
 import type { TableAleatoire } from "./tables.ts";
 import type { ActionHorloge, EtatHorloge, Meteo } from "./horloge.ts";
 import type { SorteRepos } from "./repos.ts";
+import type { PresentationPreparee } from "./presentations.ts";
 import type { ModeleSort } from "./sorts.ts";
 import type { Cadrage } from "./cadrage.ts";
 import type { FichePnj, SaisiePnj } from "./pnj.ts";
@@ -108,6 +109,8 @@ export interface MessagesServeur {
   pnj: (pnj: FichePnj[]) => void;
   /** MJ : les fiches de la bibliothèque placées dans cette partie (onglet PNJ), dans l'ordre d'arrivée. */
   "pnj:partie": (ids: string[]) => void;
+  /** MJ : présentations préparées de la partie (onglet « Présentations »). */
+  presentations: (liste: PresentationPreparee[]) => void;
   /** Scène montrée à tous (ou aucune). */
   scene: (scene: Scene | null) => void;
   /** Toutes les scènes (MJ seulement). */
@@ -126,7 +129,7 @@ export interface MessagesServeur {
   /** Quelqu'un montre un endroit d'une scène (en pixels de l'image). */
   "carte:pointeur": (p: { sceneId: string; auteurId: number; auteur: string; x: number; y: number }) => void;
   /** Le MJ présente un PNJ : fenêtre au centre de l'écran (id : sa ligne du journal). */
-  presentation: (p: { id: number; nom: string; image: string | null; phrase: string | null }) => void;
+  presentation: (p: { id: number; nom: string; image: string | null; phrase: string | null; libre?: boolean; texte?: string | null }) => void;
   /** Le MJ ferme la présentation chez tous. */
   "presentation:fermer": () => void;
   /** Combat en cours (null : pas de combat). Les joueurs reçoivent une version sans secrets. */
@@ -355,6 +358,14 @@ export interface MessagesClient {
    * du pion s'il y en a un, sinon ceux de la fiche ; phrase d'accroche facultative.
    */
   "mj:presenter": (demande: { pionId?: string | null; pnjId?: string | null; phrase: string }, reponse: (r: Reponse) => void) => void;
+  "mj:presentation:creer": (demande: { image?: string | null }, reponse: (r: Reponse) => void) => void;
+  "mj:presentation:modifier": (
+    demande: { id: string; titre?: string; image?: string | null; texte?: string },
+    reponse: (r: Reponse) => void,
+  ) => void;
+  "mj:presentation:supprimer": (demande: { id: string }, reponse: (r: Reponse) => void) => void;
+  "mj:presentation:ordre": (demande: { ids: string[] }, reponse: (r: Reponse) => void) => void;
+  "mj:presentation:montrer": (demande: { id: string }, reponse: (r: Reponse) => void) => void;
   "mj:presentation:fermer": (demande: Record<string, never>, reponse: (r: Reponse) => void) => void;
   "jet:pnj": (
     d: {

@@ -22,6 +22,8 @@ import { participantParJeton } from "./partie.ts";
 import { mettreALaCorbeille } from "./sauvegardes.ts";
 import { salleMj } from "./salles.ts";
 import { diffuserScenes, scenesUtilisant } from "./scenes.ts";
+// (Import croisé avec presentations.ts : la fonction ne sert qu'après le chargement.)
+import { presentationsUtilisant } from "./presentations.ts";
 import { nettoyerTexte, proteger, type Io, type SocketBrumeland } from "./socket.ts";
 
 
@@ -199,6 +201,15 @@ export function brancherImages(io: Io, socket: SocketBrumeland, partieId: number
         return {
           ok: false,
           erreur: `Image utilisée par ${utilisee.length > 1 ? "les scènes" : "la scène"} ${liste} : supprime ou modifie d'abord ${utilisee.length > 1 ? "ces scènes" : "cette scène"}.`,
+        };
+      }
+      // Ni une image d'une présentation préparée.
+      const presentations = presentationsUtilisant(partieId, image.id);
+      if (presentations.length > 0) {
+        const liste = presentations.map((n) => `« ${n} »`).join(", ");
+        return {
+          ok: false,
+          erreur: `Image utilisée par ${presentations.length > 1 ? "les présentations" : "la présentation"} ${liste} : retire-la d'abord de l'onglet Présentations.`,
         };
       }
       // Les pions de PNJ qui la portaient redeviennent des pastilles de couleur.

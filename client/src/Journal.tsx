@@ -29,6 +29,7 @@ import { socket } from "./connexion.ts";
 import { choisirCibleOpposition, montrerPresentation, useEtat } from "./etat.ts";
 import { MedaillonPnj } from "./GestionPnj.tsx";
 import type { ResultatPresentation } from "../../shared/jets.ts";
+import { urlImage } from "../../shared/scenes.ts";
 import type { GainRepos as Gain, ResultatRepos } from "../../shared/repos.ts";
 import { estFeminin } from "../../shared/fiche.ts";
 import { nomAuteur, nomCampAffiche, nomPour } from "./noms.ts";
@@ -278,8 +279,13 @@ function ApercuHorloge({ horloge, meteo }: { horloge: number; meteo?: Meteo }) {
 function ApercuPresentation({ id, r }: { id: number; r: ResultatPresentation }) {
   return (
     <div className="apercu-presentation">
-      <MedaillonPnj nom={r.nom} image={r.image} />
+      {!r.libre ? (
+        <MedaillonPnj nom={r.nom} image={r.image} />
+      ) : (
+        r.image && <img className="vignette-presentation" src={urlImage(r.image)} alt="" loading="lazy" />
+      )}
       {r.phrase && <p className="phrase-presentation">« {r.phrase} »</p>}
+      {r.texte && <p className="texte-apercu-presentation">{r.texte}</p>}
       <button type="button" className="lien" onClick={() => montrerPresentation({ id, ...r })}>
         Revoir
       </button>

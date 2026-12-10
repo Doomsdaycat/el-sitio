@@ -6,6 +6,7 @@ import type { TableAleatoire } from "../../shared/tables.ts";
 import type { ModeleArme } from "../../shared/fiche.ts";
 import type { Cadrage } from "../../shared/cadrage.ts";
 import type { EtatHorloge } from "../../shared/horloge.ts";
+import type { PresentationPreparee } from "../../shared/presentations.ts";
 import type { ModeleSort } from "../../shared/sorts.ts";
 import type { FichePnj } from "../../shared/pnj.ts";
 import { useSyncExternalStore } from "react";
@@ -60,12 +61,14 @@ export interface Pointeur {
   y: number;
 }
 
-/** PNJ présenté par le MJ (fenêtre au centre de l'écran). */
+/** PNJ présenté par le MJ, ou présentation libre (fenêtre au centre de l'écran). */
 export interface Presentation {
   id: number;
   nom: string;
   image: string | null;
   phrase: string | null;
+  libre?: boolean;
+  texte?: string | null;
 }
 
 /** Jet en cours d'animation : il n'entre dans le journal qu'une fois les dés posés (`publie`). */
@@ -107,6 +110,10 @@ interface Etat {
   reglagesOuverts: boolean;
   /** MJ : nouvelle scène à préremplir dans « Mes scènes » (depuis la bibliothèque d'images). */
   brouillonScene: { imageId: string; nom: string } | null;
+  /** MJ : présentations préparées de la partie (onglet « Présentations »). */
+  presentations: PresentationPreparee[];
+  /** MJ : présentation à ouvrir dans l'onglet « Présentations » (créée depuis la bibliothèque). */
+  presentationOuverte: string | null;
   reglesDistantes: RegleDistante[];
   pointeurs: Pointeur[];
   /** Scène montrée à tous par le MJ. */
@@ -155,6 +162,8 @@ let etat: Etat = {
   scenes: null,
   scenePreparee: null,
   brouillonScene: null,
+  presentations: [],
+  presentationOuverte: null,
   reglagesOuverts: false,
   gestionOuverte: false,
   ongletGestion: ongletGestionMemorise(),
@@ -214,6 +223,11 @@ export function montrerPresentation(presentation: Presentation | null): void {
   modifier({ presentation });
 }
 
+/** MJ : ouvre une présentation dans l'onglet « Présentations » (null une fois ouverte). */
+export function ouvrirPresentation(id: string | null): void {
+  modifier({ presentationOuverte: id });
+}
+
 let cleRevelation = 1;
 socket.on("carte:revelation", ({ sceneId, pionId }) => {
   const cle = cleRevelation++;
@@ -228,6 +242,7 @@ socket.on("sorts", (sorts) => modifier({ sorts }));
 socket.on("cadrages", (cadrages) => modifier({ cadrages }));
 socket.on("horloge", (horloge) => modifier({ horloge }));
 socket.on("pnj", (pnj) => modifier({ pnj }));
+socket.on("presentations", (presentations) => modifier({ presentations }));
 socket.on("pnj:partie", (pnjPartie) => modifier({ pnjPartie }));
 socket.on("scenes", (scenes) => {
   // Si la scène en préparation a été supprimée, on la ferme.

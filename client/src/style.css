@@ -1253,7 +1253,7 @@ select option {
   border-color: var(--erreur);
 }
 
-/* Déplac., Bonus FOR, Bonus AGI : nom sur une ligne, valeur centrée dans la hauteur restante,
+/* Déplac. et Bonus : nom sur une ligne, valeur centrée dans la hauteur restante,
    pour que les trois valeurs soient alignées quelle que soit la largeur. */
 .carte-carac.calculee {
   grid-template-rows: auto 1fr;
@@ -1274,6 +1274,26 @@ select option {
   font-size: var(--texte-xl);
   font-weight: 700;
   padding: var(--esp-2) 0;
+}
+
+/* Bonus aux dégâts : FOR et AGI sur deux lignes, dans la même hauteur que les autres cartes. */
+.bonus-degats {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  align-self: center;
+  gap: var(--esp-1) var(--esp-3);
+}
+
+.carac-bonus {
+  color: var(--discret);
+  font-size: var(--texte-s);
+}
+
+.valeur-bonus {
+  font-size: var(--texte-l);
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 /* Déplacement modifiable : le nombre et « m » sur une seule ligne. */
@@ -4568,7 +4588,8 @@ button.bouton-image-pion.actif {
 
 /* Onglet PNJ (MJ) : liste des PNJ de la partie à gauche, fiche et pions à droite ; chaque
    colonne défile seule. */
-.centre > .onglet-pnj {
+.centre > .onglet-pnj,
+.centre > .onglet-presentations {
   flex: 1 1 auto;
   min-height: 0;
 }
@@ -5626,6 +5647,219 @@ button:hover > .chevron-depliant.petit {
   .presentation {
     animation: none;
   }
+}
+
+/* Présentation libre : l'image entière (pas recadrée) à hauteur fixe, puis le titre et le texte. */
+.image-presentation {
+  height: min(56vh, 32rem);
+  max-width: 100%;
+  border-radius: var(--arrondi-l);
+  object-fit: contain;
+}
+
+/* Texte sur plusieurs lignes (lettre, description) : lignes gardées, aligné à gauche. */
+.texte-presentation {
+  max-width: 40rem;
+  margin: 0;
+  font-size: var(--texte-l);
+  line-height: 1.5;
+  text-align: left;
+  white-space: pre-line;
+}
+
+.vignette-presentation {
+  flex: none;
+  width: 3.2rem;
+  height: 2.4rem;
+  border-radius: var(--arrondi-s);
+  object-fit: cover;
+}
+
+.vignette-presentation.sans-image {
+  display: grid;
+  place-items: center;
+  background: var(--fond);
+}
+
+.texte-apercu-presentation,
+.extrait-presentation {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  font-size: var(--texte-s);
+  white-space: normal;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* Onglet « Présentations » (MJ) : liste à gauche, présentation modifiable à droite. */
+.onglet-presentations {
+  display: grid;
+  grid-template-columns: 19rem minmax(0, 1fr);
+  gap: var(--esp-6);
+  min-height: 0;
+}
+
+.liste-presentations ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+  margin: var(--esp-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nouvelle-presentation {
+  align-self: flex-start;
+}
+
+.entree-presentation {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  border-radius: var(--arrondi-m);
+}
+
+.entree-presentation.actif,
+.entree-presentation:hover {
+  background: var(--fond);
+}
+
+button.choisir-presentation {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--esp-4);
+  min-width: 0;
+  padding: var(--esp-3) var(--esp-2);
+  border: none;
+  background: none;
+  color: var(--texte);
+  text-align: left;
+  white-space: normal;
+}
+
+.entree-presentation.actif .nom-pnj {
+  color: var(--accent);
+}
+
+button.montrer-presentation {
+  flex: none;
+  padding: var(--esp-2) var(--esp-3);
+}
+
+.editeur-presentation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: var(--esp-4);
+}
+
+.actions-editeur-presentation {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-5);
+}
+
+/* La présentation telle que les joueurs la verront, avec ses champs. */
+.apercu-editeur-presentation {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-5);
+  padding: var(--esp-6);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-l);
+  background: var(--fond);
+}
+
+.boutons-image-presentation {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-5);
+}
+
+button.ajouter-image-presentation {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-2);
+  width: 100%;
+  padding: var(--esp-7) var(--esp-6);
+  border-style: dashed;
+}
+
+input.titre-editeur-presentation {
+  box-sizing: border-box;
+  width: min(40rem, 100%);
+  color: var(--or-clair);
+  font-size: 1.5rem;
+  text-align: center;
+}
+
+.texte-editeur-presentation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  width: min(40rem, 100%);
+}
+
+.texte-editeur-presentation textarea {
+  font-size: var(--texte-l);
+  line-height: 1.5;
+}
+
+.compteur-presentation {
+  margin: 0;
+  text-align: right;
+}
+
+.choix-image-presentation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.vignettes-choix-presentation {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: var(--esp-3);
+  max-height: 18rem;
+  margin: 0;
+  padding: 0 var(--esp-2) 0 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.vignette-choix-presentation {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--bordure);
+  border-radius: var(--arrondi-m);
+  background: var(--fond);
+}
+
+.vignette-choix-presentation img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.vignette-choix-presentation:hover {
+  border-color: var(--discret);
+}
+
+.vignette-choix-presentation.choisie {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .bouton-presenter {

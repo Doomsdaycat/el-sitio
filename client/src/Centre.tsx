@@ -1,13 +1,15 @@
-// Zone centrale : onglets « Scène », « Personnages » et, pour le MJ, « PNJ » (PNJ de la partie).
+// Zone centrale : onglets « Scène », « Personnages » et, pour le MJ, « PNJ » (PNJ de la partie)
+// et « Présentations » (préparées à l'avance, montrées aux joueurs d'un clic).
 // Quand le MJ montre une nouvelle scène, tout le monde passe sur l'onglet Scène.
 
 import { useEffect, useRef, useState } from "react";
 import { useEtat } from "./etat.ts";
 import { Fiches } from "./Fiches.tsx";
 import { OngletPnj } from "./OngletPnj.tsx";
+import { OngletPresentations } from "./OngletPresentations.tsx";
 import { Scene } from "./Scene.tsx";
 
-type Onglet = "scene" | "personnages" | "pnj";
+type Onglet = "scene" | "personnages" | "pnj" | "presentations";
 
 export function Centre({ moiId, estMj }: { moiId: number; estMj: boolean }) {
   const scene = useEtat("scene");
@@ -19,6 +21,11 @@ export function Centre({ moiId, estMj }: { moiId: number; estMj: boolean }) {
   useEffect(() => {
     if (preparee) setOnglet("scene");
   }, [preparee]);
+  // MJ : présentation créée depuis la bibliothèque d'images : on passe sur son onglet.
+  const presentationOuverte = useEtat("presentationOuverte");
+  useEffect(() => {
+    if (presentationOuverte) setOnglet("presentations");
+  }, [presentationOuverte]);
 
   useEffect(() => {
     // Nouvelle scène montrée (ou scène déjà montrée à l'arrivée) : on l'affiche.
@@ -45,10 +52,12 @@ export function Centre({ moiId, estMj }: { moiId: number; estMj: boolean }) {
         {bouton("scene", "Scène", sceneMontree !== null)}
         {bouton("personnages", "Personnages", false)}
         {estMj && bouton("pnj", "PNJ", false)}
+        {estMj && bouton("presentations", "Présentations", false)}
       </div>
       {onglet === "scene" && <Scene estMj={estMj} moiId={moiId} />}
       {onglet === "personnages" && <Fiches moiId={moiId} estMj={estMj} />}
       {onglet === "pnj" && estMj && <OngletPnj surAllerSurScene={() => setOnglet("scene")} />}
+      {onglet === "presentations" && estMj && <OngletPresentations />}
     </section>
   );
 }

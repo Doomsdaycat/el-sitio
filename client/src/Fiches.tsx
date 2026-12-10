@@ -1576,13 +1576,14 @@ function FicheVue(props: {
             <span className="valeur-calculee">{dep === null ? "—" : `${dep} m`}</span>
           )}
         </div>
-        <div className="carte-carac calculee" title="Bonus aux dégâts des armes de FOR">
-          <span className="nom-jet">Bonus FOR</span>
-          <span className="valeur-calculee">{signe(bonusDegats(fiche.caracs.FOR))}</span>
-        </div>
-        <div className="carte-carac calculee" title="Bonus aux dégâts des armes d'AGI">
-          <span className="nom-jet">Bonus AGI</span>
-          <span className="valeur-calculee">{signe(bonusDegats(fiche.caracs.AGI))}</span>
+        <div className="carte-carac calculee" title="Bonus aux dégâts des armes de FOR et des armes d'AGI">
+          <span className="nom-jet">Bonus</span>
+          <span className="bonus-degats">
+            <span className="carac-bonus">FOR</span>
+            <span className="valeur-bonus">{signe(bonusDegats(fiche.caracs.FOR))}</span>
+            <span className="carac-bonus">AGI</span>
+            <span className="valeur-bonus">{signe(bonusDegats(fiche.caracs.AGI))}</span>
+          </span>
         </div>
       </section>
 

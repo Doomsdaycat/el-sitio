@@ -293,6 +293,16 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
     donnees TEXT NOT NULL
   );
   `,
+  // Présentations préparées par le MJ (onglet « Présentations ») : titre, image, texte en JSON.
+  `
+  CREATE TABLE presentation (
+    id         TEXT PRIMARY KEY,
+    partie_id  INTEGER NOT NULL REFERENCES partie(id) ON DELETE CASCADE,
+    ordre      INTEGER NOT NULL,
+    donnees    TEXT NOT NULL,
+    modifie_le TEXT NOT NULL
+  );
+  `,
 ];
 
 /** Nombre de migrations : la version du schéma d'une base à jour. */
