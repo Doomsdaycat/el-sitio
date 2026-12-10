@@ -6,7 +6,7 @@ import type { ActionHorloge, EtatHorloge, Meteo } from "./horloge.ts";
 import type { SorteRepos } from "./repos.ts";
 import type { PresentationPreparee } from "./presentations.ts";
 import type { ChoixCritique, IdManoeuvre } from "./manoeuvres.ts";
-import type { EtatVoyage } from "./voyage.ts";
+import type { EtatVoyage, SorteLumiere } from "./voyage.ts";
 import type { ModeleSort } from "./sorts.ts";
 import type { Cadrage } from "./cadrage.ts";
 import type { FichePnj, SaisiePnj } from "./pnj.ts";
@@ -328,6 +328,18 @@ export interface MessagesClient {
   /** Gestionnaire de voyage (MJ) : réglages, marche d'un intervalle, groupe épuisé, camp, froid, se nourrir. */
   "mj:voyage:reglages": (demande: Partial<EtatVoyage> & { remettreTotal?: boolean }, reponse: (r: Reponse) => void) => void;
   "mj:voyage:avancer": (demande: Record<string, never>, reponse: (r: Reponse) => void) => void;
+  /** V2 : mode voyage, suivi d'un personnage (dort, a mangé), repas du groupe, lumières. */
+  "mj:voyage:actif": (demande: { actif: boolean }, reponse: (r: Reponse) => void) => void;
+  "mj:voyage:suivi": (demande: { joueurId: number; dort?: boolean; mange?: boolean }, reponse: (r: Reponse) => void) => void;
+  "mj:voyage:repas": (demande: Record<string, never>, reponse: (r: Reponse) => void) => void;
+  "mj:voyage:lumiere": (
+    demande:
+      | { action: "ajouter"; sorte: SorteLumiere; porteur: string }
+      | { action: "basculer" | "retirer" | "lancer"; id: string },
+    reponse: (r: Reponse) => void,
+  ) => void;
+  /** Rations trouvées (jet du journal) ajoutées à la fiche : le joueur concerné ou le MJ. */
+  "voyage:rations": (demande: { id: number }, reponse: (r: Reponse) => void) => void;
   "mj:voyage:epuiser": (demande: Record<string, never>, reponse: (r: Reponse) => void) => void;
   "mj:voyage:camp": (demande: Record<string, never>, reponse: (r: Reponse) => void) => void;
   "mj:voyage:froid": (demande: Record<string, never>, reponse: (r: Reponse) => void) => void;

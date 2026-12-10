@@ -6633,3 +6633,12 @@ button.recadrer-vignette:hover {
 .detail-jet .attention {
   color: var(--attente);
 }
+
+/* Voyage V2 : suivi d'un voyageur (rations, repas, sommeil), à la suite de son équipement. */
+.suivi-voyageur {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+  margin-left: var(--esp-3);
+}

@@ -151,8 +151,18 @@ export function jetDeVoyage(
 export const apresChanceForcee: ((io: Io, partieId: number, auteur: Participant, origine: EntreeJournal, tentative: EntreeJournal) => void)[] = [];
 
 /** Jet libre enregistré par le MJ (rations trouvées…), envoyé à tous. */
-export function jetLibreDuMj(io: Io, partieId: number, auteur: Participant, formule: string, libelle: string, pourId: number | null): void {
+export function jetLibreDuMj(
+  io: Io,
+  partieId: number,
+  auteur: Participant,
+  formule: string,
+  libelle: string,
+  pourId: number | null,
+  rations = false,
+): void {
   const joueur = pourId !== null ? listerParticipants(partieId).find((p) => p.id === pourId) : undefined;
+  const resultat = jetLibre(formule);
+  if (rations && joueur?.nom) resultat.rations = { joueurId: joueur.id, ajoutees: false };
   const entree = enregistrerJet({
     partieId,
     auteurId: auteur.id,
@@ -160,7 +170,7 @@ export function jetLibreDuMj(io: Io, partieId: number, auteur: Participant, form
     auteurRole: auteur.role,
     libelle,
     secret: false,
-    resultat: jetLibre(formule),
+    resultat,
     pourId: joueur?.nom ? joueur.id : null,
     pourNom: joueur?.nom ?? null,
   });

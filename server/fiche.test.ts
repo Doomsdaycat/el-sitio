@@ -292,7 +292,10 @@ describe("Fiche F2 : inventaire et encombrement (livre, chapitre 2)", () => {
       { champ: "bourse", piece: "argent", valeur: 150 },
       { champ: "bourse", piece: "cuivre", valeur: 60 },
     );
-    assert.deepEqual(encombrement(f), { porte: 6, limite: 5, pieces: 2, auSac: 0, surcharge: true });
+    assert.deepEqual(encombrement(f), { porte: 6, limite: 5, pieces: 2, auSac: 0, rations: 0, surcharge: true });
+    // Quatre rations comptent pour un objet (arrondi au-dessus).
+    assert.equal(encombrement(modifier(f, { champ: "rations", valeur: 5 })).rations, 2);
+    assert.equal(encombrement(modifier(f, { champ: "rations", valeur: 4 })).porte, 7);
     // Ici chaque objet reçoit l'id « e1 » : on retire la tente par son vrai id, qu'on change d'abord.
     f = { ...f, inventaire: f.inventaire.map((o, i) => ({ ...o, id: `o${i}` })) };
     f = modifier(f, { champ: "retirerObjet", id: "o1" });

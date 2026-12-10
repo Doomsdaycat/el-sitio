@@ -30,6 +30,7 @@ function completer(joueurId: number, brute: FicheBrute): Fiche {
     pvMaxFixe: typeof brute.pvMaxFixe === "number" ? brute.pvMaxFixe : null,
     progression: Array.isArray(brute.progression) ? brute.progression : [],
     sacADos: brute.sacADos === true,
+    rations: typeof brute.rations === "number" ? brute.rations : 0,
     minuscules: minuscules(brute),
     // Prise ajoutée le 6 décembre 2026 : une arme saisie avant est à une main.
     armes: Array.isArray(brute.armes) ? brute.armes.map((a) => ({ ...a, mains: a.mains === 2 ? 2 : 1 })) : [],

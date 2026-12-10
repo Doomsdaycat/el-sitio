@@ -160,6 +160,7 @@ export const ECOLES_MAX = 6;
 /** Apparence et faiblesse : une phrase. */
 export const PHRASE_MAX = 200;
 export const PIECES_MAX = 99999;
+export const RATIONS_MAX = 999;
 export const MAX_FIXE_MIN = 1;
 export const MAX_FIXE_MAX = 60;
 export const DEPLACEMENT_MIN = 0;
@@ -233,6 +234,8 @@ export interface Fiche {
   sacADos: boolean;
   /** Objets minuscules (hors encombrement), souvenir compris : texte libre sur plusieurs lignes. */
   minuscules: string;
+  /** Rations de nourriture : quatre comptent pour un objet (encombrement). */
+  rations: number;
   /** Armes (F3) : 3 au plus « en main » (à portée de main, hors encombrement). */
   armes: Arme[];
   /** Armures et heaumes : une armure et un heaume portés au plus, les autres au sac. */
@@ -363,6 +366,7 @@ export function ficheVide(joueurId: number): Fiche {
     inventaire: [],
     sacADos: false,
     minuscules: "",
+    rations: 0,
     armes: [],
     protections: [],
     avatar: null,
@@ -386,16 +390,24 @@ export const valeurBourse = (b: Bourse): number => b.or * 100 + b.argent * 10 + 
 
 /**
  * Encombrement (livre, chapitre 2) : objets de l'inventaire selon leur poids, plus les pièces
- * (une ligne par centaine de pièces). Limite : moitié de la FOR arrondie au-dessus, +2 avec un sac
+ * (une ligne par centaine de pièces) et les rations (un objet pour quatre, arrondi au-dessus). Limite : moitié de la FOR arrondie au-dessus, +2 avec un sac
  * à dos, et 1 par arme, armure ou heaume rangé au sac. Les armes à portée de main, l'armure et le
  * heaume portés et les objets minuscules ne comptent pas.
  */
-export function encombrement(f: Fiche): { porte: number; limite: number; pieces: number; auSac: number; surcharge: boolean } {
+export function encombrement(f: Fiche): {
+  porte: number;
+  limite: number;
+  pieces: number;
+  auSac: number;
+  rations: number;
+  surcharge: boolean;
+} {
   const pieces = Math.floor((f.bourse.or + f.bourse.argent + f.bourse.cuivre) / 100);
   const auSac = rangesAuSac(f).length;
-  const porte = f.inventaire.reduce((total, o) => total + o.poids, 0) + pieces + auSac;
+  const rations = Math.ceil((f.rations ?? 0) / 4);
+  const porte = f.inventaire.reduce((total, o) => total + o.poids, 0) + pieces + auSac + rations;
   const limite = Math.ceil(f.caracs.FOR / 2) + (f.sacADos ? 2 : 0);
-  return { porte, limite, pieces, auSac, surcharge: porte > limite };
+  return { porte, limite, pieces, auSac, rations, surcharge: porte > limite };
 }
 
 /** Armes et protections rangées au sac : elles comptent pour 1 chacune dans l'encombrement. */
@@ -575,6 +587,7 @@ export type ModificationFiche =
   | { champ: "heroique"; id: IdHeroique; actif: boolean }
   | { champ: "apparence" | "faiblesse"; valeur: string }
   | { champ: "bourse"; piece: keyof Bourse; valeur: number }
+  | { champ: "rations"; valeur: number }
   /** null : le maximum revient à la CON (PS) ou à la VOL (PV). */
   | { champ: "psMax" | "pvMax"; valeur: number | null }
   /** Déplacement saisi à la main ; null revient au calcul (famille et AGI). */
@@ -801,6 +814,9 @@ export function appliquerModification(
       f[m.champ] = texte(m.valeur, PHRASE_MAX, m.champ === "apparence" ? "Apparence" : "Faiblesse")
         .replace(/\s+/g, " ")
         .trim();
+      break;
+    case "rations":
+      f.rations = entier(m.valeur, 0, RATIONS_MAX, "Rations");
       break;
     case "bourse": {
       if (!["or", "argent", "cuivre"].includes(m.piece)) throw new ErreurFiche("Pièce inconnue.");

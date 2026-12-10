@@ -1,12 +1,20 @@
-// Onglet « Voyage » de la zone centrale (MJ seul) : gestionnaire de voyage V1. Marche par
-// intervalles (éclaireur, distance, horloge +6 h, marche forcée), le groupe et son équipement
-// (l'inventaire étant du texte libre, le MJ coche couverture, fourrure, tente), camp, froid,
-// se nourrir. Les jets sont lancés par le serveur depuis les fiches et vont au journal.
+// Onglet « Voyage » de la zone centrale (MJ seul) : gestionnaire de voyage. Mode voyage (V2) ;
+// marche par intervalles (éclaireur, distance, horloge +6 h, marche forcée), le groupe, son
+// équipement (l'inventaire étant du texte libre, le MJ coche couverture, fourrure, tente), sa faim
+// et son sommeil (V2), camp, froid, se nourrir, repas ; sources de lumière (V2, aussi hors mode
+// voyage). Les jets sont lancés par le serveur depuis les fiches et vont au journal.
 
 import { useState } from "react";
 import type { Reponse } from "../../shared/messages.ts";
 import {
+  aMangeAujourdhui,
   equipementDe,
+  LUMIERES,
+  nomLumiere,
+  PORTEUR_MAX,
+  suiviDe,
+  VEILLE_MAX,
+  type SorteLumiere,
   INTERVALLES_MAX,
   INTERVALLES_NORMAUX,
   KM_INTERVALLE,
@@ -31,6 +39,8 @@ export function OngletVoyage() {
   const [chasseur, setChasseur] = useState<number | null>(null);
   const [filet, setFilet] = useState(false);
   const [cuisine, setCuisine] = useState(false);
+  const [sorteLumiere, setSorteLumiere] = useState<SorteLumiere>("torche");
+  const [porteur, setPorteur] = useState("");
 
   if (!voyage) return <div className="onglet-voyage">Chargement…</div>;
   const e: EtatVoyage = voyage;
@@ -44,7 +54,7 @@ export function OngletVoyage() {
     setErreur(r.ok ? null : r.erreur);
   };
   const regler = (d: Partial<EtatVoyage> & { remettreTotal?: boolean }) => socket.emit("mj:voyage:reglages", d, repondre);
-  const agir = (evenement: "mj:voyage:avancer" | "mj:voyage:epuiser" | "mj:voyage:camp" | "mj:voyage:froid") => {
+  const agir = (evenement: "mj:voyage:avancer" | "mj:voyage:epuiser" | "mj:voyage:camp" | "mj:voyage:froid" | "mj:voyage:repas") => {
     setEnvoi(true);
     socket.emit(evenement, {}, repondre);
   };
@@ -56,6 +66,15 @@ export function OngletVoyage() {
     setEnvoi(true);
     socket.emit("mj:voyage:nourrir", { joueurId, action, filet, cuisine }, repondre);
   };
+
+  const suivre = (joueurId: number, d: { dort?: boolean; mange?: boolean }) => socket.emit("mj:voyage:suivi", { joueurId, ...d }, repondre);
+  const lumiere = (action: "basculer" | "retirer" | "lancer", id: string) => socket.emit("mj:voyage:lumiere", { action, id }, repondre);
+  const allumer = () =>
+    socket.emit("mj:voyage:lumiere", { action: "ajouter", sorte: sorteLumiere, porteur }, (r: Reponse) => {
+      repondre(r);
+      if (r.ok) setPorteur("");
+    });
+  const rations = (id: number) => fiches?.find((f) => f.joueurId === id)?.rations ?? 0;
 
   const plein = e.intervallesJour >= INTERVALLES_MAX;
   const prochainForce = e.intervallesJour === INTERVALLES_NORMAUX;
@@ -74,6 +93,24 @@ export function OngletVoyage() {
     <div className="onglet-voyage defile">
       {erreur && <p className="erreur voyage-erreur">{erreur}</p>}
 
+      <section className="encadre bloc-voyage mode-voyage">
+        <div className="ligne-voyage">
+          <Bascule
+            actif={e.actif}
+            surChangement={(a) => socket.emit("mj:voyage:actif", { actif: a }, repondre)}
+            aide="Activé : marche, camp et repas proposés ; faim et sommeil du groupe suivis quand l'horloge avance. Le groupe part rassasié et reposé."
+          >
+            🧭 Mode voyage
+          </Bascule>
+          <span className="discret petit">
+            {e.actif
+              ? "Faim et sommeil suivis quand l'horloge avance : marqueurs sur les pions, dégâts annoncés au journal, à retirer à la main."
+              : "Coupé : ni faim ni sommeil suivis (en ville, à l'auberge…). Les lumières restent suivies."}
+          </span>
+        </div>
+      </section>
+
+      {e.actif && (
       <section className="encadre bloc-voyage">
         <h3>🧭 Marche</h3>
         <p className="compte-voyage">
@@ -136,7 +173,9 @@ export function OngletVoyage() {
           </div>
         )}
       </section>
+      )}
 
+      {e.actif && (
       <section className="encadre bloc-voyage">
         <h3>👥 Le groupe</h3>
         {persos.length === 0 ? (
@@ -145,6 +184,8 @@ export function OngletVoyage() {
           <ul className="groupe-voyage">
             {persos.map((p) => {
               const eq = equipementDe(e, p.id);
+              const s = suiviDe(e, p.id);
+              const mange = aMangeAujourdhui(e, p.id);
               return (
                 <li key={p.id}>
                   <span className={eq.present ? "nom-voyageur" : "nom-voyageur discret"}>{p.nom}</span>
@@ -157,14 +198,48 @@ export function OngletVoyage() {
                   <Bascule petit actif={eq.fourrure} surChangement={(a) => equiper(p.id, { fourrure: a })} aide="Couverture en fourrure : pas de fléau au camp, une faveur contre le froid.">
                     Fourrure
                   </Bascule>
+                  {eq.present && (
+                    <span className="suivi-voyageur">
+                      <span className={rations(p.id) > 0 ? "etiquette sans-cadre" : "etiquette attente"} title="Rations dans la fiche (onglet Inventaire)">
+                        🍖 {rations(p.id)}
+                      </span>
+                      <Bascule
+                        petit
+                        actif={mange}
+                        surChangement={(a) => suivre(p.id, { mange: a })}
+                        aide={`A mangé aujourd'hui (jour ${e.jour}) ; sinon, affamé au prochain matin. Coché sans ration retirée (repas offert, auberge…).`}
+                      >
+                        🍽️ A mangé
+                      </Bascule>
+                      <Bascule
+                        petit
+                        actif={s.dort}
+                        surChangement={(a) => suivre(p.id, { dort: a })}
+                        aide="Dort pendant l'intervalle en cours (un camp réussi le coche) : la veille repart de zéro quand l'horloge passe à l'intervalle suivant."
+                      >
+                        💤 Dort
+                      </Bascule>
+                      {s.affame && <span className="etiquette danger" title="Ne récupère ni PS, ni PV, ni états ; 1 dégât par jour sans manger. Un repas lève la faim.">🍖 affamé</span>}
+                      {s.veille > 0 && (
+                        <span
+                          className={s.veille > VEILLE_MAX ? "etiquette danger" : s.veille === VEILLE_MAX ? "etiquette attente" : "etiquette sans-cadre"}
+                          title={`Intervalles de suite sans dormir. Au-delà de ${VEILLE_MAX} : privé de sommeil (ni PV ni états récupérés, 1D6 PV par intervalle éveillé).`}
+                        >
+                          🥱 {s.veille > VEILLE_MAX ? "privé de sommeil" : `veille ${s.veille} / ${VEILLE_MAX}`}
+                        </span>
+                      )}
+                    </span>
+                  )}
                 </li>
               );
             })}
           </ul>
         )}
-        <p className="discret petit">L'outil ne lit pas l'inventaire : coche ce que chacun a vraiment.</p>
+        <p className="discret petit">L'outil ne lit pas l'inventaire : coche ce que chacun a vraiment. Rations : onglet Inventaire de la fiche.</p>
       </section>
+      )}
 
+      {e.actif && (
       <section className="encadre bloc-voyage">
         <h3>⛺ Camp et froid</h3>
         <div className="ligne-voyage">
@@ -195,9 +270,17 @@ export function OngletVoyage() {
           de sommeil ni de repos. Froid : SURVIE, fléau sans couverture, faveur avec une fourrure ; un échec retire 1D6 PS et 1D6 PV de la fiche.
         </p>
       </section>
+      )}
 
+      {e.actif && (
       <section className="encadre bloc-voyage">
         <h3>🍖 Se nourrir</h3>
+        <div className="ligne-voyage">
+          <button type="button" disabled={envoi} onClick={() => agir("mj:voyage:repas")}>
+            🍽️ Repas du groupe
+          </button>
+          <span className="discret">Une ration retirée de chaque fiche, une fois par jour ; lève la faim.</span>
+        </div>
         <div className="ligne-voyage">
           <label className="champ-voyage">
             Qui {choixPerso(chasseur ?? persos[0]?.id ?? null, setChasseur, "Choisir…")}
@@ -231,7 +314,62 @@ export function OngletVoyage() {
             Cuisine de campagne
           </Bascule>
         </div>
-        <p className="discret petit">Chaque activité occupe un intervalle : avance l'horloge à la main. Les rations ne sont pas ajoutées à l'inventaire.</p>
+        <p className="discret petit">Chaque activité occupe un intervalle : avance l'horloge à la main. Rations trouvées : « 🍖 Ajouter » sous le jet du journal.</p>
+      </section>
+      )}
+
+      <section className="encadre bloc-voyage">
+        <h3>🔥 Lumières</h3>
+        {e.lumieres.length === 0 ? (
+          <p className="discret">Aucune source de lumière allumée.</p>
+        ) : (
+          <ul className="groupe-voyage">
+            {e.lumieres.map((l) => (
+              <li key={l.id}>
+                <span className={l.allumee ? "nom-voyageur" : "nom-voyageur discret"}>
+                  {LUMIERES[l.sorte].icone} {nomLumiere(l)}
+                </span>
+                <span className="etiquette sans-cadre" title="Dé lancé après chaque période de 15 min : sur un 1, la flamme s'éteint.">
+                  D{LUMIERES[l.sorte].de}
+                </span>
+                {l.allumee ? (
+                  <>
+                    <button type="button" className="secondaire" onClick={() => lumiere("lancer", l.id)} title="Lancer son dé maintenant (attaque avec une torche, tension…)">
+                      🎲 Lancer
+                    </button>
+                    <button type="button" className="secondaire" onClick={() => lumiere("basculer", l.id)}>
+                      Éteindre
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span className="etiquette attente">éteinte</span>
+                    <button type="button" className="secondaire" onClick={() => lumiere("basculer", l.id)}>
+                      Rallumer
+                    </button>
+                  </>
+                )}
+                <button type="button" className="lien" aria-label={`Retirer ${nomLumiere(l)}`} title="Retirer de la liste" onClick={() => lumiere("retirer", l.id)}>
+                  ✕
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="ligne-voyage">
+          <select value={sorteLumiere} onChange={(ev) => setSorteLumiere(ev.target.value as SorteLumiere)} aria-label="Source de lumière">
+            {(Object.keys(LUMIERES) as SorteLumiere[]).map((s) => (
+              <option key={s} value={s}>
+                {LUMIERES[s].icone} {LUMIERES[s].nom} (D{LUMIERES[s].de})
+              </option>
+            ))}
+          </select>
+          <input value={porteur} onChange={(ev) => setPorteur(ev.target.value)} maxLength={PORTEUR_MAX} placeholder="Portée par (facultatif)" aria-label="Portée par" />
+          <button type="button" onClick={allumer}>
+            Allumer
+          </button>
+        </div>
+        <p className="discret petit">Le dé de chaque lumière allumée est lancé après chaque période de 15 min de l'horloge ; sur un 1, elle s'éteint (ligne au journal).</p>
       </section>
     </div>
   );

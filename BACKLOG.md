@@ -7,9 +7,8 @@ Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontair
 
 ## Ordre proposé (mis à jour le 10 décembre 2026, priorisé par Antoine)
 
-1. Voyage V2, après un essai en séance : suivi de la faim et du manque de sommeil, dés de lumière des torches après chaque période, rations comptées dans l'inventaire.
-2. Notes de séance par un bot Discord (projet à part, mis de côté le 10 décembre : cadrage à finir ; joueurs d'accord).
-3. Ensuite : séance test avec un cobaye, création de personnage, parcours d'accueil.
+1. Notes de séance par un bot Discord (projet à part, mis de côté le 10 décembre : cadrage à finir ; joueurs d'accord).
+2. Ensuite : séance test avec un cobaye, création de personnage, parcours d'accueil.
 
 Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne « Sorts : suite ». Nouveau bestiaire préparé et présentations préparées faites le 10 décembre 2026 (voir CLAUDE.md).
 

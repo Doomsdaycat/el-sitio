@@ -255,7 +255,7 @@ function ResultatOpposition(props: {
 }
 
 
-/** Ligne de voyage : étape de marche, camp, froid, groupe épuisé. */
+/** Ligne de voyage : étape de marche, camp, froid, groupe épuisé, temps qui passe, repas, lumière. */
 function ApercuVoyage({ r }: { r: ResultatVoyage }) {
   const liste = (noms: string[]) => noms.join(", ");
   if (r.sorte === "etape") {
@@ -290,6 +290,46 @@ function ApercuVoyage({ r }: { r: ResultatVoyage }) {
     );
   }
   if (r.sorte === "chance") return <p className="detail-jet">🍀 {r.texte}</p>;
+  if (r.sorte === "temps") {
+    const somme = (des: number[]) => des.reduce((a, b) => a + b, 0);
+    return (
+      <>
+        {r.faim.map((f) => (
+          <p key={`f${f.nom}`} className="detail-jet attention">
+            🍖 {f.nom} : faim, {f.jours.length} PS de dégâts à retirer ({f.jours.length > 1 ? `jours ${f.jours.join(", ")}` : `jour ${f.jours[0]}`} sans
+            manger).
+          </p>
+        ))}
+        {r.sommeil.map((s) => (
+          <p key={`s${s.nom}`} className="detail-jet attention">
+            🥱 {s.nom} : manque de sommeil, {somme(s.des)} PV à retirer (🎲 {s.des.join(" + ")} ; {s.veille} intervalles sans dormir).
+          </p>
+        ))}
+        {r.reposes.length > 0 && <p className="detail-jet">💤 Ont dormi, plus privés de sommeil : {liste(r.reposes)}.</p>}
+        {r.eteintes.map((l) => (
+          <p key={`l${l.nom}`} className="detail-jet">
+            🔥 {l.nom} s'éteint{l.minutes > 15 ? ` (après ${l.minutes >= 60 ? `${Math.floor(l.minutes / 60)} h ${String(l.minutes % 60).padStart(2, "0")}` : `${l.minutes} min`})` : ""}.
+          </p>
+        ))}
+      </>
+    );
+  }
+  if (r.sorte === "repas") {
+    return (
+      <p className="detail-jet">
+        {r.mangent.length > 0 && <>🍽️ Mangent une ration : {liste(r.mangent)}. </>}
+        {r.dejaRassasies.length > 0 && <span className="discret">Ont déjà mangé aujourd'hui : {liste(r.dejaRassasies)}. </span>}
+        {r.sansRation.length > 0 && <span className="attention">Sans ration : {liste(r.sansRation)}.</span>}
+      </p>
+    );
+  }
+  if (r.sorte === "lumiere") {
+    return (
+      <p className="detail-jet">
+        🎲 D{r.de} : {r.resultat} · {r.nom} {r.resultat === 1 ? <span className="attention">s'éteint.</span> : "reste allumée."}
+      </p>
+    );
+  }
   return <p className="detail-jet">😩 Épuisés : {liste(r.noms)}.</p>;
 }
 
@@ -530,7 +570,17 @@ export function Entree(props: {
           title={`Lancer la table « ${infosTable(proposee).nom} » (D${infosTable(proposee).faces})`}
           onClick={lancerTable}
         >
-          {proposee === "terreur" ? "Terreur" : "Incident"}
+          {proposee === "terreur" ? "Terreur" : proposee === "chasse" ? "Chasse" : "Incident"}
+        </button>
+      )}
+      {!masque && r?.type === "libre" && r.rations && !r.rations.ajoutees && (estMj || r.rations.joueurId === moiId) && (
+        <button
+          type="button"
+          className="secondaire"
+          title={`Ajouter ces ${r.total} rations à la fiche`}
+          onClick={() => socket.emit("voyage:rations", { id: entree.id }, repondre)}
+        >
+          🍖 Ajouter
         </button>
       )}
       {estMj && entree.secret && !entree.revele && (

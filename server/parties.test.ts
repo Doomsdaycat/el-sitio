@@ -787,6 +787,8 @@ describe("plusieurs parties sur un même serveur", () => {
     type R = { ok: boolean; erreur?: string };
     const agir = (evenement: string, d: unknown = {}) => demander<R>(mj.socket, evenement, d);
     assert.equal((await demander<R>(j1.socket, "mj:voyage:avancer", {})).ok, false, "réservé au MJ");
+    assert.match((await agir("mj:voyage:avancer")).erreur ?? "", /mode voyage est coupé/);
+    assert.deepEqual(await agir("mj:voyage:actif", { actif: true }), { ok: true });
     assert.match((await agir("mj:voyage:avancer")).erreur ?? "", /éclaireur/);
     assert.equal((await agir("mj:voyage:reglages", { eclaireurId: moi, sansCarte: true })).ok, true);
     assert.deepEqual(await agir("mj:voyage:avancer"), { ok: true });
@@ -814,11 +816,12 @@ describe("plusieurs parties sur un même serveur", () => {
     const froid = entrees().find((x) => x.resultat.type === "voyage" && x.resultat.sorte === "froid")!.resultat as unknown as { resistent: string[]; pertes: { ps: number }[] };
     assert.equal(fiche().psActuels, Math.max(0, psAvant - (froid.pertes[0]?.ps ?? 0)));
     // Froid raté : forcer la chance ; si la nouvelle tentative réussit, PS et PV sont rendus.
-    if (froid.pertes.length > 0) {
-      const jetFroid = j1.recu
-        .filter((r) => r.evenement === "journal:entree")
-        .map((r) => r.donnees as { id: number; forceDe: number | null; resultat: { voyage?: string; reussi?: boolean } })
-        .find((x) => x.resultat.voyage === "froid" && x.forceDe === null)!;
+    const jetFroid = j1.recu
+      .filter((r) => r.evenement === "journal:entree")
+      .map((r) => r.donnees as { id: number; forceDe: number | null; resultat: { voyage?: string; reussi?: boolean; demon?: boolean } })
+      .find((x) => x.resultat.voyage === "froid" && x.forceDe === null)!;
+    // (Sur un Démon, la chance ne se force pas.)
+    if (froid.pertes.length > 0 && !jetFroid.resultat.demon) {
       assert.deepEqual(await demander(mj.socket, "jet:forcer", { id: jetFroid.id, etat: "effraye" }), { ok: true });
       await attendre(150);
       const tentative = j1.recu.map((r) => r.donnees as { forceDe?: number; resultat?: { reussi: boolean } }).find((x) => x?.forceDe === jetFroid.id)!;
@@ -827,7 +830,41 @@ describe("plusieurs parties sur un même serveur", () => {
       await demander(j1.socket, "fiche:modifier", { joueurId: moi, modification: { champ: "etat", etat: "effraye", actif: false } });
     }
     assert.deepEqual(await agir("mj:voyage:nourrir", { joueurId: moi, action: "pecher", filet: true }), { ok: true });
-    // Remise en état pour les autres tests : horloge, état, PS.
+    await attendre(150);
+    // Rations pêchées (si la pêche a réussi) : ajoutées à la fiche d'un clic, une seule fois.
+    type FR = F & { rations: number };
+    const jetRations = j1.recu
+      .filter((r) => r.evenement === "journal:entree")
+      .map((r) => r.donnees as { id: number; resultat: { type: string; total?: number; rations?: { ajoutees: boolean } } })
+      .find((x) => x.resultat.rations);
+    if (jetRations) {
+      assert.deepEqual(await demander(j1.socket, "voyage:rations", { id: jetRations.id }), { ok: true });
+      await attendre(100);
+      assert.equal((fiche() as FR).rations, jetRations.resultat.total);
+      assert.match((await demander<R>(j1.socket, "voyage:rations", { id: jetRations.id })).erreur ?? "", /déjà/);
+    }
+    // Repas : une ration retirée, une fois par jour.
+    const modifierFiche = (modification: unknown) => demander(j1.socket, "fiche:modifier", { joueurId: moi, modification });
+    await modifierFiche({ champ: "rations", valeur: 1 });
+    assert.deepEqual(await agir("mj:voyage:suivi", { joueurId: moi, mange: false }), { ok: true });
+    assert.deepEqual(await agir("mj:voyage:repas"), { ok: true });
+    await attendre(100);
+    assert.equal((fiche() as FR).rations, 0);
+    assert.deepEqual(await agir("mj:voyage:repas"), { ok: true });
+    await attendre(100);
+    const repas = entrees().filter((x) => x.resultat.sorte === "repas").map((x) => x.resultat as unknown as { mangent: string[]; dejaRassasies: string[] });
+    assert.deepEqual([repas[0].mangent.length, repas[1].dejaRassasies.length], [1, 1]);
+    // Lumière : allumée, dé lancé à la demande.
+    assert.deepEqual(await agir("mj:voyage:lumiere", { action: "ajouter", sorte: "torche", porteur: "Testeur" }), { ok: true });
+    await attendre(100);
+    const voyage = () => [...mj.recu].reverse().find((r) => r.evenement === "voyage")!.donnees as { lumieres: { id: string }[] };
+    const torche = voyage().lumieres[0];
+    assert.deepEqual(await agir("mj:voyage:lumiere", { action: "lancer", id: torche.id }), { ok: true });
+    await attendre(100);
+    assert.ok(entrees().some((x) => x.resultat.sorte === "lumiere"));
+    // Remise en état pour les autres tests : horloge, état, PS, voyage.
+    await agir("mj:voyage:lumiere", { action: "retirer", id: torche.id });
+    await agir("mj:voyage:actif", { actif: false });
     for (let k = 0; k < 3; k++) await agir("mj:horloge", { action: "intervalle", sens: -1 });
     await demander(j1.socket, "fiche:modifier", { joueurId: moi, modification: { champ: "etat", etat: "epuise", actif: false } });
     await demander(j1.socket, "fiche:modifier", { joueurId: moi, modification: { champ: "ps", valeur: psAvant } });

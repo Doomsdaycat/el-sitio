@@ -37,6 +37,9 @@ export function envoyerHorloge(socket: SocketBrumeland, partieId: number): void 
   socket.emit("horloge", lireHorloge(partieId));
 }
 
+/** Suites d'un changement d'horloge vers l'avant (voyage : faim, sommeil, lumières). */
+export const apresHorloge: ((io: Io, socket: SocketBrumeland, partieId: number, avant: number, apres: number) => void)[] = [];
+
 /**
  * Change l'horloge (MJ) : envoyée à tous, et une ligne au journal quand un nouvel intervalle
  * commence. Renvoie la nouvelle valeur.
@@ -60,6 +63,7 @@ export function changerHorloge(io: Io, socket: SocketBrumeland, partieId: number
     });
     diffuserEntree(io, partieId, entree);
   }
+  if (apres > avant) for (const suite of apresHorloge) suite(io, socket, partieId, avant, apres);
   return apres;
 }
 

@@ -160,6 +160,8 @@ export interface ResultatLibre {
   formule: string;
   termes: TermeFormule[];
   total: number;
+  /** Rations trouvées en voyage : à ajouter à la fiche de ce personnage d'un clic. */
+  rations?: { joueurId: number; ajoutees: boolean };
 }
 
 /**

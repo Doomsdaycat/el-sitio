@@ -1,6 +1,7 @@
-// Gestionnaire de voyage (V1), d'après le résumé des règles (pages 52 à 54, 101 à 103),
-// reformulées : marche par intervalles, éclaireur, camp, froid, se nourrir en pleine nature.
-// Les réglages et le compte du jour sont gardés par partie (colonne partie.voyage).
+// Gestionnaire de voyage, d'après le résumé des règles (pages 52 à 54, 78, 101 à 103),
+// reformulées : marche par intervalles, éclaireur, camp, froid, se nourrir en pleine nature (V1) ;
+// mode voyage, faim, manque de sommeil, sources de lumière (V2). Les réglages, le compte du jour
+// et le suivi sont gardés par partie (colonne partie.voyage).
 
 import { INTERVALLES_PAR_JOUR, PERIODES_PAR_INTERVALLE } from "./horloge.ts";
 
@@ -24,7 +25,43 @@ export interface EquipementVoyage {
   fourrure: boolean;
 }
 
+/** Faim et sommeil d'un personnage (mode voyage). */
+export interface SuiviVoyageur {
+  /** Jour de l'horloge du dernier repas. */
+  mange: number;
+  affame: boolean;
+  /** Intervalles de suite sans dormir. */
+  veille: number;
+  /** Dort pendant l'intervalle en cours (camp réussi, ou coché par le MJ). */
+  dort: boolean;
+}
+
+export type SorteLumiere = "torche" | "lampe" | "lanterne" | "bougie";
+
+/** Sources de lumière : dé lancé après chaque période, sur un 1 la flamme s'éteint. */
+export const LUMIERES: Record<SorteLumiere, { nom: string; de: number; icone: string }> = {
+  torche: { nom: "Torche", de: 6, icone: "🔥" },
+  lampe: { nom: "Lampe à huile", de: 6, icone: "🪔" },
+  lanterne: { nom: "Lanterne", de: 8, icone: "🏮" },
+  bougie: { nom: "Bougie", de: 4, icone: "🕯️" },
+};
+
+export interface Lumiere {
+  id: string;
+  sorte: SorteLumiere;
+  /** Qui la porte (texte libre, peut être vide). */
+  porteur: string;
+  allumee: boolean;
+}
+
+export const LUMIERES_MAX = 12;
+export const PORTEUR_MAX = 30;
+/** Au-delà de trois intervalles de suite sans dormir : privé de sommeil (1D6 PV par intervalle). */
+export const VEILLE_MAX = 3;
+
 export interface EtatVoyage {
+  /** Mode voyage : faim et sommeil suivis, marche et camp proposés. Les lumières sont suivies toujours. */
+  actif: boolean;
   mode: ModeVoyage;
   /** Sur un sentier : pas d'éclaireur, pas de jet. */
   sentier: boolean;
@@ -43,9 +80,13 @@ export interface EtatVoyage {
   kmJour: number;
   intervallesJour: number;
   kmTotal: number;
+  /** Par joueur (clé : id du joueur). */
+  suivi: Record<string, SuiviVoyageur>;
+  lumieres: Lumiere[];
 }
 
 export const VOYAGE_VIDE: EtatVoyage = {
+  actif: false,
   mode: "pied",
   sentier: false,
   eclaireurId: null,
@@ -60,6 +101,8 @@ export const VOYAGE_VIDE: EtatVoyage = {
   kmJour: 0,
   intervallesJour: 0,
   kmTotal: 0,
+  suivi: {},
+  lumieres: [],
 };
 
 export const EQUIPEMENT_VIDE: EquipementVoyage = { present: true, couverture: false, fourrure: false };
@@ -81,7 +124,28 @@ export function lireEtatVoyage(brut: unknown): EtatVoyage {
       equipement[cle] = { present: v.present !== false, couverture: v.couverture === true, fourrure: v.fourrure === true };
     }
   }
+  const suivi: Record<string, SuiviVoyageur> = {};
+  if (b.suivi && typeof b.suivi === "object") {
+    for (const [cle, valeur] of Object.entries(b.suivi as Record<string, unknown>).slice(0, 50)) {
+      if (!/^\d+$/.test(cle) || !valeur || typeof valeur !== "object") continue;
+      const v = valeur as Record<string, unknown>;
+      suivi[cle] = { mange: entier(v.mange, 0, 9999, 1), affame: v.affame === true, veille: entier(v.veille, 0, 999, 0), dort: v.dort === true };
+    }
+  }
+  const lumieres: Lumiere[] = [];
+  if (Array.isArray(b.lumieres)) {
+    for (const l of b.lumieres.slice(0, LUMIERES_MAX) as Record<string, unknown>[]) {
+      if (!l || typeof l.id !== "string" || !/^[\w-]{1,40}$/.test(l.id) || !(String(l.sorte) in LUMIERES)) continue;
+      lumieres.push({
+        id: l.id,
+        sorte: l.sorte as SorteLumiere,
+        porteur: typeof l.porteur === "string" ? l.porteur.replace(/\s+/g, " ").trim().slice(0, PORTEUR_MAX) : "",
+        allumee: l.allumee !== false,
+      });
+    }
+  }
   return {
+    actif: b.actif === true,
     mode: b.mode === "cheval" ? "cheval" : "pied",
     sentier: b.sentier === true,
     eclaireurId: idOuNull(b.eclaireurId),
@@ -96,12 +160,25 @@ export function lireEtatVoyage(brut: unknown): EtatVoyage {
     kmJour: entier(b.kmJour, 0, 999, 0),
     intervallesJour: entier(b.intervallesJour, 0, INTERVALLES_MAX, 0),
     kmTotal: entier(b.kmTotal, 0, 999999, 0),
+    suivi,
+    lumieres,
   };
 }
 
 /** Réglages changés par le MJ (le compte du jour ne se change pas ainsi, sauf la remise à zéro du total). */
 export function changerReglages(avant: EtatVoyage, d: Record<string, unknown>): EtatVoyage {
-  const apres = lireEtatVoyage({ ...avant, ...d, jour: avant.jour, kmJour: avant.kmJour, intervallesJour: avant.intervallesJour, kmTotal: avant.kmTotal });
+  // Le suivi et les lumières ont leurs propres actions.
+  const apres = lireEtatVoyage({
+    ...avant,
+    ...d,
+    actif: avant.actif,
+    jour: avant.jour,
+    kmJour: avant.kmJour,
+    intervallesJour: avant.intervallesJour,
+    kmTotal: avant.kmTotal,
+    suivi: avant.suivi,
+    lumieres: avant.lumieres,
+  });
   if (d.remettreTotal === true) apres.kmTotal = 0;
   return apres;
 }
@@ -195,4 +272,136 @@ export type ResultatVoyage =
   | { type: "voyage"; sorte: "froid"; resistent: string[]; pertes: { nom: string; ps: number; pv: number }[] }
   | { type: "voyage"; sorte: "epuise"; noms: string[] }
   /** Après une chance forcée réussie : ce qui change (« X dort finalement »…). */
-  | { type: "voyage"; sorte: "chance"; texte: string };
+  | { type: "voyage"; sorte: "chance"; texte: string }
+  /** Le temps a passé : faim, sommeil, lumières éteintes (à retirer à la main par le MJ). */
+  | {
+      type: "voyage";
+      sorte: "temps";
+      faim: { nom: string; jours: number[] }[];
+      sommeil: { nom: string; veille: number; des: number[] }[];
+      reposes: string[];
+      eteintes: { nom: string; minutes: number }[];
+    }
+  | { type: "voyage"; sorte: "repas"; mangent: string[]; dejaRassasies: string[]; sansRation: string[] }
+  | { type: "voyage"; sorte: "lumiere"; nom: string; de: number; resultat: number };
+
+// ---------------------------------------------------------------------------
+// V2 : mode voyage, faim, sommeil, lumières
+
+/** Suivi d'un personnage ; sans suivi : il a mangé aujourd'hui et n'a pas veillé. */
+export const suiviDe = (e: EtatVoyage, joueurId: number): SuiviVoyageur =>
+  e.suivi[String(joueurId)] ?? { mange: e.jour, affame: false, veille: 0, dort: false };
+
+/**
+ * Active ou coupe le mode voyage. En l'activant, le groupe part rassasié et reposé : le compte de la
+ * faim et de la veille repart de zéro (les marqueurs déjà posés restent, le MJ les retire).
+ */
+export function activerVoyage(e: EtatVoyage, actif: boolean, horloge: number): EtatVoyage {
+  if (!actif) return { ...e, actif: false };
+  return { ...duJour(e, horloge), actif: true, suivi: {} };
+}
+
+/** Change le suivi d'un personnage à la main (MJ) : dort, a mangé aujourd'hui. */
+export function changerSuivi(e: EtatVoyage, joueurId: number, d: { dort?: unknown; mange?: unknown }): EtatVoyage {
+  const s = { ...suiviDe(e, joueurId) };
+  if (typeof d.dort === "boolean") s.dort = d.dort;
+  if (d.mange === true) {
+    s.mange = e.jour;
+    s.affame = false;
+  } else if (d.mange === false) s.mange = Math.min(s.mange, e.jour - 1);
+  return { ...e, suivi: { ...e.suivi, [String(joueurId)]: s } };
+}
+
+/** Marque les personnages qui dorment (camp réussi) pendant l'intervalle qui vient. */
+export function endormir(e: EtatVoyage, ids: number[], dort = true): EtatVoyage {
+  const suivi = { ...e.suivi };
+  for (const id of ids) suivi[String(id)] = { ...suiviDe(e, id), dort };
+  return { ...e, suivi };
+}
+
+/** Un repas : une ration, une fois par jour ; lève la faim. */
+export function manger(e: EtatVoyage, joueurId: number): EtatVoyage {
+  return changerSuivi(e, joueurId, { mange: true });
+}
+
+export const aMangeAujourdhui = (e: EtatVoyage, joueurId: number) => suiviDe(e, joueurId).mange >= e.jour;
+
+export const nomLumiere = (l: Lumiere) => `${LUMIERES[l.sorte].nom}${l.porteur ? ` de ${l.porteur}` : ""}`;
+
+/** Ce que le temps qui passe a changé (ligne du journal, marqueurs des pions). */
+export interface BilanTemps {
+  etat: EtatVoyage;
+  /** Jours sans manger : 1 dégât par jour, à retirer par le MJ. */
+  faim: { joueurId: number; nom: string; jours: number[] }[];
+  /** Privés de sommeil : 1D6 PV par intervalle de veille au-delà de trois, à retirer par le MJ. */
+  sommeil: { joueurId: number; nom: string; veille: number; des: number[] }[];
+  /** Réveillés après avoir dormi : plus privés de sommeil. */
+  reposes: { joueurId: number; nom: string }[];
+  /** Lumières éteintes, après combien de minutes. */
+  eteintes: { nom: string; minutes: number }[];
+  /** Marqueurs à changer sur les pions des personnages. */
+  marqueurs: { joueurId: number; marqueur: "affame" | "sans-sommeil"; actif: boolean }[];
+}
+
+/**
+ * Le temps passe de `avant` à `apres` (horloge en périodes de 15 min) : dé de chaque lumière allumée
+ * après chaque période ; en mode voyage, pour chaque personnage du groupe, un intervalle sans dormir
+ * de plus à chaque nouvel intervalle (au-delà de trois : privé de sommeil, 1D6 PV), et un jour sans
+ * manger à chaque nouveau jour (affamé, 1 dégât). Rien n'est retiré des fiches : le MJ s'en charge.
+ */
+export function faireLeTemps(
+  e: EtatVoyage,
+  avant: number,
+  apres: number,
+  groupe: { id: number; nom: string }[],
+  de: (faces: number) => number,
+): BilanTemps {
+  const bilan: BilanTemps = { etat: e, faim: [], sommeil: [], reposes: [], eteintes: [], marqueurs: [] };
+  if (apres <= avant) return bilan;
+  const periodes = Math.min(apres - avant, 4 * PERIODES_PAR_INTERVALLE * INTERVALLES_PAR_JOUR);
+  const lumieres = e.lumieres.map((l) => {
+    if (!l.allumee) return l;
+    for (let k = 1; k <= periodes; k++) {
+      if (de(LUMIERES[l.sorte].de) === 1) {
+        bilan.eteintes.push({ nom: nomLumiere(l), minutes: k * 15 });
+        return { ...l, allumee: false };
+      }
+    }
+    return l;
+  });
+  let etat: EtatVoyage = { ...e, lumieres };
+  if (e.actif) {
+    const suivi = { ...e.suivi };
+    const intervalle = (h: number) => Math.floor(h / PERIODES_PAR_INTERVALLE);
+    for (const p of groupe) {
+      const s = { ...suiviDe(e, p.id) };
+      const prive = s.veille > VEILLE_MAX;
+      const des: number[] = [];
+      for (let i = intervalle(avant) + 1; i <= intervalle(apres); i++) {
+        if (s.dort) {
+          s.dort = false;
+          s.veille = 0;
+        } else {
+          s.veille += 1;
+          if (s.veille > VEILLE_MAX) des.push(de(6));
+        }
+      }
+      if (des.length > 0) bilan.sommeil.push({ joueurId: p.id, nom: p.nom, veille: s.veille, des });
+      if (prive !== s.veille > VEILLE_MAX) {
+        bilan.marqueurs.push({ joueurId: p.id, marqueur: "sans-sommeil", actif: !prive });
+        if (prive) bilan.reposes.push({ joueurId: p.id, nom: p.nom });
+      }
+      const jours: number[] = [];
+      for (let j = jourHorloge(avant); j < jourHorloge(apres); j++) if (s.mange < j) jours.push(j);
+      if (jours.length > 0) {
+        bilan.faim.push({ joueurId: p.id, nom: p.nom, jours });
+        if (!s.affame) bilan.marqueurs.push({ joueurId: p.id, marqueur: "affame", actif: true });
+        s.affame = true;
+      }
+      suivi[String(p.id)] = s;
+    }
+    etat = { ...etat, suivi };
+  }
+  bilan.etat = etat;
+  return bilan;
+}

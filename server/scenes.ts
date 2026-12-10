@@ -335,6 +335,19 @@ export function appliquerEffetManoeuvre(
   }
 }
 
+/** Pose ou retire un marqueur sur tous les pions d'un personnage joueur. Ne diffuse pas. */
+export function marqueurPersonnage(partieId: number, joueurId: number, marqueur: string, actif: boolean): void {
+  const pions = base.prepare("SELECT id, marqueurs FROM pion WHERE partie_id = ? AND joueur_id = ?").all(partieId, joueurId) as {
+    id: string;
+    marqueurs: string | null;
+  }[];
+  for (const p of pions) {
+    const avant = lireMarqueurs(p.marqueurs ? JSON.parse(p.marqueurs) : []);
+    const apres = actif ? lireMarqueurs([...avant, marqueur]) : avant.filter((m) => m !== marqueur);
+    if (apres.length !== avant.length) base.prepare("UPDATE pion SET marqueurs = ? WHERE id = ?").run(JSON.stringify(apres), p.id);
+  }
+}
+
 /** Appelé quand un joueur choisit son nom : son pion apparaît dans les scènes immersives. */
 export function apresNouveauJoueur(io: Io, partieId: number): void {
   assurerPionsPj(partieId);

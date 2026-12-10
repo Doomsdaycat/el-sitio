@@ -48,6 +48,7 @@ import {
   MAX_FIXE_MIN,
   PHRASE_MAX,
   PIECES_MAX,
+  RATIONS_MAX,
   valeurBourse,
   type Carac,
   type CibleJetFiche,
@@ -201,9 +202,20 @@ const signe = (bonus: string | null) => (bonus ? `+${bonus}` : "—");
  * Une pièce de la bourse : − montant + (clic : 1 pièce ; rester appuyé : de plus en plus vite,
  * comme les PS), montant aussi modifiable au clavier.
  */
-function Piece(props: { nom: string; sigle: string; classe: string; valeur: number; modifiable: boolean; changer: (n: number) => void }) {
+function Piece(props: {
+  nom: string;
+  sigle: string;
+  /** Couleur de la petite pièce dessinée (or, argent, cuivre) ; rien pour les rations. */
+  classe: string | null;
+  valeur: number;
+  max?: number;
+  unite?: string;
+  modifiable: boolean;
+  changer: (n: number) => void;
+}) {
   const { nom, sigle, classe, valeur, modifiable, changer } = props;
-  const { affiche, bouton } = useReglageAppuye({ actuels: valeur, max: PIECES_MAX, changer, unite: nom.replace(/^Pièces/, "pièce") });
+  const max = props.max ?? PIECES_MAX;
+  const { affiche, bouton } = useReglageAppuye({ actuels: valeur, max, changer, unite: props.unite ?? nom.replace(/^Pièces/, "pièce") });
   return (
     <span className="piece">
       <span className={modifiable ? "groupe-nombre" : undefined}>
@@ -216,8 +228,8 @@ function Piece(props: { nom: string; sigle: string; classe: string; valeur: numb
         label={nom}
         valeur={affiche}
         min={0}
-        max={PIECES_MAX}
-        chiffres={5}
+        max={max}
+        chiffres={max > 999 ? 5 : 3}
         desactive={!modifiable}
         surValider={(n) => changer(n ?? 0)}
       />
@@ -227,7 +239,7 @@ function Piece(props: { nom: string; sigle: string; classe: string; valeur: numb
         </button>
       )}
       </span>
-      <span className={`jeton-piece ${classe}`} aria-hidden="true" />
+      {classe && <span className={`jeton-piece ${classe}`} aria-hidden="true" />}
       <span>{sigle}</span>
     </span>
   );
@@ -1183,7 +1195,7 @@ function Inventaire(p: {
       <div className="champ-fiche">
         <div className="ligne-objet entete-objets">
           <span>Objets</span>
-          {(fiche.inventaire.length > 0 || auSac.length > 0 || e.pieces > 0) && (
+          {(fiche.inventaire.length > 0 || auSac.length > 0 || e.pieces > 0 || e.rations > 0) && (
             <span className="poids-fixe" title="Poids : 1 pour un objet ordinaire, plus pour un objet lourd">
               poids
             </span>
@@ -1233,6 +1245,13 @@ function Inventaire(p: {
               </button>
             </li>
           )}
+          {e.rations > 0 && (
+            <li className="ligne-objet discret" title="Quatre rations comptent pour un objet">
+              <span className="nom-objet">🍖 Rations de nourriture ({fiche.rations})</span>
+              <span className="poids-fixe">{e.rations}</span>
+              <span />
+            </li>
+          )}
           {e.pieces > 0 && (
             <li className="ligne-objet discret" title="Les pièces comptent pour un objet par centaine">
               <span className="nom-objet">Pièces de la bourse</span>
@@ -1241,7 +1260,7 @@ function Inventaire(p: {
             </li>
           )}
         </ul>
-        {fiche.inventaire.length === 0 && e.pieces === 0 && <p className="discret petit">Aucun objet.</p>}
+        {fiche.inventaire.length === 0 && e.pieces === 0 && e.rations === 0 && <p className="discret petit">Aucun objet.</p>}
         {modifiable && fiche.inventaire.length < OBJETS_MAX && (
           <form className="ajout-objet" onSubmit={ajouter}>
             <input value={nom} onChange={(ev) => setNom(ev.target.value)} maxLength={TEXTE_COURT_MAX} placeholder="Nouvel objet (ex. : Corde, 10 m)" aria-label="Nouvel objet" />
@@ -1275,6 +1294,21 @@ function Inventaire(p: {
           surValider={(v) => modifier({ champ: "minuscules", valeur: v })}
         />
       </label>
+      <div className="champ-fiche bourse-contenu">
+        <span>Rations de nourriture</span>
+        <div className="bourse">
+          <Piece
+            nom="Rations de nourriture"
+            sigle="🍖 rations"
+            classe={null}
+            valeur={fiche.rations}
+            max={RATIONS_MAX}
+            unite="ration"
+            modifiable={modifiable}
+            changer={(n) => modifier({ champ: "rations", valeur: n })}
+          />
+        </div>
+      </div>
       <div className="champ-fiche bourse-contenu">
         <span>Bourse</span>
         <div className="bourse">

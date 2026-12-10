@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  activerVoyage,
+  aMangeAujourdhui,
   changerReglages,
+  changerSuivi,
+  endormir,
+  faireLeTemps,
+  manger,
+  suiviDe,
   duJour,
   formuleRations,
   lireEtatVoyage,
@@ -57,5 +64,91 @@ describe("voyage", () => {
     const apres = changerReglages(avant, { kmJour: 0, mode: "cheval" });
     assert.deepEqual([apres.kmJour, apres.mode, apres.kmTotal], [30, "cheval", 90]);
     assert.equal(changerReglages(avant, { remettreTotal: true }).kmTotal, 0);
+  });
+
+  describe("V2 : mode voyage, faim, sommeil, lumières", () => {
+    const groupe = [{ id: 1, nom: "Ylva" }, { id: 2, nom: "Bram" }];
+    const INTERVALLE = 24;
+    const jamaisUn = () => 2;
+
+    it("coupé : ni faim ni sommeil ; activé : le groupe part rassasié et reposé", () => {
+      const coupe = { ...VOYAGE_VIDE };
+      const b = faireLeTemps(coupe, 0, 3 * JOUR, groupe, jamaisUn);
+      assert.deepEqual([b.faim, b.sommeil, b.marqueurs], [[], [], []]);
+      const e = activerVoyage({ ...coupe, suivi: { "1": { mange: 0, affame: true, veille: 9, dort: false } } }, true, 2 * JOUR);
+      assert.equal(e.actif, true);
+      assert.equal(e.jour, 3);
+      assert.deepEqual(suiviDe(e, 1), { mange: 3, affame: false, veille: 0, dort: false });
+      assert.equal(changerReglages(e, { actif: false }).actif, true, "le mode a son propre interrupteur");
+    });
+
+    it("faim : un jour sans manger = affamé, 1 dégât annoncé ; un repas lève la faim", () => {
+      let e = activerVoyage({ ...VOYAGE_VIDE }, true, 0); // jour 1, 6 h
+      e = manger(e, 2);
+      // Jour 1 → jour 2 : tous ont « mangé » le jour 1 (départ rassasié).
+      let b = faireLeTemps(e, 0, JOUR, groupe, jamaisUn);
+      assert.deepEqual(b.faim, []);
+      e = duJour(b.etat, JOUR);
+      e = manger(e, 2); // Bram mange le jour 2, pas Ylva
+      b = faireLeTemps(e, JOUR, 2 * JOUR + 4, groupe, jamaisUn);
+      assert.deepEqual(b.faim, [{ joueurId: 1, nom: "Ylva", jours: [2] }]);
+      assert.deepEqual(b.marqueurs, [{ joueurId: 1, marqueur: "affame", actif: true }]);
+      e = duJour(b.etat, 2 * JOUR + 4);
+      assert.equal(suiviDe(e, 1).affame, true);
+      // Un jour de plus sans manger : encore 1 dégât, le marqueur est déjà posé.
+      b = faireLeTemps(e, 2 * JOUR + 4, 3 * JOUR, groupe, jamaisUn);
+      assert.deepEqual(b.faim.map((f) => f.jours), [[3], [3]]);
+      assert.deepEqual(b.marqueurs, [{ joueurId: 2, marqueur: "affame", actif: true }]);
+      e = manger(duJour(b.etat, 3 * JOUR), 1);
+      assert.deepEqual([suiviDe(e, 1).affame, aMangeAujourdhui(e, 1), aMangeAujourdhui(e, 2)], [false, true, false]);
+      // Décoché à la main : n'a pas mangé aujourd'hui.
+      assert.equal(aMangeAujourdhui(changerSuivi(e, 1, { mange: false }), 1), false);
+    });
+
+    it("sommeil : au-delà de trois intervalles sans dormir, privé de sommeil et 1D6 PV par intervalle", () => {
+      let e = activerVoyage({ ...VOYAGE_VIDE }, true, 0);
+      e = endormir(e, [2]); // Bram dort pendant le premier intervalle
+      const des = [4, 5, 6];
+      const de = () => des.shift() ?? 1;
+      let b = faireLeTemps(e, 0, 4 * INTERVALLE, groupe, de);
+      assert.deepEqual(b.sommeil, [{ joueurId: 1, nom: "Ylva", veille: 4, des: [4] }]);
+      assert.deepEqual(b.marqueurs, [{ joueurId: 1, marqueur: "sans-sommeil", actif: true }]);
+      assert.deepEqual([suiviDe(b.etat, 2).veille, suiviDe(b.etat, 2).dort], [3, false]);
+      // Ylva dort enfin : plus privée de sommeil à l'intervalle suivant.
+      e = endormir(b.etat, [1]);
+      b = faireLeTemps(e, 4 * INTERVALLE, 5 * INTERVALLE, groupe, de);
+      assert.deepEqual(b.sommeil, [{ joueurId: 2, nom: "Bram", veille: 4, des: [5] }]);
+      assert.deepEqual(b.reposes, [{ joueurId: 1, nom: "Ylva" }]);
+      assert.deepEqual(b.marqueurs, [
+        { joueurId: 1, marqueur: "sans-sommeil", actif: false },
+        { joueurId: 2, marqueur: "sans-sommeil", actif: true },
+      ]);
+      assert.equal(suiviDe(b.etat, 1).veille, 0);
+    });
+
+    it("lumières : dé après chaque période, éteinte sur un 1 ; éteintes et absentes ne comptent pas", () => {
+      const e = {
+        ...VOYAGE_VIDE,
+        lumieres: [
+          { id: "a", sorte: "torche" as const, porteur: "Ylva", allumee: true },
+          { id: "b", sorte: "lanterne" as const, porteur: "", allumee: true },
+          { id: "c", sorte: "bougie" as const, porteur: "", allumee: false },
+        ],
+      };
+      const lances: number[] = [];
+      const suite = [3, 5, 1, 2];
+      const b = faireLeTemps(e, 10, 12, [], (faces) => {
+        lances.push(faces);
+        return suite.shift() ?? 2;
+      });
+      assert.deepEqual(lances, [6, 6, 8], "torche : deux périodes ; lanterne éteinte au premier dé ; la bougie éteinte n'est pas lancée");
+      assert.deepEqual(b.eteintes, [{ nom: "Lanterne", minutes: 15 }]);
+      assert.deepEqual(
+        b.etat.lumieres.map((l) => l.allumee),
+        [true, false, false],
+      );
+      assert.deepEqual(faireLeTemps(e, 12, 10, [], () => 1).eteintes, [], "l'horloge qui recule ne lance rien");
+      assert.equal(lireEtatVoyage({ lumieres: [{ id: "x", sorte: "soleil" }] }).lumieres.length, 0);
+    });
   });
 });
