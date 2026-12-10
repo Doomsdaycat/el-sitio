@@ -327,6 +327,13 @@ socket.on("fiche:supprimee", (joueurId) =>
   modifier({ fiches: (etat.fiches ?? []).filter((f) => f.joueurId !== joueurId) }),
 );
 socket.on("journal:vide", () => modifier({ journal: [], cibleOpposition: null, lancer: null }));
+socket.on("journal:retirer", (ids) =>
+  modifier({
+    journal: (etat.journal ?? []).filter((e) => !ids.includes(e.id)),
+    cibleOpposition: etat.cibleOpposition && ids.includes(etat.cibleOpposition.id) ? null : etat.cibleOpposition,
+    lancer: etat.lancer && ids.includes(etat.lancer.entree.id) ? null : etat.lancer,
+  }),
+);
 
 /** Ajoute (ou remplace) une ligne du journal. */
 function verserAuJournal(entree: EntreeJournal): void {

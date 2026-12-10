@@ -870,6 +870,27 @@ describe("plusieurs parties sur un même serveur", () => {
     await demander(j1.socket, "fiche:modifier", { joueurId: moi, modification: { champ: "ps", valeur: psAvant } });
     await demander(j1.socket, "fiche:modifier", { joueurId: moi, modification: { champ: "pv", valeur: pvAvant } });
   });
+  it("journal : le MJ supprime une carte, avec la réponse qui s'y oppose", async () => {
+    const mj = await ouvrir(jetons.mj1);
+    const j1 = await ouvrir(jetons.joueur1);
+    await demander(j1.socket, "joueur:choisirNom", { nom: "Testeur" });
+    type E = { id: number; libelle: string; opposeA: number | null };
+    const entrees = () => j1.recu.filter((r) => r.evenement === "journal:entree").map((r) => r.donnees as E);
+    await demander(j1.socket, "jet:competence", { libelle: "Carte à supprimer", valeur: 10, faveurs: 0, fleaux: 0, secret: false });
+    await attendre(100);
+    const jet = entrees().find((e) => e.libelle === "Carte à supprimer")!;
+    await demander(mj.socket, "jet:competence", { libelle: "Réponse", valeur: 10, faveurs: 0, fleaux: 0, secret: false, opposeA: jet.id });
+    await attendre(100);
+    const reponse = entrees().find((e) => e.libelle === "Réponse")!;
+    assert.equal(reponse.opposeA, jet.id);
+    type R = { ok: boolean; erreur?: string };
+    assert.equal((await demander<R>(j1.socket, "mj:journal:supprimer", { id: jet.id })).ok, false, "réservé au MJ");
+    assert.deepEqual(await demander(mj.socket, "mj:journal:supprimer", { id: jet.id }), { ok: true });
+    await attendre(100);
+    const retires = j1.recu.find((r) => r.evenement === "journal:retirer")!.donnees as number[];
+    assert.deepEqual(retires.sort(), [jet.id, reponse.id].sort());
+    assert.match((await demander<R>(mj.socket, "mj:journal:supprimer", { id: jet.id })).erreur ?? "", /n'existe plus/);
+  });
   it("sorts : liste importée par le MJ, sort ajouté à la fiche, lancé avec ses PV", async () => {
     const mj = await ouvrir(jetons.mj1);
     const j1 = await ouvrir(jetons.joueur1);

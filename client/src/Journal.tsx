@@ -653,7 +653,20 @@ export function Entree(props: {
         )}
       </div>
       <div className="entree-droite">
-        <span className="heure">{heure(entree.creeLe)}</span>
+        <span className="heure">
+          {estMj && (
+            <BoutonConfirmer
+              variante="lien"
+              classe="supprimer-entree"
+              aide="Supprimer cette carte du journal (et ses relances ou réponses)"
+              confirmation="Supprimer ?"
+              surConfirmer={() => socket.emit("mj:journal:supprimer", { id: entree.id }, repondre)}
+            >
+              ✕
+            </BoutonConfirmer>
+          )}
+          {heure(entree.creeLe)}
+        </span>
         {verdict ? (
           <span className={`verdict ${verdict.classe}`}>{verdict.texte}</span>
         ) : r?.type === "libre" ? (

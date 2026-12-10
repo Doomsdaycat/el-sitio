@@ -309,6 +309,7 @@ button.danger {
 }
 
 .entree-actions button,
+.heure .supprimer-entree.danger,
 .issue-opposition .appliquer-effet,
 .actions-pion button,
 .boutons-arme button,
@@ -712,6 +713,24 @@ button.onglet-droite.mon-tour .etiquette {
 .heure {
   font-size: var(--texte-xs);
   color: var(--discret);
+}
+
+/* MJ : croix de suppression d'une carte, à gauche de l'heure, visible au survol de la carte. */
+.heure .supprimer-entree {
+  margin-right: var(--esp-3);
+  font-size: var(--texte-xs);
+  text-decoration: none;
+  visibility: hidden;
+}
+
+.entree:hover .supprimer-entree,
+.heure .supprimer-entree:focus-visible,
+.heure .supprimer-entree.danger {
+  visibility: visible;
+}
+
+.heure .supprimer-entree.danger {
+  font-size: var(--texte-xs);
 }
 
 .detail-jet {

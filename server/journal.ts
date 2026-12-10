@@ -155,6 +155,24 @@ export function revelerJet(partieId: number, id: number): boolean {
   return r.changes > 0;
 }
 
+/**
+ * Supprime une ligne du journal et ce qui en dépend (relances après une chance forcée, réponses
+ * d'une opposition, et ainsi de suite). Renvoie les identifiants supprimés (vide : rien trouvé).
+ */
+export function supprimerJet(partieId: number, id: number): number[] {
+  if (!trouverJet(partieId, id)) return [];
+  const ids = [id];
+  for (let i = 0; i < ids.length; i++) {
+    const enfants = base
+      .prepare("SELECT id FROM jet WHERE partie_id = ? AND (force_de = ? OR oppose_a = ?)")
+      .all(partieId, ids[i], ids[i]) as { id: number }[];
+    for (const e of enfants) if (!ids.includes(e.id)) ids.push(e.id);
+  }
+  const effacer = base.prepare("DELETE FROM jet WHERE partie_id = ? AND id = ?");
+  for (const x of [...ids].reverse()) effacer.run(partieId, x);
+  return ids;
+}
+
 export function viderJournal(partieId: number): void {
   base.prepare("DELETE FROM jet WHERE partie_id = ?").run(partieId);
 }

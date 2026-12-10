@@ -51,6 +51,7 @@ import {
   revelerJet,
   trouverJet,
   viderJournal,
+  supprimerJet,
   vuePourJoueur,
 } from "./journal.ts";
 import { diffuserFiche, peutGererFiche } from "./fiches-socket.ts";
@@ -888,6 +889,18 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       }
       const entree = trouverJet(partieId, id);
       if (entree) diffuserEntree(io, partieId, entree);
+      return { ok: true };
+    }),
+  );
+
+  // Une carte du journal supprimée (MJ), avec ses relances et ses réponses.
+  socket.on(
+    "mj:journal:supprimer",
+    proteger((d: { id: number }) => {
+      if (!estMj()) return { ok: false, erreur: "Action réservée au Meneur de jeu." };
+      const ids = supprimerJet(partieId, Number(d?.id));
+      if (ids.length === 0) return { ok: false, erreur: "Ce jet n'existe plus." };
+      io.to(sallePartie(partieId)).emit("journal:retirer", ids);
       return { ok: true };
     }),
   );

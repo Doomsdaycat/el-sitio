@@ -87,6 +87,8 @@ export interface MessagesServeur {
   "journal:entree": (entree: EntreeJournal) => void;
   /** Le MJ a vidé le journal. */
   "journal:vide": () => void;
+  /** Cartes supprimées du journal par le MJ. */
+  "journal:retirer": (ids: number[]) => void;
   /** Toutes les fiches de personnage, envoyées à l'arrivée. */
   fiches: (fiches: Fiche[]) => void;
   /** Une fiche nouvelle ou modifiée : remplace celle du même joueur. */
@@ -357,6 +359,7 @@ export interface MessagesClient {
     reponse: (r: Reponse) => void,
   ) => void;
   "mj:viderJournal": (demande: Record<string, never>, reponse: (r: Reponse) => void) => void;
+  "mj:journal:supprimer": (demande: { id: number }, reponse: (r: Reponse) => void) => void;
   // --- Bibliothèque de PNJ (MJ)
   /** Enregistre une fiche (id absent : nouvelle fiche ; la réponse donne son id). */
   "mj:pnj:enregistrer": (d: { id?: string | null; fiche: SaisiePnj }, reponse: (r: Reponse) => void) => void;
