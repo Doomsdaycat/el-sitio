@@ -113,6 +113,9 @@ describe("Modifications", () => {
     assert.throws(() => modifier(ficheVide(1), { champ: "famille", valeur: "orque" }), ErreurFiche);
     assert.throws(() => modifier(ficheVide(1), { champ: "age", valeur: "Ancien" }), ErreurFiche);
     assert.throws(() => modifier(ficheVide(1), { champ: "texte", id: "notes", valeur: "x".repeat(5001) }), ErreurFiche);
+    // Apparence et histoire : plus de place que les notes.
+    assert.equal(modifier(ficheVide(1), { champ: "texte", id: "histoire", valeur: "x".repeat(15000) }).textes.histoire.length, 15000);
+    assert.throws(() => modifier(ficheVide(1), { champ: "texte", id: "histoire", valeur: "x".repeat(20001) }), ErreurFiche);
     assert.throws(() => modifier(ficheVide(1), { champ: "nomPersonnage", valeur: "x".repeat(61) }), ErreurFiche);
   });
 

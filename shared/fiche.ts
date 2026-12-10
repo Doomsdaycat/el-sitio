@@ -147,6 +147,7 @@ export const TEXTES = [
   { id: "armes", nom: "Armes et armure" },
   { id: "inventaire", nom: "Inventaire" },
   { id: "notes", nom: "Notes" },
+  { id: "histoire", nom: "Apparence et histoire" },
 ] as const;
 export type IdTexte = (typeof TEXTES)[number]["id"];
 
@@ -156,6 +157,8 @@ export const NIVEAU_MIN = 1;
 export const NIVEAU_MAX = 18;
 export const TEXTE_COURT_MAX = 60;
 export const TEXTE_LONG_MAX = 5000;
+/** Apparence détaillée et histoire du personnage : plus long que les autres textes. */
+export const HISTOIRE_MAX = 20000;
 export const ECOLES_MAX = 6;
 /** Apparence et faiblesse : une phrase. */
 export const PHRASE_MAX = 200;
@@ -352,7 +355,7 @@ export function ficheVide(joueurId: number): Fiche {
     etats: [],
     competences: {},
     ecoles: [],
-    textes: { capacites: "", armes: "", inventaire: "", notes: "" },
+    textes: { capacites: "", armes: "", inventaire: "", notes: "", histoire: "" },
     heroiques: [],
     jetsMort: { reussites: 0, echecs: 0 },
     decede: false,
@@ -967,7 +970,7 @@ export function appliquerModification(
     }
     case "texte": {
       if (!TEXTES.some((t) => t.id === m.id)) throw new ErreurFiche("Zone de texte inconnue.");
-      f.textes[m.id] = texte(m.valeur, TEXTE_LONG_MAX, "Texte");
+      f.textes[m.id] = texte(m.valeur, m.id === "histoire" ? HISTOIRE_MAX : TEXTE_LONG_MAX, "Texte");
       break;
     }
     default:

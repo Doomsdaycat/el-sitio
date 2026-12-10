@@ -49,6 +49,7 @@ import {
   PHRASE_MAX,
   PIECES_MAX,
   RATIONS_MAX,
+  HISTOIRE_MAX,
   valeurBourse,
   type Carac,
   type CibleJetFiche,
@@ -144,6 +145,8 @@ export function ChampTexte(props: {
   desactive?: boolean;
   label: string;
   placeholder?: string;
+  /** Hauteur de départ d'une zone sur plusieurs lignes (px). */
+  hauteur?: number;
 }) {
   const { valeur, max, surValider, multiligne, desactive, label, placeholder } = props;
   const [brouillon, setBrouillon] = useState<string | null>(null);
@@ -179,7 +182,7 @@ export function ChampTexte(props: {
   };
 
   return multiligne ? (
-    <ZoneTexte {...commun} onChange={(e) => changer(e.target.value)} />
+    <ZoneTexte {...commun} hauteur={props.hauteur} onChange={(e) => changer(e.target.value)} />
   ) : (
     <input
       {...commun}
@@ -1343,12 +1346,16 @@ function Inventaire(p: {
 
 /** Onglets du bas de la fiche ; l'en-tête et les caractéristiques restent toujours visibles. */
 const ONGLETS_FICHE = [
-  { id: "competences", titre: "🎲 Compétences" },
-  { id: "capacites", titre: "✨ Capacités et sorts" },
-  { id: "armes", titre: "⚔️ Armes et armure" },
-  { id: "inventaire", titre: "💰 Inventaire" },
-  { id: "notes", titre: "📝 Notes" },
+  { id: "histoire", icone: "🪶", titre: "Portrait" },
+  { id: "notes", icone: "📝", titre: "Notes" },
+  { id: "competences", icone: "🎲", titre: "Compétences" },
+  { id: "capacites", icone: "✨", titre: "Capacités et sorts" },
+  { id: "armes", icone: "⚔️", titre: "Armes et armure" },
+  { id: "inventaire", icone: "💰", titre: "Inventaire" },
 ] as const;
+
+/** Hauteur de départ du texte des onglets Portrait et Notes (px) : il prend la place de l'onglet. */
+const ZONE_ONGLET = 420;
 type OngletFiche = (typeof ONGLETS_FICHE)[number]["id"];
 const CLE_ONGLET_FICHE = "brumeland.fiche.onglet";
 
@@ -1634,8 +1641,10 @@ function FicheVue(props: {
             aria-selected={onglet === o.id}
             className={onglet === o.id ? "onglet actif" : "onglet"}
             onClick={() => choisirOnglet(o.id)}
+            title={o.titre}
           >
-            {o.titre}
+            <span aria-hidden="true">{o.icone}</span>
+            <span className="nom-onglet">{o.titre}</span>
             {o.id === "inventaire" && surcharge && <span className="etiquette danger">{accorder(fiche, "surchargé", "surchargée")}</span>}
           </button>
         ))}
@@ -1734,18 +1743,29 @@ function FicheVue(props: {
         {onglet === "inventaire" && (
           <Inventaire fiche={fiche} modifiable={modifiable} modifier={modifier} repondre={repondre} voirArmes={() => choisirOnglet("armes")} />
         )}
+        {/* Portrait et Notes : le texte seul, sur toute la place de l'onglet. */}
+        {onglet === "histoire" && (
+          <ChampTexte
+            label="Apparence et histoire"
+            valeur={fiche.textes.histoire}
+            max={HISTOIRE_MAX}
+            multiligne
+            hauteur={ZONE_ONGLET}
+            desactive={!modifiable}
+            placeholder={modifiable ? "Apparence en détail, origines, famille, ce qui l'a poussé à l'aventure, secrets…" : ""}
+            surValider={(v) => modifier({ champ: "texte", id: "histoire", valeur: v })}
+          />
+        )}
         {onglet === "notes" && (
-          <section className="carte fiche-bloc">
-            <h3>Notes</h3>
-            <ChampTexte
-              label="Notes"
-              valeur={fiche.textes.notes}
-              max={TEXTE_LONG_MAX}
-              multiligne
-              desactive={!modifiable}
-              surValider={(v) => modifier({ champ: "texte", id: "notes", valeur: v })}
-            />
-          </section>
+          <ChampTexte
+            label="Notes"
+            valeur={fiche.textes.notes}
+            max={TEXTE_LONG_MAX}
+            multiligne
+            hauteur={ZONE_ONGLET}
+            desactive={!modifiable}
+            surValider={(v) => modifier({ champ: "texte", id: "notes", valeur: v })}
+          />
         )}
       </div>
     </div>

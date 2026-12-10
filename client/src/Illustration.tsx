@@ -1,6 +1,7 @@
 // Scène de type « Illustration » : image en grand, zoom et déplacement à la souris, brouillard
 // au pinceau ; pour le MJ, les réglages de l'illustration.
 
+import { lireVueRetenue, retenirVue } from "./vueScene.ts";
 import { lireMolette } from "./molette.ts";
 import { useEffect, useRef, useState } from "react";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
@@ -154,7 +155,11 @@ export function Affichage(props: {
   // Nouvelle image : on revient à l'image entière.
   // Une image déjà dans le cache du navigateur (page rechargée, changement de partie) peut être
   // chargée avant ce moment : son « onLoad » est alors déjà passé, on lit sa taille tout de suite.
+  // Vue retenue par le navigateur pour cette scène (zoom et décalage en part du cadre), reprise
+  // dès que le cadre est mesuré ; rien n'est écrit avant, pour ne pas l'écraser.
+  const vueAReprendre = useRef(true);
   useEffect(() => {
+    vueAReprendre.current = true;
     setVue(VUE_ENTIERE);
     setPret(false);
     const img = imageRef.current;
@@ -191,6 +196,21 @@ export function Affichage(props: {
     obs.observe(el);
     return () => obs.disconnect();
   }, []);
+
+  useEffect(() => {
+    if (!vueAReprendre.current || tailleZone.l === 0 || tailleZone.h === 0) return;
+    vueAReprendre.current = false;
+    const retenue = sceneId !== undefined ? lireVueRetenue(sceneId) : null;
+    if (retenue) {
+      const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, retenue.zoom));
+      setVue(borner({ zoom, x: retenue.a * tailleZone.l, y: retenue.b * tailleZone.h }, tailleZone.l, tailleZone.h));
+    }
+  }, [tailleZone, props.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (vueAReprendre.current || sceneId === undefined || tailleZone.l === 0 || tailleZone.h === 0) return;
+    retenirVue(sceneId, { zoom: vue.zoom, a: vue.x / tailleZone.l, b: vue.y / tailleZone.h });
+  }, [vue]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Molette : elle zoome vers la souris ; trackpad : pincer zoome, glisser à deux doigts déplace.
   // Écouteur manuel pour pouvoir bloquer le défilement par défaut du navigateur.

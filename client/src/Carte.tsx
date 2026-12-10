@@ -2,6 +2,7 @@
 // Dessinée avec Konva (canvas). Le serveur décide : un pion déplacé ne bouge vraiment
 // que lorsque le serveur a accepté et renvoyé la nouvelle position.
 
+import { lireVueRetenue, retenirVue } from "./vueScene.ts";
 import Konva from "konva";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Group, Image as ImageKonva, Layer, Stage } from "react-konva";
@@ -149,11 +150,21 @@ export function Carte(props: {
   // d'un pion ouverte à côté, plein écran, fenêtre) : on garde le zoom et le même centre. Cadre
   // caché (réglages en pleine page) : rien ne bouge, la vue revient telle quelle.
   const tailleVue = useRef<{ image: HTMLImageElement; l: number; h: number; ajuste: number } | null>(null);
+  // Vue retenue par le navigateur pour cette scène (zoom et centre en pixels de l'image) : on n'écrit
+  // qu'une fois la vue de la scène posée, pour ne pas écraser celle qu'on va reprendre.
+  const vuePosee = useRef(false);
   useEffect(() => {
     if (!image || l === 0 || h === 0) return;
     const avant = tailleVue.current;
     tailleVue.current = { image, l, h, ajuste };
-    if (!avant || avant.image !== image) return ajuster();
+    if (!avant || avant.image !== image) {
+      vuePosee.current = true;
+      const retenue = lireVueRetenue(scene.id);
+      if (!retenue) return ajuster();
+      const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, retenue.zoom));
+      const nouvelle = ajuste * zoom;
+      return setVue({ zoom, x: l / 2 - retenue.a * nouvelle, y: h / 2 - retenue.b * nouvelle });
+    }
     if (avant.l === l && avant.h === h) return;
     setVue((v) => {
       const ancienne = avant.ajuste * v.zoom;
@@ -164,6 +175,12 @@ export function Carte(props: {
       return { zoom, x: l / 2 - cx * nouvelle, y: h / 2 - cy * nouvelle };
     });
   }, [image, l, h]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!vuePosee.current || !image || l === 0 || h === 0) return;
+    const e = ajuste * vue.zoom;
+    retenirVue(scene.id, { zoom: vue.zoom, a: (l / 2 - vue.x) / e, b: (h / 2 - vue.y) / e });
+  }, [vue]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const suivre = () => setPleinEcran(document.fullscreenElement === cadre.current);

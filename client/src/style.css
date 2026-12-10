@@ -156,7 +156,8 @@ input {
   min-width: 0;
 }
 
-input:focus {
+input:focus,
+textarea:focus {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -1348,7 +1349,9 @@ select option {
 
 /* Bas de la fiche en onglets : un bloc à la fois, sur toute la largeur. */
 .onglets-fiche {
-  flex-wrap: wrap;
+  /* Toujours sur une ligne : onglets resserrés, et sous 50 rem les icônes seules (nom au survol). */
+  flex-wrap: nowrap;
+  container: onglets-fiche / inline-size;
   margin-bottom: var(--esp-4);
   /* Reste visible en haut de la zone qui défile quand on descend dans la fiche (même fond que la
      carte du centre, au-dessus du contenu qui passe dessous). */
@@ -1362,6 +1365,14 @@ select option {
   display: inline-flex;
   align-items: center;
   gap: var(--esp-3);
+  padding-inline: var(--esp-4);
+  white-space: nowrap;
+}
+
+@container onglets-fiche (max-width: 50rem) {
+  .onglets-fiche .nom-onglet {
+    display: none;
+  }
 }
 
 .fiche-onglet {
@@ -1389,6 +1400,11 @@ select option {
 .zone-texte {
   position: relative;
   display: grid;
+}
+
+/* Texte seul d'un onglet de la fiche (Portrait, Notes) : place pour le contour de sélection. */
+.fiche-onglet > .zone-texte {
+  margin: 3px;
 }
 
 .zone-texte textarea {
