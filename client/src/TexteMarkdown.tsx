@@ -1,0 +1,100 @@
+// Texte long de la fiche (Portrait, Notes) lu en markdown : mis en forme en lecture, texte brut
+// pendant qu'on l'écrit. Un clic sur le texte passe en écriture, quitter le champ revient à la
+// lecture. Aucun HTML n'est interprété (react-markdown l'ignore) et les images sont refusées :
+// une fiche est visible de tous, rien ne doit y charger quoi que ce soit d'ailleurs.
+
+import { useState, type MouseEvent } from "react";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { ChampTexte } from "./Fiches.tsx";
+
+/** Aide-mémoire au-dessus du texte : ce qu'on tape, puis ce que cela donne. */
+const AIDE_MARKDOWN: [string, string][] = [
+  ["# Titre", "titre"],
+  ["## Titre", "sous-titre"],
+  ["**mot**", "gras"],
+  ["*mot*", "italique"],
+  ["~~mot~~", "barré"],
+  ["- ", "liste"],
+  ["1. ", "liste numérotée"],
+  ["> ", "citation"],
+  ["[texte](https://…)", "lien"],
+  ["---", "trait"],
+];
+
+export function TexteMarkdown(props: {
+  label: string;
+  valeur: string;
+  max: number;
+  hauteur: number;
+  modifiable: boolean;
+  placeholder?: string;
+  surValider: (texte: string) => void;
+}) {
+  const { label, valeur, max, hauteur, modifiable, placeholder, surValider } = props;
+  const [edition, setEdition] = useState(false);
+
+  if (edition && modifiable) {
+    return (
+      <div className="texte-markdown-edition">
+        <ul className="aide-markdown" aria-label="Mise en forme">
+          {AIDE_MARKDOWN.map(([syntaxe, effet]) => (
+            <li key={effet}>
+              <code>{syntaxe}</code> {effet}
+            </li>
+          ))}
+        </ul>
+        <ChampTexte
+          label={label}
+          valeur={valeur}
+          max={max}
+          multiligne
+          hauteur={hauteur}
+          placeholder={placeholder}
+          autoFocus
+          surQuitter={() => setEdition(false)}
+          surValider={surValider}
+        />
+      </div>
+    );
+  }
+
+  function ouvrir(e: MouseEvent<HTMLDivElement>) {
+    // Un clic sur un lien l'ouvre, il ne passe pas en écriture.
+    if (!modifiable || (e.target as HTMLElement).closest("a")) return;
+    setEdition(true);
+  }
+
+  return (
+    <div
+      className={`texte-markdown${modifiable ? " modifiable" : ""}`}
+      style={{ minHeight: hauteur }}
+      role={modifiable ? "button" : undefined}
+      tabIndex={modifiable ? 0 : undefined}
+      aria-label={modifiable ? `${label} : cliquer pour modifier` : label}
+      title={modifiable ? "Cliquer pour modifier" : undefined}
+      onClick={ouvrir}
+      onKeyDown={(e) => {
+        if (modifiable && e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          setEdition(true);
+        }
+      }}
+    >
+      {valeur.trim() ? (
+        <Markdown
+          remarkPlugins={[remarkGfm]}
+          disallowedElements={["img"]}
+          unwrapDisallowed
+          components={{
+            a: ({ node: _node, ...lien }) => <a {...lien} target="_blank" rel="noopener noreferrer" />,
+          }}
+        >
+          {valeur}
+        </Markdown>
+      ) : (
+        <p className="texte-markdown-vide">{modifiable ? placeholder || "Cliquer pour écrire…" : "Rien d'écrit pour l'instant."}</p>
+      )}
+    </div>
+  );
+}

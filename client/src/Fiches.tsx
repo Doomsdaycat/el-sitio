@@ -79,6 +79,7 @@ import { Infobulle } from "./Infobulle.tsx";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import { JetsMort } from "./JetsMort.tsx";
 import { ZoneTexte } from "./ZoneTexte.tsx";
+import { TexteMarkdown } from "./TexteMarkdown.tsx";
 
 // ---------------------------------------------------------------------------
 // Champs : on garde ce que la personne tape tant qu'elle est dans le champ,
@@ -148,6 +149,9 @@ export function ChampTexte(props: {
   placeholder?: string;
   /** Hauteur de départ d'une zone sur plusieurs lignes (px). */
   hauteur?: number;
+  autoFocus?: boolean;
+  /** Appelé quand on quitte le champ (après l'envoi du texte). */
+  surQuitter?: () => void;
 }) {
   const { valeur, max, surValider, multiligne, desactive, label, placeholder } = props;
   const [brouillon, setBrouillon] = useState<string | null>(null);
@@ -174,11 +178,13 @@ export function ChampTexte(props: {
     disabled: desactive,
     maxLength: max,
     placeholder,
+    autoFocus: props.autoFocus,
     value: brouillon ?? valeur,
     onFocus: () => setBrouillon(valeur),
     onBlur: () => {
       if (brouillon !== null) envoyer(brouillon);
       setBrouillon(null);
+      props.surQuitter?.();
     },
   };
 
@@ -1781,25 +1787,23 @@ function FicheVue(props: {
         )}
         {/* Portrait et Notes : le texte seul, sur toute la place de l'onglet. */}
         {onglet === "histoire" && (
-          <ChampTexte
+          <TexteMarkdown
             label="Apparence et histoire"
             valeur={fiche.textes.histoire}
             max={HISTOIRE_MAX}
-            multiligne
             hauteur={ZONE_ONGLET}
-            desactive={!modifiable}
-            placeholder={modifiable ? "Apparence en détail, origines, famille, ce qui l'a poussé à l'aventure, secrets…" : ""}
+            modifiable={modifiable}
+            placeholder="Apparence en détail, origines, famille, ce qui l'a poussé à l'aventure, secrets…"
             surValider={(v) => modifier({ champ: "texte", id: "histoire", valeur: v })}
           />
         )}
         {onglet === "notes" && (
-          <ChampTexte
+          <TexteMarkdown
             label="Notes"
             valeur={fiche.textes.notes}
             max={TEXTE_LONG_MAX}
-            multiligne
             hauteur={ZONE_ONGLET}
-            desactive={!modifiable}
+            modifiable={modifiable}
             surValider={(v) => modifier({ champ: "texte", id: "notes", valeur: v })}
           />
         )}

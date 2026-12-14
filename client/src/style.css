@@ -1426,8 +1426,154 @@ select option {
 }
 
 /* Texte seul d'un onglet de la fiche (Portrait, Notes) : place pour le contour de sélection. */
-.fiche-onglet > .zone-texte {
+.fiche-onglet > .zone-texte,
+.texte-markdown-edition > .zone-texte {
   margin: 3px;
+}
+
+/* Portrait et Notes en lecture : markdown mis en forme ; un clic passe en écriture. */
+.texte-markdown {
+  box-sizing: border-box;
+  margin: 3px;
+  padding: var(--esp-4) var(--esp-5);
+  border: 1px solid transparent;
+  border-radius: var(--arrondi-m);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.texte-markdown.modifiable {
+  cursor: text;
+}
+
+.texte-markdown.modifiable:hover {
+  border-color: var(--bordure);
+}
+
+.texte-markdown:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.texte-markdown > :first-child {
+  margin-top: 0;
+}
+
+.texte-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.texte-markdown p,
+.texte-markdown ul,
+.texte-markdown ol,
+.texte-markdown blockquote,
+.texte-markdown table,
+.texte-markdown pre {
+  margin: 0 0 var(--esp-5);
+}
+
+.texte-markdown h1,
+.texte-markdown h2,
+.texte-markdown h3,
+.texte-markdown h4 {
+  margin: var(--esp-6) 0 var(--esp-4);
+  line-height: 1.25;
+  color: var(--accent);
+}
+
+.texte-markdown h1 {
+  font-size: var(--texte-xl);
+}
+
+.texte-markdown h2 {
+  font-size: var(--texte-l);
+}
+
+.texte-markdown h3,
+.texte-markdown h4 {
+  font-size: var(--texte-m);
+}
+
+.texte-markdown ul,
+.texte-markdown ol {
+  padding-left: var(--esp-8);
+}
+
+.texte-markdown li + li {
+  margin-top: var(--esp-2);
+}
+
+.texte-markdown blockquote {
+  padding: var(--esp-2) var(--esp-5);
+  border-left: 3px solid var(--accent);
+  background: var(--accent-voile-leger);
+  color: var(--discret);
+  font-style: italic;
+}
+
+.texte-markdown hr {
+  border: none;
+  border-top: 1px solid var(--bordure);
+  margin: var(--esp-6) 0;
+}
+
+.texte-markdown a {
+  color: var(--accent);
+}
+
+.texte-markdown code {
+  font-size: var(--texte-s);
+  padding: 0 var(--esp-2);
+  border-radius: var(--arrondi-s);
+  background: var(--fond);
+}
+
+.texte-markdown pre {
+  padding: var(--esp-4) var(--esp-5);
+  border-radius: var(--arrondi-m);
+  background: var(--fond);
+  overflow-x: auto;
+}
+
+.texte-markdown pre code {
+  padding: 0;
+}
+
+.texte-markdown table {
+  border-collapse: collapse;
+}
+
+.texte-markdown th,
+.texte-markdown td {
+  padding: var(--esp-2) var(--esp-4);
+  border: 1px solid var(--bordure);
+  text-align: left;
+}
+
+.texte-markdown-vide {
+  color: var(--discret);
+  font-style: italic;
+}
+
+/* Aide-mémoire du markdown, au-dessus du texte en écriture. */
+.aide-markdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3) var(--esp-6);
+  margin: 0 3px var(--esp-4);
+  padding: 0;
+  list-style: none;
+  font-size: var(--texte-s);
+  color: var(--discret);
+}
+
+.aide-markdown code {
+  padding: var(--esp-1) var(--esp-3);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-s);
+  background: var(--fond);
+  color: var(--texte);
+  white-space: pre;
 }
 
 .zone-texte textarea {
