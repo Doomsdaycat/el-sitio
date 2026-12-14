@@ -6324,6 +6324,15 @@ input.titre-editeur-presentation {
 }
 
 /* Minuteur : posé sur la bande verte du bas du cadre (entre 3 et 6 px sous la fenêtre), il se vide des côtés vers le centre. */
+/* D'autres jets attendent leur tour : au-dessus de « qui lance », police des verdicts, en orangé ; ligne toujours réservée. */
+.en-attente-lancer {
+  margin: 0 0 var(--esp-3);
+  color: var(--attente);
+  font-family: "MedievalSharp", Georgia, serif;
+  font-size: var(--texte-m);
+  line-height: 1.2;
+}
+
 .minuteur-lancer {
   position: absolute;
   right: -6px;

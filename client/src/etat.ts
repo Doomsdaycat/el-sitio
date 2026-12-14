@@ -98,6 +98,8 @@ function lireAnimationDes(): boolean {
 interface Etat {
   /** Jet dont les dés roulent à l'écran (null : aucun). */
   lancer: LancerAnime | null;
+  /** Jets arrivés pendant qu'un autre roule : ils attendent leur tour (pas encore au journal). */
+  fileLancers: EntreeJournal[];
   /** Ce navigateur montre l'animation des dés (réglage de chacun). */
   animationDes: boolean;
   /** PNJ présenté à l'instant (null : pas de fenêtre de présentation). */
@@ -199,6 +201,7 @@ let etat: Etat = {
   pionFiche: null,
   presentation: null,
   lancer: null,
+  fileLancers: [],
   animationDes: lireAnimationDes(),
   reglages: { faveurs: 0, fleaux: 0, secret: false, ouverte: false, cibleATerre: false, surprise: false },
   fiches: null,
@@ -220,7 +223,7 @@ const TAILLE_MAX_JOURNAL = 200;
 socket.on("presents", (presents) => modifier({ presents }));
 socket.on("invitations", (invitations) => modifier({ invitations }));
 socket.on("parties", (parties) => modifier({ parties }));
-socket.on("journal", (journal) => modifier({ journal, lancer: null }));
+socket.on("journal", (journal) => modifier({ journal, lancer: null, fileLancers: [] }));
 socket.on("fiches", (fiches) => modifier({ fiches }));
 socket.on("scene", (scene) => modifier({ scene }));
 socket.on("combat", (combat) => modifier({ combat }));
@@ -334,12 +337,13 @@ socket.on("fiche", (fiche) => {
 socket.on("fiche:supprimee", (joueurId) =>
   modifier({ fiches: (etat.fiches ?? []).filter((f) => f.joueurId !== joueurId) }),
 );
-socket.on("journal:vide", () => modifier({ journal: [], cibleOpposition: null, lancer: null }));
+socket.on("journal:vide", () => modifier({ journal: [], cibleOpposition: null, lancer: null, fileLancers: [] }));
 socket.on("journal:retirer", (ids) =>
   modifier({
     journal: (etat.journal ?? []).filter((e) => !ids.includes(e.id)),
     cibleOpposition: etat.cibleOpposition && ids.includes(etat.cibleOpposition.id) ? null : etat.cibleOpposition,
     lancer: etat.lancer && ids.includes(etat.lancer.entree.id) ? null : etat.lancer,
+    fileLancers: etat.fileLancers.filter((e) => !ids.includes(e.id)),
   }),
 );
 
@@ -366,11 +370,16 @@ socket.on("journal:entree", (entree) => {
     modifier({ lancer: { ...enCours, entree } });
     return;
   }
+  // Un jet qui attend son tour a changé : on garde la nouvelle version dans la file.
+  if (etat.fileLancers.some((e) => e.id === entree.id)) {
+    modifier({ fileLancers: etat.fileLancers.map((e) => (e.id === entree.id ? entree : e)) });
+    return;
+  }
   const nouveau = !(etat.journal ?? []).some((e) => e.id === entree.id);
   if (nouveau && etat.animationDes && etat.journal !== null && aDesDes(entree)) {
-    // Un jet arrive pendant qu'un autre roule : l'ancien entre tout de suite au journal.
-    if (enCours && !enCours.publie) verserAuJournal(enCours.entree);
-    modifier({ lancer: { entree, publie: false } });
+    if (!enCours) modifier({ lancer: { entree, publie: false } });
+    // Un autre roule : celui-ci attend son tour (on passe les jets d'un clic ou avec Échap).
+    else modifier({ fileLancers: [...etat.fileLancers, entree] });
     return;
   }
   verserAuJournal(entree);
@@ -384,10 +393,11 @@ export function publierLancer(): void {
   modifier({ lancer: { ...l, publie: true } });
 }
 
-/** Ferme la fenêtre des dés (le jet entre au journal s'il n'y était pas encore). */
+/** Ferme la fenêtre des dés (le jet entre au journal s'il n'y était pas encore) ; le suivant de la file roule. */
 export function fermerLancer(): void {
   publierLancer();
-  modifier({ lancer: null });
+  const [suivant, ...reste] = etat.fileLancers;
+  modifier({ lancer: suivant ? { entree: suivant, publie: false } : null, fileLancers: reste });
 }
 
 /** Réglage de chacun : montrer ou non l'animation des dés. */
@@ -397,7 +407,12 @@ export function changerAnimationDes(actif: boolean): void {
   } catch {
     // Navigation privée : le réglage vaut pour cette visite seulement.
   }
-  if (!actif) fermerLancer();
+  if (!actif) {
+    // Plus d'animation : le jet en cours et ceux qui attendent entrent tout de suite au journal.
+    publierLancer();
+    etat.fileLancers.forEach(verserAuJournal);
+    modifier({ lancer: null, fileLancers: [] });
+  }
   modifier({ animationDes: actif });
 }
 

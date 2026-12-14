@@ -32,6 +32,9 @@ import { nomAuteur, nomPour } from "./noms.ts";
 
 /** Durée du roulis (ms), et temps d'affichage une fois les dés posés. */
 const DUREE_ROULIS = 1250;
+/** D'autres jets attendent leur tour : roulis plus court, verdict montré au moins ce temps. */
+const DUREE_ROULIS_COURT = 700;
+const DUREE_VERDICT_COURT = 1500;
 const DUREE_VERDICT = 4200;
 /** Jet libre : plus long, pour lire le détail (« 4 + 6 + 3 + 8 »). */
 const DUREE_VERDICT_LIBRE = 6000;
@@ -124,8 +127,9 @@ type Moi = { id: number; role: "mj" | "joueur" };
 
 export function AnimationDes({ moi }: { moi: Moi }) {
   const lancer = useEtat("lancer");
+  const file = useEtat("fileLancers");
   if (!lancer) return null;
-  return <Fenetre key={lancer.entree.id} entree={lancer.entree} moi={moi} />;
+  return <Fenetre key={lancer.entree.id} entree={lancer.entree} moi={moi} enAttente={file.length} />;
 }
 
 /**
@@ -194,8 +198,11 @@ function BoutonsDegats({ entree, moi }: { entree: EntreeJournal; moi: Moi }) {
   );
 }
 
-function Fenetre({ entree, moi }: { entree: EntreeJournal; moi: Moi }) {
+function Fenetre({ entree, moi, enAttente }: { entree: EntreeJournal; moi: Moi; enAttente: number }) {
   const fiches = useEtat("fiches");
+  // Des jets attendaient déjà quand celui-ci a commencé : il roule moins longtemps.
+  const roulisCourt = useRef(enAttente > 0);
+  const poseA = useRef(0);
   const mise = useMemo(() => miseEnScene(entree), [entree]);
   const toiles = useRef<(HTMLCanvasElement | null)[]>([]);
   const plaques = useRef<(HTMLCanvasElement | null)[]>([]);
@@ -219,7 +226,8 @@ function Fenetre({ entree, moi }: { entree: EntreeJournal; moi: Moi }) {
       mise.des.forEach((d, i) => {
         const cv = toiles.current[i];
         if (!cv) return;
-        const k = passer.current ? 1 : Math.max(0, Math.min(1, ((t - debut) / DUREE_ROULIS - roulis[i].retard) / (1 - roulis[i].retard)));
+        const dureeRoulis = roulisCourt.current ? DUREE_ROULIS_COURT : DUREE_ROULIS;
+        const k = passer.current ? 1 : Math.max(0, Math.min(1, ((t - debut) / dureeRoulis - roulis[i].retard) / (1 - roulis[i].retard)));
         if (k < 1) fini = false;
         const e = 1 - Math.pow(1 - k, 3);
         const saut = Math.abs(Math.sin(k * Math.PI * 3)) * (1 - k);
@@ -245,6 +253,7 @@ function Fenetre({ entree, moi }: { entree: EntreeJournal; moi: Moi }) {
         else dessinerDe(cv, d.forme, m, IVOIRE, texte);
       });
       posesRef.current = true;
+      poseA.current = performance.now();
       setPose(true);
       publierLancer();
     };
@@ -269,11 +278,15 @@ function Fenetre({ entree, moi }: { entree: EntreeJournal; moi: Moi }) {
   const duree = entree.resultat?.type === "libre" ? DUREE_VERDICT_LIBRE : DUREE_VERDICT;
   // L'attaquant (ou le MJ) d'une attaque réussie a les boutons de dégâts : pas de fermeture seule.
   const degats = useMemo(() => peutLancerDegatsPar(entree, moi), [entree, moi]);
+  // D'autres jets attendent : le verdict reste au moins un instant, puis on passe au suivant
+  // (même avec les boutons de dégâts : ils restent sous le jet, dans le journal).
+  const presse = enAttente > 0;
   useEffect(() => {
-    if (!pose || degats) return;
-    const minuterie = window.setTimeout(fermerLancer, duree);
+    if (!pose || (degats && !presse)) return;
+    const delai = presse ? Math.max(0, DUREE_VERDICT_COURT - (performance.now() - poseA.current)) : duree;
+    const minuterie = window.setTimeout(fermerLancer, delai);
     return () => window.clearTimeout(minuterie);
-  }, [pose, duree, degats]);
+  }, [pose, duree, degats, presse]);
 
   // Étincelles (Dragon) ou flammes (Démon) de chaque côté du verdict.
   const genre = mise.verdict.genre;
@@ -304,7 +317,15 @@ function Fenetre({ entree, moi }: { entree: EntreeJournal; moi: Moi }) {
         <Coin place="bg" />
         <Coin place="bd" />
         {/* Temps restant avant la fermeture : une barre dans la bande verte du bas du cadre, qui se vide. */}
-        {pose && !degats && <span className="minuteur-lancer" style={{ animationDuration: `${duree}ms` }} aria-hidden="true" />}
+        {pose && !degats && !presse && <span className="minuteur-lancer" style={{ animationDuration: `${duree}ms` }} aria-hidden="true" />}
+        {/* Ligne toujours réservée (la fenêtre ne change pas de taille quand un jet arrive), vide sans attente. */}
+        <p
+          className="en-attente-lancer"
+          title={presse ? "D'autres jets attendent leur tour : un clic ou Échap pour passer." : undefined}
+          aria-hidden={!presse}
+        >
+          {presse ? `${enAttente} en attente` : "\u00a0"}
+        </p>
         <p className="qui-lancer">
           {nomAuteur(entree, fiches)}
           {entree.libelle && <> · {entree.libelle}</>}

@@ -40,6 +40,7 @@ Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne
 | Sorts : suite | plus tard | Énergie du corps (lancer sans assez de PV, choix d'Antoine : plus tard) ; dés des invocations (Gnome, Ondine…) et de Coup puissant ; tours d'élémentalisme et de mentalisme absents du résumé (3 chacun) ; coût doublé en intérieur (Éclair, Foudre) laissé au MJ. |
 | Tables aléatoires | en cours | Combat et voyage faits (terreur, blessures graves, incidents, incidents de voyage, chasse ; voir CLAUDE.md). Tables de création de PNJ faites (« PNJ au hasard »). Ensuite possibles : rencontres par région (à remplir par le MJ), tables de création de personnage. |
 | Jet libre à repenser | plus tard | Mis de côté le 19 novembre (dés qui s'additionnent au clic : annulé, sujet à reprendre). |
+| Jet de groupe | plus tard (nice to have, choix d'Antoine du 14 décembre 2026) | Le MJ demande un même jet à tous (Perception…) : chaque joueur reçoit un bouton qui lance avec la valeur de sa fiche, une seule fenêtre montre une ligne par personnage qui se remplit au fil des jets, puis un bilan, et une seule carte au journal. À trancher avant de coder : joueur qui ne lance pas, chance forcée depuis le groupe. La file d'attente des animations (faite le 14 décembre) couvre déjà le besoin courant. |
 
 ## Carte
 
