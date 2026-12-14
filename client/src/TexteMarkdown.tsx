@@ -67,20 +67,23 @@ export function TexteMarkdown(props: {
     );
   }
 
-  function ouvrir(e: MouseEvent<HTMLDivElement>) {
-    // Un clic sur un lien l'ouvre, il ne passe pas en écriture.
+  function ouvrir(e: MouseEvent<HTMLElement>) {
+    // Un clic sur un lien l'ouvre, il ne passe pas en écriture ; une sélection de texte (pour le
+    // copier) non plus.
     if (!modifiable || (e.target as HTMLElement).closest("a")) return;
+    if (window.getSelection()?.toString()) return;
     setEdition(true);
   }
 
   return (
-    <div
+    // Une zone nommée (pas un bouton) : le lecteur d'écran lit le texte et ses liens ;
+    // l'invitation à modifier passe par la description (title), Entrée ouvre l'écriture.
+    <section
       className={`texte-markdown${modifiable ? " modifiable" : ""}`}
       style={{ minHeight: hauteur }}
-      role={modifiable ? "button" : undefined}
+      aria-label={label}
       tabIndex={modifiable ? 0 : undefined}
-      aria-label={modifiable ? `${label} : cliquer pour modifier` : label}
-      title={modifiable ? "Cliquer pour modifier" : undefined}
+      title={modifiable ? "Cliquer (ou Entrée) pour modifier" : undefined}
       onClick={ouvrir}
       onKeyDown={(e) => {
         if (modifiable && e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
@@ -103,6 +106,6 @@ export function TexteMarkdown(props: {
       ) : (
         <p className="texte-markdown-vide">{modifiable ? placeholder || "Cliquer pour écrire…" : "Rien d'écrit pour l'instant."}</p>
       )}
-    </div>
+    </section>
   );
 }

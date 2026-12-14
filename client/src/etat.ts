@@ -338,14 +338,18 @@ socket.on("fiche:supprimee", (joueurId) =>
   modifier({ fiches: (etat.fiches ?? []).filter((f) => f.joueurId !== joueurId) }),
 );
 socket.on("journal:vide", () => modifier({ journal: [], cibleOpposition: null, lancer: null, fileLancers: [] }));
-socket.on("journal:retirer", (ids) =>
+socket.on("journal:retirer", (ids) => {
+  const file = etat.fileLancers.filter((e) => !ids.includes(e.id));
+  // Le jet qui roulait est supprimé : le suivant de la file prend sa place (sinon elle resterait bloquée).
+  const retire = etat.lancer !== null && ids.includes(etat.lancer.entree.id);
+  const [suivant, ...reste] = retire ? file : [];
   modifier({
     journal: (etat.journal ?? []).filter((e) => !ids.includes(e.id)),
     cibleOpposition: etat.cibleOpposition && ids.includes(etat.cibleOpposition.id) ? null : etat.cibleOpposition,
-    lancer: etat.lancer && ids.includes(etat.lancer.entree.id) ? null : etat.lancer,
-    fileLancers: etat.fileLancers.filter((e) => !ids.includes(e.id)),
-  }),
-);
+    lancer: retire ? (suivant ? { entree: suivant, publie: false } : null) : etat.lancer,
+    fileLancers: retire ? reste : file,
+  });
+});
 
 /** Ajoute (ou remplace) une ligne du journal. */
 function verserAuJournal(entree: EntreeJournal): void {

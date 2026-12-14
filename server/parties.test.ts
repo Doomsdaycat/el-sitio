@@ -339,6 +339,13 @@ describe("plusieurs parties sur un même serveur", () => {
     });
     assert.equal(r.ok, false);
     assert.notEqual(r.erreur, "Erreur inattendue sur le serveur.");
+    // Annuler un décès : correction du MJ seulement.
+    assert.deepEqual(
+      await demander(j1.socket, "fiche:modifier", { joueurId: moi, modification: { champ: "mortRemiseAZero" } }),
+      { ok: false, erreur: "Seul le Meneur de jeu peut annuler un décès." },
+    );
+    const mjDeces = await ouvrir(jetons.mj1);
+    assert.deepEqual(await demander(mjDeces.socket, "fiche:modifier", { joueurId: moi, modification: { champ: "mortRemiseAZero" } }), { ok: true });
     // Attaque depuis la fiche (F4) : dégâts lancés une seule fois, par le joueur concerné ou le MJ.
     const fiche = (m: unknown) => demander(j1.socket, "fiche:modifier", { joueurId: moi, modification: m });
     await fiche({ champ: "competence", id: "epees", valeur: 18 });

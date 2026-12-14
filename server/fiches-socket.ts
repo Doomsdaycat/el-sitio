@@ -37,6 +37,10 @@ export function brancherFiches(io: Io, socket: SocketBrumeland, partieId: number
         if (!peutGererFiche(socket.data.participant, joueurId)) {
           return { ok: false, erreur: "Tu ne peux modifier que la fiche de ton personnage." };
         }
+        // Annuler un décès (correction) : réservé au MJ.
+        if (demande.modification?.champ === "mortRemiseAZero" && socket.data.participant.role !== "mj") {
+          return { ok: false, erreur: "Seul le Meneur de jeu peut annuler un décès." };
+        }
         const nouvelle = appliquerModification(fiche, demande.modification as ModificationFiche);
         enregistrerFiche(partieId, nouvelle);
         diffuserFiche(io, partieId, nouvelle);
