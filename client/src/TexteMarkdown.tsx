@@ -1,10 +1,12 @@
 // Texte long de la fiche (Portrait, Notes) lu en markdown : mis en forme en lecture, texte brut
 // pendant qu'on l'écrit. Un clic sur le texte passe en écriture, quitter le champ revient à la
-// lecture. Aucun HTML n'est interprété (react-markdown l'ignore) et les images sont refusées :
+// lecture. Un simple retour à la ligne est gardé (remark-breaks) : les textes écrits avant le
+// markdown, ligne par ligne, s'affichent comme avant. Aucun HTML n'est interprété (react-markdown l'ignore) et les images sont refusées :
 // une fiche est visible de tous, rien ne doit y charger quoi que ce soit d'ailleurs.
 
 import { useState, type MouseEvent } from "react";
 import Markdown from "react-markdown";
+import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import { ChampTexte } from "./Fiches.tsx";
 
@@ -36,7 +38,13 @@ export function TexteMarkdown(props: {
 
   if (edition && modifiable) {
     return (
-      <div className="texte-markdown-edition">
+      <div
+        className="texte-markdown-edition"
+        onKeyDown={(e) => {
+          // Échap : enregistre et revient à la lecture.
+          if (e.key === "Escape" && e.target instanceof HTMLTextAreaElement) e.target.blur();
+        }}
+      >
         <ul className="aide-markdown" aria-label="Mise en forme">
           {AIDE_MARKDOWN.map(([syntaxe, effet]) => (
             <li key={effet}>
@@ -83,7 +91,7 @@ export function TexteMarkdown(props: {
     >
       {valeur.trim() ? (
         <Markdown
-          remarkPlugins={[remarkGfm]}
+          remarkPlugins={[remarkGfm, remarkBreaks]}
           disallowedElements={["img"]}
           unwrapDisallowed
           components={{

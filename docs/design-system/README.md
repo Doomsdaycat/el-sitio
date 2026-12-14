@@ -9,7 +9,7 @@ taille. Il a été établi le 29 novembre 2026 à partir de l'existant (`client/
 | [couleurs.md](couleurs.md) | Palette, rôle de chaque couleur, couleurs de la carte |
 | [typographie.md](typographie.md) | Polices, tailles de texte, graisses |
 | [espacements-et-formes.md](espacements-et-formes.md) | Espacements, arrondis, ombres, superpositions |
-| [composants.md](composants.md) | Boutons, étiquettes, panneaux, onglets, champs, listes |
+| [composants.md](composants.md) | Boutons, étiquettes, panneaux, champs (dont texte markdown), listes, dépliants, infobulle, fenêtres au centre, médaillons |
 | [audit.md](audit.md) | Écarts et doublons relevés, et plan de nettoyage |
 
 ## Principes

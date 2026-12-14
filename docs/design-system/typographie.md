@@ -6,7 +6,11 @@
 |---|---|
 | Texte de l'interface | `system-ui, "Segoe UI", sans-serif` (police du système, rien à télécharger) |
 | Titres (`h2`, `h3`, nom de la scène, titres de panneau) | `Georgia, "Times New Roman", serif`, pour le côté livre de règles |
-| Valeurs techniques rares | `ui-monospace, Consolas, monospace` |
+| Valeurs techniques rares, syntaxe du markdown (`code`, aide-mémoire) | `ui-monospace, Consolas, monospace` |
+| Verdicts de la fenêtre des dés (Réussite, Échec, Dragon, Démon), mention « N en attente » | **MedievalSharp** (police libre livrée avec l'outil, `@fontsource/medievalsharp`), repli Georgia |
+| Écritures des présentations (classes `police-*`, choix du MJ) | Homemade Apple, Pinyon Script, IM Fell English, UnifrakturMaguntia, Cinzel : **seulement** dans la fenêtre de présentation et son éditeur |
+
+Les polices décoratives restent à leur place : jamais pour un bouton, un champ ou un texte d'aide.
 
 ## Tailles relevées dans l'existant
 
@@ -31,3 +35,10 @@ d'endroits comme le détail d'un combattant ou le résultat d'une opposition. À
 
 Deux graisses seulement : normale (400) et grasse (**700**). Aujourd'hui, 600 et 700 coexistent
 (titres de blocs, verdict, numéros de carte) : tout passe à 700.
+
+## Texte mis en forme (markdown)
+
+Dans Portrait et Notes de la fiche (`.texte-markdown`) : titres `#` en `--texte-xl`, `##` en
+`--texte-l`, `###` et plus en `--texte-m`, en Georgia et en couleur accent ; texte courant en
+`--texte-m`, interligne 1,5 ; citation en italique `--discret`. Ces tailles viennent de l'échelle
+ci-dessus : ne pas en ajouter pour un nouveau texte mis en forme.

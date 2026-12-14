@@ -45,4 +45,13 @@ le côté gauche (`-12px 0 32px`), et le soulignement des onglets ses ombres de 
 | `--plan-panneau` | 20 | Panneau Gestion |
 | `--plan-menu` | 25 | Menu des scènes |
 | `--plan-detail` | 30 | Détail de la pastille de connexion |
-| `--plan-bandeau` | 40 | Bandeau « Connexion perdue » |
+| `--plan-bandeau` | 40 | Bandeau « Connexion perdue », fenêtre des dés, présentation |
+| `calc(var(--plan-bandeau) + 10)` | 50 | Éditeur de cadrage (s'ouvre par-dessus une autre fenêtre) |
+
+## Hauteurs communes (ajoutées le 9 décembre 2026)
+
+| Variable | Valeur | Usage |
+|---|---|---|
+| `--hauteur-barre` | 3,4 rem | Barre du haut, onglets de la colonne de droite, ligne « Pas de combat » : tout ce qui doit s'aligner en haut de l'écran |
+| `--hauteur-bouton-barre` | 2,2 rem | Boutons posés dans la barre du haut : horloge, « à la table », ⚙️ |
+| `--hauteur-image-presentation` | `min(56vh, 32rem)` | Hauteur fixe de l'image d'une présentation (fenêtre, éditeur, « Revoir ») |

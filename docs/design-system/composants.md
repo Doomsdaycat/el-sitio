@@ -96,6 +96,15 @@ la ferme. Une ligne par entrée : son nom, puis ♂ et ♀ cliquables ; la forme
 forme en cours. Ligne choisie : fond `--bordure`, nom accent. Fermé : le mot seul, sans symbole.
 Une entrée dont le mot ne change pas (Barde, Elfe…) n'a pas de symboles.
 
+**Texte long mis en forme : `client/src/TexteMarkdown.tsx`** (14 décembre 2026, Portrait et
+Notes de la fiche). En lecture, le texte est mis en forme en markdown (`.texte-markdown` :
+bordure invisible qui devient `--bordure` au survol, curseur texte) ; un clic (ou Entrée) passe en
+écriture dans un `ZoneTexte`, quitter le champ ou Échap revient à la lecture. Au-dessus de la
+zone, un **aide-mémoire** (`.aide-markdown`) : chaque syntaxe dans un petit cadre (fond `--fond`,
+bordure, arrondi `s`, police à chasse fixe, texte `--texte`), suivie de son effet en `--discret`,
+texte `s`, sur une ou plusieurs lignes. Un simple retour à la ligne est gardé. Jamais de HTML
+interprété ni d'image : le texte est vu de tous. Texte vide : phrase d'invite en italique discret.
+
 ## Listes
 
 Les listes (invitations, scènes, pions, présents, combat, journal) partagent la même structure :
@@ -138,3 +147,33 @@ vide de la même largeur (`.place-chevron`) pour que les noms restent alignés.
 Fins et discrets partout : classe `.defile` (`scrollbar-width: thin`, couleur `--bordure`,
 8 px) sur chaque zone qui défile : colonne de la scène, journal, onglet Combat, menu des scènes,
 réglages de la scène, fiches.
+
+## Infobulle
+
+Une seule bulle d'aide au survol : `client/src/Infobulle.tsx` (`.avec-infobulle`, `.infobulle`).
+Elle apparaît **tout de suite** (sans le délai du navigateur), au-dessus du pointeur qu'elle suit,
+posée sur la page par un portail : jamais coupée par une colonne qui défile ou le bas de l'écran.
+Fond `--fond-carte`, bordure, arrondi `m`, ombre `--ombre-flottante`, 20 rem de large au plus,
+plan `--plan-detail`. Au clavier, elle s'ouvre au-dessus de l'élément. Contenu : un nom en gras,
+puis l'explication. À utiliser pour toute nouvelle aide au survol ; l'attribut `title` reste pour
+les textes très courts d'un bouton (« Cliquer pour modifier »).
+
+## Fenêtres au centre
+
+Gestion, fenêtre des dés, présentation et cadrage d'une image partagent la même structure : un
+**fond** fixe sur tout l'écran (`.fond-gestion`, `.fond-lancer`, `.fond-presentation`,
+`.fond-cadrage` : `position: fixed; inset: 0; display: grid; place-items: center`, marge
+`--esp-6`, voile noir de 35, 55 ou 65 % selon `couleurs.md`), puis la fenêtre au centre. Toujours :
+fermeture par Échap ; un clic sur le fond ferme aussi les fenêtres de lecture (dés, présentation,
+cadrage), pas Gestion, où l'on travaille ; ✕ en haut à droite quand il y a de quoi lire ou
+modifier. Une nouvelle fenêtre au centre reprend ce modèle plutôt que d'en
+inventer un.
+
+## Médaillons et images rondes
+
+Toute image ronde de l'interface (avatar de la fiche, portrait d'un PNJ, pastilles des listes)
+passe par `ImageCadree` (`client/src/ImageCadree.tsx`), qui applique le zoom et le centre choisis
+dans l'éditeur de cadrage ; le disque des pions, dessiné sur la carte (Konva), applique le même
+cadrage. Le médaillon de la fiche (`.medaillon`) : 3,75 rem, cercle, bordure 2 px
+accent, initiales en Georgia `--texte-xl` quand il n'y a pas d'image. L'indice d'armure est
+toujours dans un bouclier dessiné (`client/src/Bouclier.tsx`, `.bouclier`), sans infobulle.

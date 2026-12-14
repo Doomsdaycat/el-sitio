@@ -1521,6 +1521,11 @@ select option {
   color: var(--accent);
 }
 
+.texte-markdown code,
+.aide-markdown code {
+  font-family: ui-monospace, Consolas, monospace;
+}
+
 .texte-markdown code {
   font-size: var(--texte-s);
   padding: 0 var(--esp-2);
