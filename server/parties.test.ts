@@ -1025,6 +1025,25 @@ describe("plusieurs parties sur un même serveur", () => {
     assert.deepEqual([derniere(mj).resultat!.type, derniere(mj).resultat!.coffre], ["tresor", true]);
     assert.equal(derniere(j1).indice, "Le coffre s'ouvre…");
     assert.equal(sceneMj().objets.length, 0);
+
+    // Objet libre : emoji, nom et description choisis ; les joueurs lisent la description ; pas d'action.
+    assert.deepEqual(
+      await demander(mj.socket, "mj:objet:poser", { sceneId: scene.id, genre: "libre", icone: " 🗿🪨", titre: "  Statue ", texte: "Une statue\nmoussue.", col: 4, lig: 4 }),
+      { ok: true },
+    );
+    await attendre(100);
+    const statue = sceneMj().objets[0];
+    assert.deepEqual([statue.genre, statue.icone, statue.titre, statue.texte], ["libre", "🗿", "Statue", "Une statue\nmoussue."]);
+    assert.deepEqual([sceneJoueur().objets[0].titre, sceneJoueur().objets[0].texte], ["Statue", "Une statue\nmoussue."]);
+    assert.equal((await demander<R>(mj.socket, "mj:objet:utiliser", { sceneId: scene.id, id: statue.id })).ok, false, "pas d'action");
+    assert.deepEqual(await demander(mj.socket, "mj:objet:modifier", { sceneId: scene.id, id: statue.id, icone: "", titre: "", texte: "Brisée." }), { ok: true });
+    await attendre(100);
+    assert.deepEqual([sceneMj().objets[0].icone, sceneMj().objets[0].titre, sceneMj().objets[0].texte], ["📍", "Objet", "Brisée."]);
+    assert.deepEqual(await demander(mj.socket, "mj:objet:mystere", { sceneId: scene.id, id: statue.id, mystere: true }), { ok: true });
+    await attendre(100);
+    assert.deepEqual([sceneJoueur().objets[0].titre, sceneJoueur().objets[0].texte], ["???", ""]);
+    assert.deepEqual(await demander(mj.socket, "mj:objet:retirer", { sceneId: scene.id, id: statue.id }), { ok: true });
+
     await demander(mj.socket, "mj:montrerScene", { id: null });
     await demander(mj.socket, "mj:viderCartes", {});
   });

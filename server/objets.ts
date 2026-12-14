@@ -1,11 +1,12 @@
-// Objets de la grille (scène immersive) : armes de fortune et coffres, posés par le MJ.
+// Objets de la grille (scène immersive) : armes de fortune, coffres et objets libres, posés par le MJ.
 // Arme de fortune : les joueurs n'en lisent que le nom ; le MJ l'utilise (carte au journal, en
 // secret, puis retirée). Coffre : ouvert à la main par le MJ ; un trésor est tiré à ce moment,
 // au journal en secret, puis le coffre disparaît. Le MJ révèle l'un ou l'autre s'il le veut.
+// Objet libre : nom, description et emoji choisis par le MJ, modifiables, sans action.
 
 import { randomBytes } from "node:crypto";
 import { contenuEcrit, tirerCarteTresor, tirerTresor, type ResultatTresor } from "../shared/cartes.ts";
-import { CONTENU_COFFRE_MAX, degatsDeCarte, ICONES_OBJETS, texteIcone, OBJETS_MAX, TITRE_COFFRE, type GenreObjet, type ObjetGrille, type ResultatFortune } from "../shared/objets.ts";
+import { CONTENU_COFFRE_MAX, degatsDeCarte, ICONES_OBJETS, lireIconeLibre, lireTexteLibre, texteIcone, OBJETS_MAX, TITRE_COFFRE, type GenreObjet, type ObjetGrille, type ResultatFortune } from "../shared/objets.ts";
 import type { Scene } from "../shared/scenes.ts";
 import { base } from "./base.ts";
 import { lireCartesModeles } from "./cartes.ts";
@@ -107,6 +108,9 @@ export function brancherObjets(io: Io, socket: SocketBrumeland, partieId: number
         carteId?: string | null;
         tresorId?: string | null;
         contenu?: string;
+        titre?: string;
+        texte?: string;
+        icone?: string;
         col: number;
         lig: number;
         mystere?: boolean;
@@ -125,6 +129,9 @@ export function brancherObjets(io: Io, socket: SocketBrumeland, partieId: number
           titre = carte.titre;
           texte = carte.texte;
           icone = carte.icone || ICONES_OBJETS.fortune;
+        } else if (d?.genre === "libre") {
+          ({ titre, texte } = lireTexteLibre(d));
+          icone = lireIconeLibre(d.icone);
         } else if (d?.genre !== "coffre") {
           throw new ErreurObjet("Objet inconnu.");
         }
@@ -143,6 +150,19 @@ export function brancherObjets(io: Io, socket: SocketBrumeland, partieId: number
         return { ok: true };
       },
     ),
+  );
+
+  // Objet libre déjà posé : nom, description et emoji.
+  socket.on(
+    "mj:objet:modifier",
+    proteger((d: { sceneId: string; id: string; titre: string; texte: string; icone: string }) => {
+      const s = scene(d?.sceneId);
+      const o = objet(s, d?.id);
+      if (o.genre !== "libre") throw new ErreurObjet("Seul un objet libre se modifie.");
+      const change = { ...lireTexteLibre(d ?? {}), icone: lireIconeLibre(d?.icone) };
+      ecrireObjets(io, partieId, s.id, s.objets.map((x) => (x.id === o.id ? { ...x, ...change } : x)));
+      return { ok: true };
+    }),
   );
 
   // Changer le contenu d'un coffre déjà posé.
@@ -205,6 +225,7 @@ export function brancherObjets(io: Io, socket: SocketBrumeland, partieId: number
     proteger((d: { sceneId: string; id: string }) => {
       const s = scene(d?.sceneId);
       const o = objet(s, d?.id);
+      if (o.genre === "libre") throw new ErreurObjet("Un objet libre n'a pas d'action.");
       if (o.genre === "coffre") {
         if (!ouvrir(io, partieId, s, o, auteur())) throw new ErreurObjet("Aucune carte de trésor (Gestion › Cartes) : écris le contenu du coffre.");
         return { ok: true };

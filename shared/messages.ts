@@ -332,7 +332,7 @@ export interface MessagesClient {
   "mj:importerArmes": (demande: { contenu: string }, reponse: (r: Reponse) => void) => void;
   "mj:importerCartes": (demande: { contenu: string }, reponse: (r: Reponse) => void) => void;
   "mj:viderCartes": (demande: Record<string, never>, reponse: (r: Reponse) => void) => void;
-  /** Objets de la grille (MJ) : arme de fortune (carte choisie, ou au hasard si carteId est vide) ou coffre. */
+  /** Objets de la grille (MJ) : arme de fortune (carte choisie, ou au hasard si carteId est vide), coffre ou objet libre. */
   "mj:objet:poser": (
     demande: {
       sceneId: string;
@@ -340,6 +340,10 @@ export interface MessagesClient {
       carteId?: string | null;
       tresorId?: string | null;
       contenu?: string;
+      /** Objet libre : nom, description et emoji. */
+      titre?: string;
+      texte?: string;
+      icone?: string;
       col: number;
       lig: number;
       mystere?: boolean;
@@ -350,6 +354,11 @@ export interface MessagesClient {
   "mj:objet:mystere": (d: { sceneId: string; id: string; mystere: boolean }, repondre: (r: Reponse) => void) => void;
   "mj:objet:contenu": (
     demande: { sceneId: string; id: string; tresorId: string | null; contenu: string },
+    reponse: (r: Reponse) => void,
+  ) => void;
+  /** Objet libre déjà posé : nom, description et emoji. */
+  "mj:objet:modifier": (
+    demande: { sceneId: string; id: string; titre: string; texte: string; icone: string },
     reponse: (r: Reponse) => void,
   ) => void;
   "mj:objet:cacher": (demande: { sceneId: string; id: string; cache: boolean }, reponse: (r: Reponse) => void) => void;

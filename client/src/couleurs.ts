@@ -53,8 +53,11 @@ export const BROUILLARD = "#0b0a0e";
 export const BROUILLARD_TRANSPARENT = "rgba(11, 10, 14, 0)";
 export const BROUILLARD_OPAQUE = "rgba(11, 10, 14, 1)";
 
-/** Objets de la grille : tuile d'une arme de fortune (vert mousse) et d'un coffre (or). */
+/** Objets de la grille : tuile d'une arme de fortune (vert mousse), d'un coffre (or) et d'un objet libre. */
 export const OBJET_FORTUNE_FOND = "#26301f";
 export const OBJET_FORTUNE_BORD = "#a4b866";
 export const OBJET_COFFRE_FOND = "#3a2f1c";
 export const OBJET_COFFRE_BORD = OR;
+/** Objet libre (emoji choisi par le MJ) : tuile neutre, bord parchemin. */
+export const OBJET_LIBRE_FOND = "#2a2722";
+export const OBJET_LIBRE_BORD = "#c9bb98";

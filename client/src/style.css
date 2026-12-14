@@ -6975,9 +6975,54 @@ button.recadrer-vignette:hover {
   margin-left: auto;
 }
 
+/* Objet libre : emoji dans un champ étroit, nom et description. */
+.emoji-objet {
+  width: 2.6rem;
+  text-align: center;
+  font-size: var(--texte-l);
+}
+
+.choix-objet .nom-objet-libre {
+  width: 9rem;
+  min-width: 0;
+}
+
+.choix-objet .texte-objet-libre {
+  width: 16rem;
+  min-width: 0;
+}
+
+.ligne-objet-libre {
+  display: flex;
+  gap: var(--esp-3);
+}
+
+.ligne-objet-libre .nom-objet-libre {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Menu d'un objet libre posé : les champs restent dans le cadre du menu. */
+.contenu-objet input,
+.contenu-objet textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.contenu-objet textarea {
+  width: 100%;
+}
+
+/* Description d'un objet libre au survol : ses retours à la ligne gardés. */
+.bulle-objet .carte-jeu > p.texte-objet-libre-lu {
+  font-size: var(--texte-s);
+  white-space: pre-line;
+}
+
 /* Coffre posé : son contenu, modifiable, sur une ligne à part du menu. */
 .contenu-objet {
   flex-basis: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--esp-3);

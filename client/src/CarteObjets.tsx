@@ -1,4 +1,4 @@
-// Objets de la grille (scène immersive) : armes de fortune et coffres. Une petite tuile sur sa
+// Objets de la grille (scène immersive) : armes de fortune, coffres et objets libres. Une petite tuile sur sa
 // case ; survol = la carte (posée par Carte.tsx au-dessus de la scène) ; le MJ les glisse
 // (outil Déplacer) et un clic ouvre leurs actions.
 
@@ -7,7 +7,7 @@ import { Group, Image as ImageKonva, Rect, Text } from "react-konva";
 import { caseSous, coinCase, type Grille } from "../../shared/carte.ts";
 import { ICONE_MYSTERE, type ObjetGrille } from "../../shared/objets.ts";
 import { useImageIcone } from "./iconesObjets.tsx";
-import { FOND, OBJET_COFFRE_BORD, OBJET_COFFRE_FOND, OBJET_FORTUNE_BORD, OBJET_FORTUNE_FOND } from "./couleurs.ts";
+import { FOND, OBJET_COFFRE_BORD, OBJET_COFFRE_FOND, OBJET_FORTUNE_BORD, OBJET_FORTUNE_FOND, OBJET_LIBRE_BORD, OBJET_LIBRE_FOND } from "./couleurs.ts";
 
 export function ObjetCarte(props: {
   objet: ObjetGrille;
@@ -64,8 +64,8 @@ export function ObjetCarte(props: {
         width={cote}
         height={cote}
         cornerRadius={cote * 0.2}
-        fill={objet.genre === "coffre" ? OBJET_COFFRE_FOND : OBJET_FORTUNE_FOND}
-        stroke={objet.genre === "coffre" ? OBJET_COFFRE_BORD : OBJET_FORTUNE_BORD}
+        fill={objet.genre === "coffre" ? OBJET_COFFRE_FOND : objet.genre === "libre" ? OBJET_LIBRE_FOND : OBJET_FORTUNE_FOND}
+        stroke={objet.genre === "coffre" ? OBJET_COFFRE_BORD : objet.genre === "libre" ? OBJET_LIBRE_BORD : OBJET_FORTUNE_BORD}
         strokeWidth={Math.max(1, t * 0.05)}
         dash={objet.cache ? [t * 0.08, t * 0.06] : undefined}
         shadowColor={FOND}

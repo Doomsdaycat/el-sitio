@@ -39,6 +39,7 @@ import { CarteJeuVue } from "./CarteJeuVue.tsx";
 import { ObjetCarte } from "./CarteObjets.tsx";
 import { ICONE_MYSTERE, ICONES_OBJETS, texteIcone } from "../../shared/objets.ts";
 import { IconeObjet } from "./iconesObjets.tsx";
+import { ChoixObjetLibre, EditeurObjetLibre, type ObjetLibre } from "./ObjetLibre.tsx";
 import { ChoixContenuCoffre, nomTresor, resumeContenu, type Contenu } from "./ContenuCoffre.tsx";
 import { lireMolette } from "./molette.ts";
 
@@ -116,7 +117,8 @@ export function Carte(props: {
   // dont le MJ a ouvert les actions.
   const cartesJeu = useEtat("cartes");
   const fortunes = cartesJeu.filter((c) => c.genre === "fortune");
-  const [genrePose, setGenrePose] = useState<"fortune" | "coffre">("fortune");
+  const [genrePose, setGenrePose] = useState<"fortune" | "coffre" | "libre">("fortune");
+  const [librePose, setLibrePose] = useState<ObjetLibre>({ icone: "", titre: "", texte: "" });
   const [fortunePosee, setFortunePosee] = useState("");
   const [mysterePose, setMysterePose] = useState(false);
   const [contenuPose, setContenuPose] = useState<Contenu>({ tresorId: null, contenu: "" });
@@ -128,7 +130,7 @@ export function Carte(props: {
   }, [objetOuvert, scene.objets]);
   function poserObjet(c: Case) {
     const carteId = genrePose === "fortune" ? fortunePosee || null : null;
-    const contenu = genrePose === "coffre" ? contenuPose : {};
+    const contenu = genrePose === "coffre" ? contenuPose : genrePose === "libre" ? librePose : {};
     socket.emit("mj:objet:poser", { sceneId: scene.id, genre: genrePose, carteId, ...contenu, col: c.col, lig: c.lig, mystere: mysterePose }, (r: Reponse) =>
       setErreur(r.ok ? null : r.erreur),
     );
@@ -415,7 +417,7 @@ export function Carte(props: {
                   ...(estMj && scene.brouillard.actif
                     ? ([["brouillard", "☁️ Brouillard", "Révéler ou recouvrir des zones de la carte"]] as const)
                     : []),
-                  ...(estMj ? ([["objets", "🧰 Objets", "Poser une arme de fortune ou un coffre sur une case"]] as const) : []),
+                  ...(estMj ? ([["objets", "🧰 Objets", "Poser une arme de fortune, un coffre ou un objet libre sur une case"]] as const) : []),
                   ...(estMj ? ([["grille", "📐 Grille", "Caler la grille sur celle dessinée sur l'image"]] as const) : []),
                 ] as const
               ).map(([id, nom, aide]) => (
@@ -493,6 +495,14 @@ export function Carte(props: {
                 >
                   <IconeObjet icone={ICONES_OBJETS.coffre} /> Coffre
                 </button>
+                <button
+                  type="button"
+                  className={genrePose === "libre" ? "outil actif" : "outil secondaire"}
+                  title="Un objet sans action : son emoji, son nom et une description que tout le monde lit au survol."
+                  onClick={() => setGenrePose("libre")}
+                >
+                  {ICONES_OBJETS.libre} Objet libre
+                </button>
               </span>
               {/* Un seul choix, juste après les deux boutons : l'arme, ou le contenu du coffre. */}
               <span className="choix-objet">
@@ -506,8 +516,10 @@ export function Carte(props: {
                       </option>
                     ))}
                   </select>
-                ) : (
+                ) : genrePose === "coffre" ? (
                   <ChoixContenuCoffre valeur={contenuPose} surChangement={setContenuPose} />
+                ) : (
+                  <ChoixObjetLibre valeur={librePose} surChangement={setLibrePose} />
                 )}
               </span>
               <span className="a-droite-objets" />
@@ -798,9 +810,11 @@ export function Carte(props: {
               <div className="bulle-objet" style={style}>
                 {estMj && objetOuvert === montre.id && (
                   <div className="actions-objet">
-                    <button type="button" className="secondaire" onClick={() => actionObjet("mj:objet:utiliser", montre.id)}>
-                      {montre.genre === "fortune" ? "⚔️ Utiliser" : "🔓 Ouvrir"}
-                    </button>
+                    {montre.genre !== "libre" && (
+                      <button type="button" className="secondaire" onClick={() => actionObjet("mj:objet:utiliser", montre.id)}>
+                        {montre.genre === "fortune" ? "⚔️ Utiliser" : "🔓 Ouvrir"}
+                      </button>
+                    )}
                     <button
                       type="button"
                       className={montre.cache ? "secondaire actif" : "secondaire"}
@@ -830,6 +844,14 @@ export function Carte(props: {
                     <button type="button" className="lien fermer-objet" aria-label="Fermer" onClick={() => setObjetOuvert(null)}>
                       Fermer
                     </button>
+                    {montre.genre === "libre" && (
+                      <EditeurObjetLibre
+                        valeur={{ icone: montre.icone, titre: montre.titre, texte: montre.texte }}
+                        enregistrer={(v) =>
+                          socket.emit("mj:objet:modifier", { sceneId: scene.id, id: montre.id, ...v }, (r: Reponse) => setErreur(r.ok ? null : r.erreur))
+                        }
+                      />
+                    )}
                     {montre.genre === "coffre" && (
                       <div className="contenu-objet">
                         <ChoixContenuCoffre
@@ -843,7 +865,15 @@ export function Carte(props: {
                     )}
                   </div>
                 )}
-                {!estMj ? (
+                {montre.genre === "libre" && (estMj || montre.texte) ? (
+                  // Objet libre : son nom et sa description, pour tout le monde.
+                  <div className="carte-jeu">
+                    <header>
+                      <h4>{montre.titre}</h4>
+                    </header>
+                    {montre.texte ? <p className="texte-objet-libre-lu">{montre.texte}</p> : <p className="petit discret">Pas de description.</p>}
+                  </div>
+                ) : !estMj ? (
                   <span className="nom-objet">
                     {montre.titre}
                   </span>
