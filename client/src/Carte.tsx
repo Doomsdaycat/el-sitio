@@ -292,6 +292,11 @@ export function Carte(props: {
     const f = p.type === "pj" ? fiches?.find((x) => x.joueurId === p.joueurId) : undefined;
     return f ? ETATS.filter((e) => f.etats.includes(e.id)).map((e) => nomEtat(e, estFeminin(f))) : [];
   };
+  /** Personnage joueur au féminin (marqueurs accordés au survol de son pion). */
+  const femininDuPion = (p: Pion): boolean => {
+    const f = p.type === "pj" ? fiches?.find((x) => x.joueurId === p.joueurId) : undefined;
+    return f ? estFeminin(f) : false;
+  };
   const deplacementDuPion = (p: Pion) => {
     const fiche = p.joueurId !== null ? fiches?.find((f) => f.joueurId === p.joueurId) : undefined;
     return fiche ? deplacement(fiche) : null;
@@ -743,6 +748,7 @@ export function Carte(props: {
                       cadrage={cadrageDuPion(p)}
                       vie={vieDuPion(p)}
                       etats={etatsDuPion(p)}
+                      feminin={femininDuPion(p)}
                       grille={grille}
                       echelle={echelle}
                       deplacable={outil === "deplacer" && (estMj || p.joueurId === moiId)}

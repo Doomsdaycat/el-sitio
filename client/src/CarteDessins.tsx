@@ -5,7 +5,7 @@ import { carreVisible, type Cadrage } from "../../shared/cadrage.ts";
 import Konva from "konva";
 import { useEffect, useRef, useState } from "react";
 import { Circle, Group, Line, Rect, Shape, Text } from "react-konva";
-import { caseSous, coinCase, distanceCases, MARQUEURS, METRES_PAR_CASE, type Case, type Grille, type Pion } from "../../shared/carte.ts";
+import { caseSous, coinCase, distanceCases, MARQUEURS, METRES_PAR_CASE, nomMarqueur, type Case, type Grille, type Pion } from "../../shared/carte.ts";
 import { decouperTrace, type EtapeTrace } from "../../shared/combat.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { peutModifierTrait, type TraitDessin } from "../../shared/dessin.ts";
@@ -334,6 +334,8 @@ export function PionCarte(props: {
   vie: { actuels: number; max: number } | null;
   /** États du personnage (Épuisé, Malade…), montrés au survol. */
   etats: string[];
+  /** Personnage au féminin : marqueurs accordés (« Affamée »). */
+  feminin: boolean;
   grille: Grille;
   echelle: number;
   deplacable: boolean;
@@ -399,7 +401,7 @@ export function PionCarte(props: {
   const lignesDetail: { texte: string; couleur?: string }[] = [
     ...(props.vie ? [{ texte: `PS ${props.vie.actuels} / ${props.vie.max}` }] : []),
     ...parTrois(props.etats).map((texte) => ({ texte, couleur: VIE_MOYENNE })),
-    ...parTrois(marqueurs.map((m) => `${m.icone} ${m.nom}`)).map((texte) => ({ texte })),
+    ...parTrois(marqueurs.map((m) => `${m.icone} ${nomMarqueur(m, props.feminin)}`)).map((texte) => ({ texte })),
   ];
   // Icônes des marqueurs en haut à gauche du pion (trois au plus, puis « +N »).
   const icones = marqueurs.length > 3 ? `${marqueurs.slice(0, 3).map((m) => m.icone).join("")}+${marqueurs.length - 3}` : marqueurs.map((m) => m.icone).join("");

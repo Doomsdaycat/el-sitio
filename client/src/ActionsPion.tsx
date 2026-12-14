@@ -4,10 +4,10 @@
 
 import { useRef, useState } from "react";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
-import { MARQUEURS, type EtatPion, type Pion } from "../../shared/carte.ts";
+import { MARQUEURS, nomMarqueur, type EtatPion, type Pion } from "../../shared/carte.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { FORMATS_IMAGE, urlImage } from "../../shared/scenes.ts";
-import { AVATAR_TAILLE_MAX } from "../../shared/fiche.ts";
+import { AVATAR_TAILLE_MAX, estFeminin } from "../../shared/fiche.ts";
 import { jeton, socket } from "./connexion.ts";
 import { ouvrirFichePion, recadrer, useEtat } from "./etat.ts";
 import { ImageCadree, VignettePortrait } from "./ImageCadree.tsx";
@@ -36,11 +36,19 @@ function modifierPion(id: string, changement: { etat?: EtatPion; cache?: boolean
   socket.emit("mj:modifierPion", { id, ...changement }, repondre);
 }
 
+/** Le pion est-il celui d'un personnage joueur au féminin (pour accorder les marqueurs) ? */
+function useFeminin(pion: Pion): boolean {
+  const fiches = useEtat("fiches");
+  const fiche = pion.type === "pj" ? fiches?.find((f) => f.joueurId === pion.joueurId) : undefined;
+  return fiche ? estFeminin(fiche) : false;
+}
+
 /** Icônes des marqueurs posés, avec leurs noms au survol. */
 export function IconesMarqueurs({ pion }: { pion: Pion }) {
+  const feminin = useFeminin(pion);
   const poses = MARQUEURS.filter((m) => pion.marqueurs.includes(m.id));
   if (poses.length === 0) return null;
-  return <span title={poses.map((m) => m.nom).join(", ")}>{poses.map((m) => m.icone).join("")}</span>;
+  return <span title={poses.map((m) => nomMarqueur(m, feminin)).join(", ")}>{poses.map((m) => m.icone).join("")}</span>;
 }
 
 /** Pastille (ou portrait) d'un pion de PNJ : un clic ouvre le choix du portrait. */
@@ -164,6 +172,7 @@ export function ActionsPion(props: {
 /** Ce qui se déplie sous les boutons : la liste des marqueurs ou le choix du portrait. */
 export function DetailActionsPion({ pion: p, extension, repondre }: { pion: Pion; extension: ExtensionPion; repondre: (r: Reponse) => void }) {
   const portraits = useEtat("portraits");
+  const feminin = useFeminin(p);
   const [envoi, setEnvoi] = useState(false);
   const choixFichier = useRef<HTMLInputElement>(null);
 
@@ -183,7 +192,7 @@ export function DetailActionsPion({ pion: p, extension, repondre }: { pion: Pion
                 aria-pressed={actif}
                 onClick={() => modifierPion(p.id, { marqueurs: actif ? p.marqueurs.filter((x) => x !== m.id) : [...p.marqueurs, m.id] }, repondre)}
               >
-                {m.icone} {m.nom}
+                {m.icone} {nomMarqueur(m, feminin)}
               </button>
             );
           })}
