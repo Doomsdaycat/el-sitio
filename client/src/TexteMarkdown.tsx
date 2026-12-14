@@ -16,11 +16,9 @@ const AIDE_MARKDOWN: [string, string][] = [
   ["## Titre", "sous-titre"],
   ["**mot**", "gras"],
   ["*mot*", "italique"],
-  ["~~mot~~", "barré"],
   ["- ", "liste"],
   ["1. ", "liste numérotée"],
   ["> ", "citation"],
-  ["[texte](https://…)", "lien"],
   ["---", "trait"],
 ];
 
