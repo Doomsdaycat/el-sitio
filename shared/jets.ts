@@ -2,7 +2,7 @@
 // Les tirages eux-mêmes sont toujours faits par le serveur.
 
 import type { Cadrage } from "./cadrage.ts";
-import type { PolicePresentation } from "./presentations.ts";
+import type { Destinataire, PolicePresentation } from "./presentations.ts";
 import type { ResultatFortune } from "./objets.ts";
 import type { ResultatTresor } from "./cartes.ts";
 import type { CleTable, ResultatTable } from "./tables.ts";
@@ -186,6 +186,8 @@ export interface ResultatPresentation {
   cadrage?: Cadrage | null;
   /** Présentation libre : police du titre et du texte. */
   police?: PolicePresentation;
+  /** Montrée seulement à ces joueurs (absent : à tous) ; les autres n'en reçoivent rien. */
+  destinataires?: Destinataire[];
 }
 
 /** Longueur maximale de la phrase d'accroche d'une présentation. */

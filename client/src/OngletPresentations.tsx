@@ -7,7 +7,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { Reponse } from "../../shared/messages.ts";
 import {
+  aererTexte,
   erreurPresentation,
+  sansMarkdown,
   TEXTE_AVEC_IMAGE_MAX,
   TITRE_PRESENTATION_MAX,
   type PresentationPreparee, lirePolice, POLICES_PRESENTATION } from "../../shared/presentations.ts";
@@ -15,8 +17,10 @@ import { urlImage } from "../../shared/scenes.ts";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import { ImagePresentation, ReglageImagePresentation } from "./ImagePresentation.tsx";
 import { socket } from "./connexion.ts";
+import { ChoixDestinataires, nomsChoisis, useJoueurs } from "./Destinataires.tsx";
 import { ouvrirGestion, ouvrirPresentation, useEtat } from "./etat.ts";
 import { CommandesOrdre, useOrdre } from "./Ordre.tsx";
+import { TexteMarkdown } from "./TexteMarkdown.tsx";
 import { ZoneTexte } from "./ZoneTexte.tsx";
 
 /** Délai avant d'enregistrer ce qu'on tape (titre, texte). */
@@ -27,7 +31,7 @@ const FILTRE_A_PARTIR_DE = 12;
 
 const simplifier = (texte: string) => texte.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-/** Montre une présentation aux joueurs (fenêtre chez tous et ligne au journal). */
+/** Montre une présentation aux joueurs choisis pour elle, tous par défaut (fenêtre et ligne au journal). */
 function montrer(id: string, surErreur: (e: string | null) => void) {
   socket.emit("mj:presentation:montrer", { id }, (r: Reponse) => surErreur(r.ok ? null : r.erreur));
 }
@@ -35,6 +39,7 @@ function montrer(id: string, surErreur: (e: string | null) => void) {
 export function OngletPresentations() {
   const liste = useEtat("presentations");
   const ouverte = useEtat("presentationOuverte");
+  const joueurs = useJoueurs();
   const [choisi, setChoisi] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const repondre = (r: Reponse) => setErreur(r.ok ? null : r.erreur);
@@ -66,6 +71,7 @@ export function OngletPresentations() {
           {liste.map((p) => {
             const ligne = ordre(p, p.titre || "Sans titre");
             const refus = erreurPresentation(p);
+            const pour = nomsChoisis(p.destinataires, joueurs);
             return (
               <li
                 key={p.id}
@@ -84,15 +90,16 @@ export function OngletPresentations() {
                   )}
                   <span className="texte-entree-pnj">
                     <span className={p.titre ? "nom-pnj" : "nom-pnj discret"}>{p.titre || "Sans titre"}</span>
-                    {p.texte && <span className="discret petit extrait-presentation">{p.texte}</span>}
+                    {pour && <span className="petit pour-presentation">pour {pour}</span>}
+                    {p.texte && <span className="discret petit extrait-presentation">{sansMarkdown(p.texte)}</span>}
                   </span>
                 </button>
                 <button
                   type="button"
                   className="secondaire montrer-presentation"
                   disabled={refus !== null}
-                  title={refus ?? "Présenter aux joueurs"}
-                  aria-label={`Présenter « ${p.titre || "Sans titre"} » aux joueurs`}
+                  title={refus ?? (pour ? `Présenter seulement à ${pour}` : "Présenter aux joueurs")}
+                  aria-label={`Présenter « ${p.titre || "Sans titre"} » ${pour ? `seulement à ${pour}` : "aux joueurs"}`}
                   onClick={() => montrer(p.id, setErreur)}
                 >
                   🎭
@@ -144,7 +151,9 @@ function EditeurPresentation({ presentation: p }: { presentation: PresentationPr
     setAjuster(false);
   };
 
+  const pour = nomsChoisis(p.destinataires, useJoueurs());
   const refus = erreurPresentation({ titre: titre.trim(), image: p.image, texte: texte.trim() });
+  const placeholderTexte = p.image ? "Texte d'accompagnement (facultatif)" : "Texte : description, lettre, inscription… (facultatif)";
   const trop = p.image !== null && texte.trim().length > TEXTE_AVEC_IMAGE_MAX;
 
   return (
@@ -153,18 +162,22 @@ function EditeurPresentation({ presentation: p }: { presentation: PresentationPr
         <button
           type="button"
           disabled={refus !== null}
-          title={refus ?? "Montrer à tous les joueurs (fenêtre au centre et ligne au journal)"}
+          title={refus ?? `Montrer ${pour ? `seulement à ${pour}` : "à tous les joueurs"} (fenêtre au centre et ligne au journal)`}
           onClick={() => {
             envoyer();
             montrer(p.id, setErreur);
           }}
         >
-          🎭 Présenter aux joueurs
+          🎭 {pour ? `Présenter à ${pour}` : "Présenter aux joueurs"}
         </button>
         <BoutonConfirmer variante="lien" classe="a-droite" confirmation="Supprimer ?" surConfirmer={() => socket.emit("mj:presentation:supprimer", { id: p.id }, repondre)}>
           Supprimer
         </BoutonConfirmer>
       </div>
+      <ChoixDestinataires
+        choisis={p.destinataires ?? null}
+        surChangement={(destinataires) => socket.emit("mj:presentation:modifier", { id: p.id, destinataires }, repondre)}
+      />
       {erreur && <p className="erreur">{erreur}</p>}
 
       {/* La présentation telle que les joueurs la verront. */}
@@ -229,16 +242,28 @@ function EditeurPresentation({ presentation: p }: { presentation: PresentationPr
           }}
         />
         <div className="texte-editeur-presentation">
-          <ZoneTexte
-            value={texte}
-            maxLength={p.image && !trop ? TEXTE_AVEC_IMAGE_MAX : undefined}
+          {/* Markdown : mis en forme en lecture, texte brut pendant qu'on l'écrit. */}
+          <TexteMarkdown
+            label="Texte"
+            valeur={aererTexte(texte)}
             hauteur={p.image ? 72 : 200}
-            placeholder={p.image ? "Texte d'accompagnement (facultatif)" : "Texte : description, lettre, inscription… (facultatif)"}
-            aria-label="Texte"
-            onChange={(e) => {
-              setTexte(e.target.value);
-              changer({ texte: e.target.value });
-            }}
+            modifiable
+            placeholder={placeholderTexte}
+            champ={(surQuitter) => (
+              <ZoneTexte
+                autoFocus
+                value={texte}
+                maxLength={p.image && !trop ? TEXTE_AVEC_IMAGE_MAX : undefined}
+                hauteur={p.image ? 72 : 200}
+                placeholder={placeholderTexte}
+                aria-label="Texte"
+                onBlur={surQuitter}
+                onChange={(e) => {
+                  setTexte(e.target.value);
+                  changer({ texte: e.target.value });
+                }}
+              />
+            )}
           />
           {p.image && (
             <p className={trop ? "erreur petit compteur-presentation" : "discret petit compteur-presentation"}>

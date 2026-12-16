@@ -23,6 +23,14 @@ export interface PresentationPreparee {
   texte: string;
   /** Police du titre et du texte (lettre, grimoire…), absente : celle de l'outil. */
   police?: PolicePresentation;
+  /** Joueurs à qui la montrer (numéros de participant), ou null / absent : tous. */
+  destinataires?: number[] | null;
+}
+
+/** Joueur à qui une présentation a été montrée (nom au moment de la présentation). */
+export interface Destinataire {
+  id: number;
+  nom: string;
 }
 
 /** Polices d'un message : celle de l'outil, ou une écriture d'ambiance (polices libres livrées avec l'outil). */
@@ -41,18 +49,32 @@ export const POLICES_PRESENTATION: { id: PolicePresentation; nom: string }[] = [
 export const lirePolice = (brut: unknown): PolicePresentation =>
   POLICES_PRESENTATION.find((p) => p.id === brut)?.id ?? "normale";
 
-/** Texte sur plusieurs lignes : fins de ligne unifiées, espaces resserrés, trois lignes vides au plus. */
+/** Texte sur plusieurs lignes : fins de ligne unifiées, espaces resserrés (sauf le retrait d'une sous-liste), trois lignes vides au plus. */
 export function lireTextePresentation(brut: unknown, max = TEXTE_SANS_IMAGE_MAX): string {
   if (typeof brut !== "string") return "";
   return brut
     .normalize("NFC")
     .replace(/\r\n?/g, "\n")
-    .replace(/[^\S\n]+/g, " ")
-    .replace(/ *\n */g, "\n")
+    .split("\n")
+    .map((ligne) => (/^\s+([-*+]|\d+[.)])\s/.exec(ligne) ? ligne.match(/^\s+/)![0] : "") + ligne.replace(/\s+/g, " ").trim())
+    .join("\n")
     .replace(/\n{4,}/g, "\n\n\n")
     .trim()
     .slice(0, max);
 }
+
+/** Le markdown réduit plusieurs lignes vides à une seule : on garde celles qu'a voulues le MJ. */
+export const aererTexte = (texte: string): string => texte.replace(/\n{3,}/g, (vides) => "\n\n" + "\u00a0\n\n".repeat(vides.length - 2));
+
+/** Texte sans ses signes de markdown, pour un court extrait (liste, journal). */
+export const sansMarkdown = (texte: string): string =>
+  texte
+    .replace(/^\s*([-*_])(\s*\1){2,}\s*$/gm, "")
+    .replace(/^\s*(#{1,6}|>|[-*+])\s+/gm, "")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/(\*\*|__|~~)(?=\S)(.+?)\1/g, "$2")
+    .replace(/(^|[^\p{L}\p{N}])([*_])(?=\S)([^*_\n]+?)\2(?![\p{L}\p{N}])/gmu, "$1$3")
+    .trim();
 
 /** Titre sur une ligne. */
 export function lireTitrePresentation(brut: unknown): string {

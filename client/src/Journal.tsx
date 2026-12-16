@@ -27,9 +27,11 @@ import {
 import type { Reponse } from "../../shared/messages.ts";
 import { infosTable, tableProposee, type ResultatTable } from "../../shared/tables.ts";
 import { socket } from "./connexion.ts";
+import { useNomsDestinataires } from "./Destinataires.tsx";
 import { choisirCibleOpposition, montrerPresentation, useEtat } from "./etat.ts";
 import { MedaillonPnj } from "./GestionPnj.tsx";
 import type { ResultatPresentation } from "../../shared/jets.ts";
+import { sansMarkdown } from "../../shared/presentations.ts";
 import { urlImage } from "../../shared/scenes.ts";
 import { AIDE_REPOUSSER, choixCritiques, CRITIQUES, effetManoeuvre, issueManoeuvre, manoeuvre, peutRepousser, texteEffet, type ChoixCritique } from "../../shared/manoeuvres.ts";
 import type { GainRepos as Gain, ResultatRepos } from "../../shared/repos.ts";
@@ -443,7 +445,7 @@ function ApercuPresentation({ id, r }: { id: number; r: ResultatPresentation }) 
         r.image && <img className="vignette-presentation" src={urlImage(r.image)} alt="" loading="lazy" />
       )}
       {r.phrase && <p className="phrase-presentation">« {r.phrase} »</p>}
-      {r.texte && <p className="texte-apercu-presentation">{r.texte}</p>}
+      {r.texte && <p className="texte-apercu-presentation">{sansMarkdown(r.texte)}</p>}
       <button type="button" className="lien" onClick={() => montrerPresentation({ id, ...r })}>
         Revoir
       </button>
@@ -469,6 +471,7 @@ export function Entree(props: {
   const feminin = !!ficheConcernee && estFeminin(ficheConcernee);
   const etatsDejaSubis = ficheConcernee?.etats ?? [];
   const pour = nomPour(entree, fiches);
+  const pourQui = useNomsDestinataires(r?.type === "presentation" ? r.destinataires : undefined, moiId);
   const moi = { id: moiId, role: estMj ? ("mj" as const) : ("joueur" as const) };
   const opposant = trouverOpposant(entree.id, journal);
   const paire = r?.type === "competence" || masque ? paireOpposition(entree, journal) : null;
@@ -524,6 +527,7 @@ export function Entree(props: {
   // Contexte en petit, sous « qui · quoi » : pour qui, opposition, état subi.
   const contexte: React.ReactNode[] = [];
   if (pour) contexte.push(<>pour {pour}</>);
+  if (pourQui) contexte.push(<>montrée seulement à {pourQui}</>);
   if (entree.opposeA !== null) {
     contexte.push(
       <>

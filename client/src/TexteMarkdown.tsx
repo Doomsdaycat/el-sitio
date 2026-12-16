@@ -1,14 +1,10 @@
-// Texte long de la fiche (Portrait, Notes) lu en markdown : mis en forme en lecture, texte brut
+// Texte long (Portrait et Notes de la fiche, texte d'une présentation) lu en markdown : mis en forme en lecture, texte brut
 // pendant qu'on l'écrit. Un clic sur le texte passe en écriture, quitter le champ revient à la
-// lecture. Un simple retour à la ligne est gardé (remark-breaks) : les textes écrits avant le
-// markdown, ligne par ligne, s'affichent comme avant. Aucun HTML n'est interprété (react-markdown l'ignore) et les images sont refusées :
-// une fiche est visible de tous, rien ne doit y charger quoi que ce soit d'ailleurs.
+// lecture. Mise en forme : RenduMarkdown.tsx.
 
-import { useState, type MouseEvent } from "react";
-import Markdown from "react-markdown";
-import remarkBreaks from "remark-breaks";
-import remarkGfm from "remark-gfm";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import { ChampTexte } from "./Fiches.tsx";
+import { RenduMarkdown } from "./RenduMarkdown.tsx";
 
 /** Aide-mémoire au-dessus du texte : ce qu'on tape, puis ce que cela donne. */
 const AIDE_MARKDOWN: [string, string][] = [
@@ -25,13 +21,15 @@ const AIDE_MARKDOWN: [string, string][] = [
 export function TexteMarkdown(props: {
   label: string;
   valeur: string;
-  max: number;
   hauteur: number;
   modifiable: boolean;
   placeholder?: string;
-  surValider: (texte: string) => void;
-}) {
-  const { label, valeur, max, hauteur, modifiable, placeholder, surValider } = props;
+} & (
+  | { max: number; surValider: (texte: string) => void; champ?: undefined }
+  /** Champ d'écriture fourni par l'appelant (qui enregistre lui-même), sans aide-mémoire. */
+  | { champ: (surQuitter: () => void) => ReactNode }
+)) {
+  const { label, valeur, hauteur, modifiable, placeholder } = props;
   const [edition, setEdition] = useState(false);
 
   if (edition && modifiable) {
@@ -43,24 +41,30 @@ export function TexteMarkdown(props: {
           if (e.key === "Escape" && e.target instanceof HTMLTextAreaElement) e.target.blur();
         }}
       >
-        <ul className="aide-markdown" aria-label="Mise en forme">
-          {AIDE_MARKDOWN.map(([syntaxe, effet]) => (
-            <li key={effet}>
-              <code>{syntaxe}</code> {effet}
-            </li>
-          ))}
-        </ul>
-        <ChampTexte
-          label={label}
-          valeur={valeur}
-          max={max}
-          multiligne
-          hauteur={hauteur}
-          placeholder={placeholder}
-          autoFocus
-          surQuitter={() => setEdition(false)}
-          surValider={surValider}
-        />
+        {props.champ ? (
+          props.champ(() => setEdition(false))
+        ) : (
+          <>
+            <ul className="aide-markdown" aria-label="Mise en forme">
+              {AIDE_MARKDOWN.map(([syntaxe, effet]) => (
+                <li key={effet}>
+                  <code>{syntaxe}</code> {effet}
+                </li>
+              ))}
+            </ul>
+            <ChampTexte
+              label={label}
+              valeur={valeur}
+              max={props.max}
+              multiligne
+              hauteur={hauteur}
+              placeholder={placeholder}
+              autoFocus
+              surQuitter={() => setEdition(false)}
+              surValider={props.surValider}
+            />
+          </>
+        )}
       </div>
     );
   }
@@ -91,16 +95,7 @@ export function TexteMarkdown(props: {
       }}
     >
       {valeur.trim() ? (
-        <Markdown
-          remarkPlugins={[remarkGfm, remarkBreaks]}
-          disallowedElements={["img"]}
-          unwrapDisallowed
-          components={{
-            a: ({ node: _node, ...lien }) => <a {...lien} target="_blank" rel="noopener noreferrer" />,
-          }}
-        >
-          {valeur}
-        </Markdown>
+        <RenduMarkdown texte={valeur} />
       ) : (
         <p className="texte-markdown-vide">{modifiable ? placeholder || "Cliquer pour écrire…" : "Rien d'écrit pour l'instant."}</p>
       )}

@@ -55,4 +55,4 @@ Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne
 |---|---|---|
 | Bustes illustrés pour PNJ et joueurs | à faire | Générés avec un outil externe (Claude ne génère pas d'images), puis déposés comme avatars. |
 | Lecteur de musique synchronisé | plus tard | Antoine utilise Kenku FM pour l'instant. |
-| Présentation d'un PNJ, V2 | plus tard | La V1 est faite (8 décembre). Idées gardées, pas de V2 pour l'instant (choix d'Antoine) : son de présentation (avec le lecteur de musique), illustration à part du portrait (buste, en pied), présenter à un seul joueur, phrase d'accroche préparée sur la fiche. |
+| Présentation d'un PNJ, V2 | plus tard | La V1 est faite (8 décembre). Idées gardées, pas de V2 pour l'instant (choix d'Antoine) : son de présentation (avec le lecteur de musique), illustration à part du portrait (buste, en pied), phrase d'accroche préparée sur la fiche. |

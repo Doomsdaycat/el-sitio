@@ -8,7 +8,7 @@
 | Titres (`h2`, `h3`, nom de la scène, titres de panneau) | `Georgia, "Times New Roman", serif`, pour le côté livre de règles |
 | Valeurs techniques rares, syntaxe du markdown (`code`, aide-mémoire) | `ui-monospace, Consolas, monospace` |
 | Verdicts de la fenêtre des dés (Réussite, Échec, Dragon, Démon), mention « N en attente » | **MedievalSharp** (police libre livrée avec l'outil, `@fontsource/medievalsharp`), repli Georgia |
-| Écritures des présentations (classes `police-*`, choix du MJ) | Homemade Apple, Pinyon Script, IM Fell English, UnifrakturMaguntia, Cinzel : **seulement** dans la fenêtre de présentation et son éditeur |
+| Écritures des présentations (classes `police-*`, choix du MJ) | Homemade Apple, Pinyon Script, IM Fell English, UnifrakturMaguntia, Cinzel, pour le titre et le message : **seulement** dans la fenêtre de présentation et son éditeur |
 
 Les polices décoratives restent à leur place : jamais pour un bouton, un champ ou un texte d'aide.
 
@@ -42,3 +42,7 @@ Dans Portrait et Notes de la fiche (`.texte-markdown`) : titres `#` en `--texte-
 `--texte-l`, `###` et plus en `--texte-m`, en Georgia et en couleur accent ; texte courant en
 `--texte-m`, interligne 1,5 ; citation en italique `--discret`. Ces tailles viennent de l'échelle
 ci-dessus : ne pas en ajouter pour un nouveau texte mis en forme.
+
+Dans le message d'une présentation (16 décembre 2026), les titres suivent la taille et l'écriture du
+message (`#` 1,5 em, `##` 1,25 em, les autres 1,1 em). L'or (`--or-clair`) est réservé au titre de la
+présentation : **tout le message est de la couleur du texte**, titres, citations et liens compris.

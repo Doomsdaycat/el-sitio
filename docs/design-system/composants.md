@@ -105,6 +105,13 @@ bordure, arrondi `s`, police à chasse fixe, texte `--texte`), suivie de son eff
 texte `s`, sur une ou plusieurs lignes. Un simple retour à la ligne est gardé. Jamais de HTML
 interprété ni d'image : le texte est vu de tous. Texte vide : phrase d'invite en italique discret.
 
+Le texte d'une présentation utilise le même composant (16 décembre 2026) avec son propre champ
+d'écriture (`champ`), **sans aide-mémoire** : seul le MJ y écrit. L'affichage seul passe par
+`client/src/RenduMarkdown.tsx`. Un court extrait (liste, journal) est sans signes (`sansMarkdown`).
+
+**Choix des joueurs : `client/src/Destinataires.tsx`** (« Montrer à : Tous · Liska · Tobbe ») :
+petites bascules, « Tous » allumé au départ, une mention si un joueur choisi est hors ligne.
+
 ## Listes
 
 Les listes (invitations, scènes, pions, présents, combat, journal) partagent la même structure :

@@ -30,10 +30,12 @@ import {
   resoudreOpposition,
   type EntreeJournal,
   type ResultatCompetence,
+  type ResultatPresentation,
   type ResultatTour,
   type SortDuJet,
 } from "../shared/jets.ts";
 import type { MessagesClient, Reponse } from "../shared/messages.ts";
+import type { Destinataire } from "../shared/presentations.ts";
 import { ErreurJet, jetCompetence, jetLibre, tirageSur } from "./des.ts";
 import { estCleTable, ligneDuDe, tableProposee, type ResultatTable } from "../shared/tables.ts";
 import { lireUneTable } from "./tables.ts";
@@ -52,6 +54,7 @@ import {
   trouverJet,
   viderJournal,
   supprimerJet,
+  destinatairesDe,
   vuePourJoueur,
 } from "./journal.ts";
 import { diffuserFiche, peutGererFiche } from "./fiches-socket.ts";
@@ -59,21 +62,68 @@ import { enregistrerFiche, lireFiche } from "./fiches.ts";
 import { appliquerEffetManoeuvre, diffuserScenes, etatSelonPs } from "./scenes.ts";
 import { listerParticipants, type Participant } from "./partie.ts";
 import { ACTIONS_VOYAGE, type ActionVoyage } from "../shared/voyage.ts";
-import { salleJoueurs, salleMj, sallePartie } from "./salles.ts";
+import { salleJoueurs, salleMj, salleParticipant, sallePartie } from "./salles.ts";
 import { nettoyerTexte, proteger as protegerAction, type Io, type SocketBrumeland } from "./socket.ts";
 
 
 /** Envoie un jet à chacun, dans la version qu'il a le droit de voir. */
 export function diffuserEntree(io: Io, partieId: number, entree: EntreeJournal): void {
   io.to(salleMj(partieId)).emit("journal:entree", entree);
+  const choisis = destinatairesDe(entree);
+  if (choisis) {
+    // Présentation à quelques joueurs : les autres ne reçoivent rien.
+    for (const d of choisis) io.to(salleParticipant(d.id)).emit("journal:entree", entree);
+    return;
+  }
   io.to(salleJoueurs(partieId)).emit("journal:entree", vuePourJoueur(entree));
+}
+
+/**
+ * Joueurs à qui montrer une présentation : null = tous. Refuse une liste vide ou sans joueur de la
+ * partie, pour ne jamais montrer à tous ce qui était destiné à quelques-uns.
+ */
+export function lireDestinataires(partieId: number, brut: unknown): Destinataire[] | null {
+  if (brut === null || brut === undefined) return null;
+  const ids = Array.isArray(brut) ? brut : [];
+  const choisis = listerParticipants(partieId).flatMap((p) =>
+    p.role === "joueur" && p.nom !== null && ids.includes(p.id) ? [{ id: p.id, nom: p.nom }] : [],
+  );
+  if (choisis.length === 0) throw new ErreurJet("Les joueurs choisis ne sont plus dans la partie : choisis à qui montrer la présentation.");
+  return choisis;
+}
+
+/** Montre une présentation : ligne au journal et fenêtre, chez tous ou chez les joueurs choisis (et le MJ). */
+export function presenter(
+  io: Io,
+  partieId: number,
+  moi: Participant,
+  libelle: string,
+  contenu: Omit<ResultatPresentation, "type" | "destinataires">,
+  destinataires: Destinataire[] | null,
+): void {
+  const resultat: ResultatPresentation = { type: "presentation", ...contenu, ...(destinataires ? { destinataires } : {}) };
+  const entree = enregistrerJet({
+    partieId,
+    auteurId: moi.id,
+    auteurNom: moi.nom ?? "Meneur de jeu",
+    auteurRole: moi.role,
+    libelle: libelle.slice(0, LIBELLE_MAX),
+    secret: false,
+    resultat,
+  });
+  diffuserEntree(io, partieId, entree);
+  const { type: _type, ...fenetre } = resultat;
+  const salles = destinataires ? [salleMj(partieId), ...destinataires.map((d) => salleParticipant(d.id))] : sallePartie(partieId);
+  io.to(salles).emit("presentation", { id: entree.id, ...fenetre });
 }
 
 /** Envoie le journal à un navigateur qui arrive (ou revient). */
 export function envoyerJournal(socket: SocketBrumeland, partieId: number): void {
   const entrees = derniersJets(partieId);
   const pourMj = socket.data.participant.role === "mj";
-  socket.emit("journal", pourMj ? entrees : entrees.map(vuePourJoueur));
+  const moiId = socket.data.participant.id;
+  const visibles = pourMj ? entrees : entrees.filter((e) => destinatairesDe(e)?.some((d) => d.id === moiId) ?? true).map(vuePourJoueur);
+  socket.emit("journal", visibles);
 }
 
 function nettoyerLibelle(brut: unknown): string | null {
@@ -703,17 +753,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
         image = fiche.image;
       }
       const phrase = nettoyerTexte(d?.phrase).slice(0, PHRASE_PRESENTATION_MAX) || null;
-      const entree = enregistrerJet({
-        partieId,
-        auteurId: moi().id,
-        auteurNom: moi().nom ?? "Meneur de jeu",
-        auteurRole: moi().role,
-        libelle: `présente ${nom}`.slice(0, LIBELLE_MAX),
-        secret: false,
-        resultat: { type: "presentation", nom, image, phrase },
-      });
-      diffuserEntree(io, partieId, entree);
-      io.to(sallePartie(partieId)).emit("presentation", { id: entree.id, nom, image, phrase });
+      presenter(io, partieId, moi(), `présente ${nom}`, { nom, image, phrase }, lireDestinataires(partieId, d?.destinataires));
       return { ok: true };
     }),
   );

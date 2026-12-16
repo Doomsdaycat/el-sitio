@@ -1459,7 +1459,8 @@ select option {
   margin-top: 0;
 }
 
-.texte-markdown > :last-child {
+.texte-markdown > :last-child,
+.texte-markdown blockquote > :last-child {
   margin-bottom: 0;
 }
 
@@ -5966,7 +5967,12 @@ button:hover > .chevron-depliant.petit {
   font-size: var(--texte-l);
   line-height: 1.5;
   text-align: left;
-  white-space: pre-line;
+}
+
+.texte-presentation.texte-markdown {
+  width: fit-content;
+  padding: 0;
+  border: none;
 }
 
 .vignette-presentation {
@@ -6097,7 +6103,11 @@ input.titre-editeur-presentation {
   box-sizing: border-box;
   width: min(40rem, 100%);
   color: var(--or-clair);
-  font-size: 1.5rem;
+  /* Comme le titre de la fenêtre chez les joueurs (h2). */
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
   text-align: center;
 }
 
@@ -6108,9 +6118,47 @@ input.titre-editeur-presentation {
   width: min(40rem, 100%);
 }
 
-.texte-editeur-presentation textarea {
+.texte-editeur-presentation :is(textarea, .texte-markdown) {
   font-size: var(--texte-l);
   line-height: 1.5;
+}
+
+.texte-editeur-presentation .texte-markdown {
+  margin: 0;
+  border-color: var(--bordure);
+  background: var(--fond);
+}
+
+.texte-editeur-presentation .texte-markdown-edition > .zone-texte {
+  margin: 0;
+}
+
+/* Dans le message, tout est de la couleur du texte (l'or est réservé au titre de la présentation). */
+:is(.texte-presentation, .texte-editeur-presentation .texte-markdown) :is(h1, h2, h3, h4, blockquote, a) {
+  color: inherit;
+}
+
+:is(.texte-presentation, .texte-editeur-presentation .texte-markdown) blockquote {
+  border-left-color: currentcolor;
+  background: none;
+}
+
+/* Titres du message : dans son écriture, à l'échelle de celle-ci. */
+:is(.texte-presentation, .texte-editeur-presentation .texte-markdown) :is(h1, h2, h3, h4) {
+  font-size: 1.1em;
+}
+
+:is(.texte-presentation, .texte-editeur-presentation .texte-markdown) h1 {
+  font-size: 1.5em;
+}
+
+:is(.texte-presentation, .texte-editeur-presentation .texte-markdown) h2 {
+  font-size: 1.25em;
+}
+
+:is(.police-manuscrite, .police-calligraphiee, .police-grimoire, .police-gothique, .police-gravee) .texte-markdown :is(h1, h2, h3, h4) {
+  font-family: inherit;
+  font-weight: inherit;
 }
 
 .police-presentation {
@@ -6121,7 +6169,12 @@ input.titre-editeur-presentation {
 }
 
 /* Écritures d'un message (titre et texte, dans l'éditeur et la fenêtre chez tous). */
-.police-manuscrite :is(.nom-presentation, .texte-presentation, input.titre-editeur-presentation, .texte-editeur-presentation textarea) {
+/* Ces polices n'ont pas de gras : sans ceci, le navigateur en dessinerait un faux, plus épais. */
+:is(.police-manuscrite, .police-calligraphiee, .police-grimoire, .police-gothique) :is(.nom-presentation, input.titre-editeur-presentation) {
+  font-weight: 400;
+}
+
+.police-manuscrite :is(.nom-presentation, .texte-presentation, input.titre-editeur-presentation, .texte-editeur-presentation textarea, .texte-markdown) {
   font-family: "Homemade Apple", cursive;
   line-height: 1.9;
 }
@@ -6130,7 +6183,7 @@ input.titre-editeur-presentation {
   font-size: 1.6rem;
 }
 
-.police-calligraphiee :is(.nom-presentation, .texte-presentation, input.titre-editeur-presentation, .texte-editeur-presentation textarea) {
+.police-calligraphiee :is(.nom-presentation, .texte-presentation, input.titre-editeur-presentation, .texte-editeur-presentation textarea, .texte-markdown) {
   font-family: "Pinyon Script", cursive;
   font-size: 1.45em;
   line-height: 1.35;
@@ -6140,11 +6193,11 @@ input.titre-editeur-presentation {
   font-size: 2.6rem;
 }
 
-.police-grimoire :is(.nom-presentation, .texte-presentation, input.titre-editeur-presentation, .texte-editeur-presentation textarea) {
+.police-grimoire :is(.nom-presentation, .texte-presentation, input.titre-editeur-presentation, .texte-editeur-presentation textarea, .texte-markdown) {
   font-family: "IM Fell English", serif;
 }
 
-.police-gothique :is(.nom-presentation, .texte-presentation, input.titre-editeur-presentation, .texte-editeur-presentation textarea) {
+.police-gothique :is(.nom-presentation, .texte-presentation, input.titre-editeur-presentation, .texte-editeur-presentation textarea, .texte-markdown) {
   font-family: "UnifrakturMaguntia", serif;
   font-size: 1.15em;
 }
@@ -6153,11 +6206,10 @@ input.titre-editeur-presentation {
   font-size: 2.2rem;
 }
 
-.police-gravee :is(.nom-presentation, .texte-presentation, input.titre-editeur-presentation, .texte-editeur-presentation textarea) {
+.police-gravee :is(.nom-presentation, .texte-presentation, input.titre-editeur-presentation, .texte-editeur-presentation textarea, .texte-markdown) {
   font-family: "Cinzel", serif;
   font-weight: 600;
   letter-spacing: 0.06em;
-  color: color-mix(in srgb, var(--texte) 75%, var(--discret));
   text-shadow: 0 -1px 0 rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 18%);
 }
 
@@ -6232,6 +6284,18 @@ input.titre-editeur-presentation {
   display: flex;
   align-items: center;
   gap: var(--esp-5);
+}
+
+/* À qui montrer une présentation : « Tous » ou des joueurs, en bascules. */
+.choix-destinataires {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+.pour-presentation {
+  color: var(--accent);
 }
 
 /* Médaillon du panneau d'un pion : un clic ouvre le choix du portrait. */

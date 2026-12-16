@@ -7,6 +7,7 @@
 import { randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { Combat } from "../shared/combat.ts";
+import type { Resultat } from "../shared/jets.ts";
 import { nouveauJeton } from "./jetons.ts";
 
 export interface OptionsCopie {
@@ -134,7 +135,11 @@ export function copierPartie(
     for (const l of pnjSuivis) inserer(destination, "partie_pnj", { ...l, partie_id: nouvellePartie }, cols("partie_pnj"));
 
     // Présentations préparées (onglet Présentations).
-    for (const p of presentations) inserer(destination, "presentation", { ...p, id: idTexte(8), partie_id: nouvellePartie }, cols("presentation"));
+    for (const p of presentations) {
+      const contenu = JSON.parse(p.donnees as string) as { destinataires?: number[] | null };
+      if (contenu.destinataires) contenu.destinataires = contenu.destinataires.map(joueur).filter((id) => id !== null);
+      inserer(destination, "presentation", { ...p, id: idTexte(8), partie_id: nouvellePartie, donnees: JSON.stringify(contenu) }, cols("presentation"));
+    }
 
     // Scènes et pions.
     const scenesMap = new Map<string, string>();
@@ -162,6 +167,15 @@ export function copierPartie(
     const jetsMap = new Map<number, number>();
     for (const j of jets) {
       const { id, ...reste } = j;
+      // Présentation montrée à quelques joueurs : leurs nouveaux numéros (elle reste cachée aux autres).
+      const resultat = JSON.parse(j.resultat as string) as Resultat;
+      if (resultat?.type === "presentation" && resultat.destinataires) {
+        resultat.destinataires = resultat.destinataires.flatMap((d) => {
+          const nouvelId = joueur(d.id);
+          return nouvelId === null ? [] : [{ ...d, id: nouvelId }];
+        });
+        reste.resultat = JSON.stringify(resultat);
+      }
       const vers = (ancien: unknown) => (typeof ancien === "number" ? (jetsMap.get(ancien) ?? null) : null);
       const nouveau = inserer(
         destination,

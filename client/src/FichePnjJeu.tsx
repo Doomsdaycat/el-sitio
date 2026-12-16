@@ -12,6 +12,7 @@ import { bonusEnDes, CATEGORIES_PNJ, ESQUIVE_MONSTRE, ETIQUETTE_EN_JEU, NIVEAU_P
 import { PHRASE_PRESENTATION_MAX } from "../../shared/jets.ts";
 import { Bascule } from "./Bascule.tsx";
 import { socket } from "./connexion.ts";
+import { ChoixDestinataires } from "./Destinataires.tsx";
 import { apresJet, editerPnj, ouvrirFichePion, ouvrirGestion, useEtat } from "./etat.ts";
 import { manoeuvresPossibles, type IdManoeuvre } from "../../shared/manoeuvres.ts";
 import { BoutonAttaque, SituationAttaque } from "./Manoeuvres.tsx";
@@ -307,24 +308,26 @@ function ModifierFiche({ fiche, pionId }: { fiche: FichePnj; pionId: string | nu
 
 /**
  * « 🎭 Présenter aux joueurs » : déplie une phrase d'accroche facultative, puis le serveur ouvre la
- * fenêtre de présentation chez tous (portrait, nom ; jamais les chiffres de la fiche).
+ * fenêtre de présentation chez tous ou chez les joueurs choisis (portrait, nom ; jamais les chiffres de la fiche).
  */
 export function PresenterPnj({ pionId, pnjId }: { pionId: string | null; pnjId: string | null }) {
   const [ouvert, setOuvert] = useState(false);
   const [phrase, setPhrase] = useState("");
+  const [destinataires, setDestinataires] = useState<number[] | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   if (!ouvert) {
     return (
-      <button type="button" className="secondaire bouton-presenter" title="Montrer son portrait et son nom à tous les joueurs" onClick={() => setOuvert(true)}>
+      <button type="button" className="secondaire bouton-presenter" title="Montrer son portrait et son nom aux joueurs (tous, ou ceux que tu choisis)" onClick={() => setOuvert(true)}>
         🎭 Présenter aux joueurs
       </button>
     );
   }
   const presenter = () =>
-    socket.emit("mj:presenter", { pionId, pnjId, phrase }, (r: Reponse) => {
+    socket.emit("mj:presenter", { pionId, pnjId, phrase, destinataires }, (r: Reponse) => {
       if (!r.ok) return setErreur(r.erreur);
       setOuvert(false);
       setPhrase("");
+      setDestinataires(null);
       setErreur(null);
     });
   return (
@@ -344,6 +347,7 @@ export function PresenterPnj({ pionId, pnjId }: { pionId: string | null; pnjId: 
         onChange={(e) => setPhrase(e.target.value)}
         onKeyDown={(e) => e.key === "Escape" && setOuvert(false)}
       />
+      <ChoixDestinataires choisis={destinataires} surChangement={setDestinataires} />
       <div className="boutons-presenter">
         <button type="submit">🎭 Présenter</button>
         <button type="button" className="lien" onClick={() => setOuvert(false)}>

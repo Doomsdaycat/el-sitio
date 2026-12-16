@@ -6,7 +6,7 @@ import type { CarteJeu } from "../../shared/cartes.ts";
 import type { TableAleatoire } from "../../shared/tables.ts";
 import type { ModeleArme } from "../../shared/fiche.ts";
 import type { Cadrage } from "../../shared/cadrage.ts";
-import type { PolicePresentation } from "../../shared/presentations.ts";
+import type { Destinataire, PolicePresentation } from "../../shared/presentations.ts";
 import type { EtatHorloge } from "../../shared/horloge.ts";
 import type { EtatVoyage } from "../../shared/voyage.ts";
 import type { PresentationPreparee } from "../../shared/presentations.ts";
@@ -78,6 +78,8 @@ export interface Presentation {
   texte?: string | null;
   cadrage?: Cadrage | null;
   police?: PolicePresentation;
+  /** Montrée seulement à ces joueurs (absent : à tous). */
+  destinataires?: Destinataire[];
 }
 
 /** Jet en cours d'animation : il n'entre dans le journal qu'une fois les dés posés (`publie`). */

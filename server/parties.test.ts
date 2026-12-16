@@ -689,6 +689,37 @@ describe("plusieurs parties sur un même serveur", () => {
     await attendre(50);
     assert.ok(j1.recu.slice(avantPresentation).some((x) => x.evenement === "presentation:fermer"));
 
+    // À un seul joueur : l'autre ne reçoit ni la fenêtre, ni la ligne du journal, même en revenant.
+    assert.deepEqual(await demander(mj.socket, "mj:creerInvitation", { etiquette: "présentation" }), { ok: true });
+    await attendre(50);
+    const invitation = (mj.recu.findLast((x) => x.evenement === "invitations")!.donnees as Invitation[]).find((i) => i.etiquette === "présentation")!;
+    const jetonAutre = new URL(invitation.lien).pathname.split("/").at(-1)!;
+    const autreJoueur = await ouvrir(jetonAutre);
+    assert.deepEqual(await demander(autreJoueur.socket, "joueur:choisirNom", { nom: "Choisi" }), { ok: true });
+    const [debutJ1, debutAutre, debutMj] = [j1.recu.length, autreJoueur.recu.length, mj.recu.length];
+    const secretes = (recu: { evenement: string }[], debut: number) =>
+      recu.slice(debut).map((x) => x.evenement).filter((e) => e === "presentation" || e === "journal:entree").sort();
+    assert.deepEqual(await demander(mj.socket, "mj:presenter", { pionId: pions[1].id, phrase: "", destinataires: [invitation.id] }), { ok: true });
+    const privee = (await demander<R>(mj.socket, "mj:presentation:creer", {})).id!;
+    await demander(mj.socket, "mj:presentation:modifier", { id: privee, titre: "Lettre privée", destinataires: [invitation.id] });
+    assert.deepEqual(await demander(mj.socket, "mj:presentation:montrer", { id: privee }), { ok: true });
+    await attendre(100);
+    const deuxFois = ["journal:entree", "journal:entree", "presentation", "presentation"];
+    assert.deepEqual(secretes(autreJoueur.recu, debutAutre), deuxFois);
+    assert.deepEqual(secretes(mj.recu, debutMj), deuxFois);
+    assert.deepEqual(secretes(j1.recu, debutJ1), []);
+    const aLeJournal = async (jeton: string) => JSON.stringify((await ouvrir(jeton)).recu.find((x) => x.evenement === "journal")!.donnees).includes("Lettre privée");
+    assert.deepEqual([await aLeJournal(jetonAutre), await aLeJournal(jetons.joueur1), await aLeJournal(jetons.mj1)], [true, false, true]);
+    // Personne de valable, ou joueur parti : refusé, jamais montré à tous.
+    assert.equal((await demander<R>(mj.socket, "mj:presenter", { pionId: pions[1].id, phrase: "", destinataires: [] })).ok, false);
+    await demander(mj.socket, "mj:supprimerInvitation", { id: invitation.id });
+    assert.equal((await demander<R>(mj.socket, "mj:presentation:montrer", { id: privee })).ok, false);
+    assert.deepEqual(await demander(mj.socket, "mj:presentation:modifier", { id: privee, destinataires: null }), { ok: true });
+    assert.deepEqual(await demander(mj.socket, "mj:presentation:montrer", { id: privee }), { ok: true });
+    await attendre(50);
+    assert.deepEqual(secretes(j1.recu, debutJ1), ["journal:entree", "presentation"]);
+    await demander(mj.socket, "mj:presentation:supprimer", { id: privee });
+
     // Présentations préparées : réservées au MJ, enregistrées, montrées d'un clic.
     assert.equal((await demander<R>(j1.socket, "mj:presentation:creer", {})).ok, false);
     assert.equal((await demander<R>(mj.socket, "mj:presentation:creer", { image: "inconnue" })).ok, false);

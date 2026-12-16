@@ -1,4 +1,4 @@
-// Présentation d'un PNJ : fenêtre au centre de l'écran, chez tous, quand le MJ présente un PNJ
+// Présentation d'un PNJ : fenêtre au centre de l'écran, chez tous (ou chez les joueurs choisis), quand le MJ présente un PNJ
 // (portrait en grand, nom, phrase d'accroche), ou fait une présentation libre (image entière,
 // titre, texte : PresenterLibre.tsx). Chacun la ferme chez soi (clic à côté, ✕ ou Échap) ;
 // le MJ peut aussi la fermer chez tous. « Revoir » dans le journal la rouvre.
@@ -8,12 +8,15 @@ import type { Reponse } from "../../shared/messages.ts";
 import { urlImage } from "../../shared/scenes.ts";
 import { initiales } from "./CarteDessins.tsx";
 import { socket } from "./connexion.ts";
+import { useNomsDestinataires } from "./Destinataires.tsx";
 import { ImagePresentation } from "./ImagePresentation.tsx";
-import { lirePolice } from "../../shared/presentations.ts";
+import { RenduMarkdown } from "./RenduMarkdown.tsx";
+import { aererTexte, lirePolice } from "../../shared/presentations.ts";
 import { montrerPresentation, useEtat } from "./etat.ts";
 
-export function Presentation({ estMj }: { estMj: boolean }) {
+export function Presentation({ estMj, moiId }: { estMj: boolean; moiId: number }) {
   const p = useEtat("presentation");
+  const pourQui = useNomsDestinataires(p?.destinataires, moiId);
 
   useEffect(() => {
     if (!p) return;
@@ -44,7 +47,11 @@ export function Presentation({ estMj }: { estMj: boolean }) {
           <>
             {p.image && <ImagePresentation image={p.image} cadrage={p.cadrage} alt={p.nom} />}
             {p.nom && <h2 className="nom-presentation">{p.nom}</h2>}
-            {p.texte && <p className="texte-presentation">{p.texte}</p>}
+            {p.texte && (
+              <div className="texte-presentation texte-markdown">
+                <RenduMarkdown texte={aererTexte(p.texte)} />
+              </div>
+            )}
           </>
         ) : (
           <>
@@ -59,9 +66,10 @@ export function Presentation({ estMj }: { estMj: boolean }) {
             {p.phrase && <p className="phrase-presentation">« {p.phrase} »</p>}
           </>
         )}
+        {!estMj && pourQui && <p className="discret petit">Montrée seulement à {pourQui}.</p>}
         {estMj && (
           <div className="actions-presentation">
-            <span className="discret petit">Les joueurs la ferment chez eux.</span>
+            <span className="discret petit">{pourQui ? `Montrée seulement à ${pourQui}.` : "Les joueurs la ferment chez eux."}</span>
             <button
               type="button"
               className="secondaire"

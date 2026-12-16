@@ -3,6 +3,7 @@
 import { base } from "./base.ts";
 import type { EntreeJournal, IdEtat, Resultat } from "../shared/jets.ts";
 import type { Role } from "../shared/messages.ts";
+import type { Destinataire } from "../shared/presentations.ts";
 
 /** Nombre de jets envoyés à l'arrivée sur la page. */
 export const TAILLE_JOURNAL = 100;
@@ -64,6 +65,11 @@ export function vuePourJoueur(entree: EntreeJournal): EntreeJournal {
         ? "Le coffre s'ouvre…"
         : undefined;
   return { ...entree, libelle: null, resultat: null, ...(indice ? { indice } : {}) };
+}
+
+/** Joueurs à qui cette ligne est réservée (présentation montrée à quelques-uns), ou null : tout le monde. */
+export function destinatairesDe(entree: EntreeJournal): Destinataire[] | null {
+  return (entree.resultat?.type === "presentation" && entree.resultat.destinataires) || null;
 }
 
 export interface NouveauJet {
