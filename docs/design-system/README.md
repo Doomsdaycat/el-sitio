@@ -23,5 +23,6 @@ taille. Il a été établi le 29 novembre 2026 à partir de l'existant (`client/
    valeur écrite à la main.
 4. **Le vocabulaire de Dragonbane** dans l'interface (PS, PV, faveur, fléau, Dragon, Démon), en
    français.
-5. **PC uniquement.** Pas de mise en page mobile ; sous 1000 px de large, la colonne de droite
+5. **PC, et grande tablette pour le MJ.** Rien ne doit dépendre du seul survol (voir « Au doigt »
+   dans `composants.md`). Pas de mise en page pour téléphone ; sous 1200 px, colonne de droite plus étroite ; sous 1000 px de large, la colonne de droite
    passe sous la scène.

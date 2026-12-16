@@ -3,6 +3,7 @@
 
 import { lireVueRetenue, retenirVue } from "./vueScene.ts";
 import { lireMolette } from "./molette.ts";
+import { usePincement } from "./doigt.ts";
 import { useEffect, useRef, useState } from "react";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import type { Reponse } from "../../shared/messages.ts";
@@ -118,6 +119,11 @@ export function Affichage(props: {
   const { brouillard, sceneId, estMj = false, dessins = [], moiId = 0 } = props;
   const cadre = useRef<HTMLElement>(null);
   const zone = useRef<HTMLDivElement>(null);
+  // Même zone, suivie par « état » pour y poser les gestes au doigt une fois affichée.
+  const [zoneDoigt, setZoneDoigt] = useState<HTMLDivElement | null>(null);
+  useEffect(() => setZoneDoigt(zone.current), []);
+  /** Gomme au doigt : trait touché, effacé au lever du doigt (pas si un deuxième doigt se pose). */
+  const aGommer = useRef<string | null>(null);
   const calque = useRef<HTMLCanvasElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const [pleinEcran, setPleinEcran] = useState(false);
@@ -322,6 +328,25 @@ export function Affichage(props: {
   const versZone = (x: number, y: number) =>
     rectImage ? { x: vue.x + (rectImage.left + x * ajuste) * vue.zoom, y: vue.y + (rectImage.top + y * ajuste) * vue.zoom } : { x: 0, y: 0 };
 
+  // Deux doigts : pincer zoome et déplace ; ce que le premier doigt avait commencé est abandonné.
+  usePincement(zoneDoigt, {
+    surDebut: () => {
+      glisse.current = null;
+      aGommer.current = null;
+      setCurseur(null);
+      setTraitEnCours(null);
+      selection.abandonner();
+      if (peint.current) {
+        peint.current = false;
+        setEnCours([]);
+      }
+    },
+    surPincer: (facteur, x, y, dx, dy) => {
+      if (tailleZone.l === 0) return;
+      setVue((v) => zoomerVers(borner({ ...v, x: v.x + dx, y: v.y + dy }, tailleZone.l, tailleZone.h), v.zoom * facteur, x, y, tailleZone.l, tailleZone.h));
+    },
+  });
+
   /** Trait terminé : envoyé au serveur ; l'aperçu reste jusqu'au retour de la scène. */
   function finirTrait() {
     const points = traitEnCours;
@@ -489,6 +514,8 @@ export function Affichage(props: {
         }}
         onPointerUp={() => {
           glisse.current = null;
+          if (aGommer.current && sceneId) effacerTrait(sceneId, aGommer.current, repondreDessin);
+          aGommer.current = null;
           terminerCoup();
           finirTrait();
           selection.relacher();
@@ -537,6 +564,10 @@ export function Affichage(props: {
                 if (e.button !== 0 || !sceneId) return;
                 e.stopPropagation();
                 if (reglagesDessin.mode === "gomme") {
+                  if (e.pointerType === "touch") {
+                    aGommer.current = t.id;
+                    return;
+                  }
                   effacerTrait(sceneId, t.id, repondreDessin);
                   return;
                 }

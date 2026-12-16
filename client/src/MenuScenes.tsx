@@ -35,10 +35,10 @@ export function MenuScenes({ afficheeId }: { afficheeId: string | null }) {
     const surTouche = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOuvert(false);
     };
-    document.addEventListener("mousedown", surClic);
+    document.addEventListener("pointerdown", surClic);
     document.addEventListener("keydown", surTouche);
     return () => {
-      document.removeEventListener("mousedown", surClic);
+      document.removeEventListener("pointerdown", surClic);
       document.removeEventListener("keydown", surTouche);
     };
   }, [ouvert]);

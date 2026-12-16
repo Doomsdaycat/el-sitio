@@ -351,6 +351,8 @@ export function PionCarte(props: {
   survole: boolean;
   surSurvol: (survole: boolean) => void;
   surErreur: (e: string | null) => void;
+  /** Vrai quand le glissement est abandonné (deuxième doigt posé) : le pion revient à sa case. */
+  abandon: React.RefObject<boolean>;
   /** MJ : un clic (sans glisser) sur un pion de PNJ ouvre sa fiche. */
   surClic?: () => void;
 }) {
@@ -455,6 +457,13 @@ export function PionCarte(props: {
           e.cancelBubble = true;
           props.surClic();
         }}
+        // Au doigt : toucher un pion montre son étiquette (comme le survol), et l'ouvre pour le MJ.
+        onTap={(e) => {
+          props.surSurvol(true);
+          if (!props.surClic) return;
+          e.cancelBubble = true;
+          props.surClic();
+        }}
         onDragStart={(e) => {
           e.cancelBubble = true;
           setGlisse(caseVisee(e.target));
@@ -468,6 +477,10 @@ export function PionCarte(props: {
           const node = e.target;
           const cible = caseVisee(node);
           setGlisse(null);
+          if (props.abandon.current) {
+            node.position(coinCase(pion, grille));
+            return;
+          }
           // On pose le pion sur la case visée en attendant la confirmation du serveur.
           const p = coinCase(cible, grille);
           node.position(p);
@@ -652,7 +665,17 @@ export function TraitsCarte(props: {
               e.cancelBubble = true;
               props.surPresser(t, e.evt.shiftKey, e.evt.altKey);
             }}
+            onTouchStart={(e) => {
+              if (props.mode !== "selection" || !modifiable) return;
+              e.cancelBubble = true;
+              props.surPresser(t, false, false);
+            }}
             onClick={(e) => {
+              if (props.mode !== "gomme" || !modifiable) return;
+              e.cancelBubble = true;
+              props.surEffacer(t);
+            }}
+            onTap={(e) => {
               if (props.mode !== "gomme" || !modifiable) return;
               e.cancelBubble = true;
               props.surEffacer(t);

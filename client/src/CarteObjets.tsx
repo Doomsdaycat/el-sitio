@@ -17,6 +17,8 @@ export function ObjetCarte(props: {
   surDeplacer: (col: number, lig: number) => void;
   surSurvol: (oui: boolean, node: Konva.Node) => void;
   surClic?: () => void;
+  /** Vrai quand le glissement est abandonné (deuxième doigt posé) : l'objet revient à sa case. */
+  abandon: React.RefObject<boolean>;
 }) {
   const { objet, grille } = props;
   const coin = coinCase(objet, grille);
@@ -35,6 +37,10 @@ export function ObjetCarte(props: {
       draggable={props.deplacable}
       onDragEnd={(e) => {
         const n = e.target;
+        if (props.abandon.current) {
+          n.position(coin);
+          return;
+        }
         const c = caseSous(n.x() + t / 2, n.y() + t / 2, grille);
         const col = Math.max(0, c.col);
         const lig = Math.max(0, c.lig);
@@ -54,6 +60,13 @@ export function ObjetCarte(props: {
       }}
       onClick={(e) => {
         if (!props.surClic || e.evt.button !== 0) return;
+        e.cancelBubble = true;
+        props.surClic();
+      }}
+      // Au doigt : toucher un objet montre sa carte (comme le survol), et l'ouvre pour le MJ.
+      onTap={(e) => {
+        props.surSurvol(true, e.currentTarget);
+        if (!props.surClic) return;
         e.cancelBubble = true;
         props.surClic();
       }}

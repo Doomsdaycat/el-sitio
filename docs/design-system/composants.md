@@ -165,6 +165,14 @@ plan `--plan-detail`. Au clavier, elle s'ouvre au-dessus de l'élément. Contenu
 puis l'explication. À utiliser pour toute nouvelle aide au survol ; l'attribut `title` reste pour
 les textes très courts d'un bouton (« Cliquer pour modifier »).
 
+### Au doigt (grande tablette)
+
+- Une commande montrée au survol doit rester visible sous `@media (hover: none)` (section 18 de `style.css`).
+- Un appui long montre l'aide d'un élément (`title`), sans rien à ajouter (`TitreAuDoigt.tsx`). Un bouton
+  sur lequel on reste appuyé porte `data-appui-long` pour ne pas l'ouvrir.
+- Un menu se ferme en écoutant `pointerdown`, jamais `mousedown`.
+- Un geste de glissement utilise les événements pointeur et `touch-action: none`.
+
 ## Fenêtres au centre
 
 Gestion, fenêtre des dés, présentation et cadrage d'une image partagent la même structure : un

@@ -527,6 +527,13 @@ export function useSelectionDessin(p: {
     socket.emit(glisse.copie ? "dessin:dupliquer" : "dessin:deplacer", { sceneId: p.sceneId, ids: idsChoisis, dx: glisse.dx, dy: glisse.dy }, fin);
   }
 
+  /** Geste interrompu (deuxième doigt posé) : rien n'est déplacé ni sélectionné. */
+  function abandonner() {
+    depart.current = null;
+    setCadre(null);
+    if (!enAttente.current) setGlisse(null);
+  }
+
   function dupliquer() {
     if (!p.sceneId || idsChoisis.length === 0 || enAttente.current) return;
     enAttente.current = true;
@@ -591,6 +598,7 @@ export function useSelectionDessin(p: {
     presserVide,
     bouger,
     relacher,
+    abandonner,
     dupliquer,
     effacer,
     recolorer,

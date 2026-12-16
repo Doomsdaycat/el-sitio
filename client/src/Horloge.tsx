@@ -43,10 +43,10 @@ export function Horloge({ estMj }: { estMj: boolean }) {
     const echap = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOuverte(false);
     };
-    document.addEventListener("mousedown", dehors);
+    document.addEventListener("pointerdown", dehors);
     document.addEventListener("keydown", echap);
     return () => {
-      document.removeEventListener("mousedown", dehors);
+      document.removeEventListener("pointerdown", dehors);
       document.removeEventListener("keydown", echap);
     };
   }, [ouverte]);

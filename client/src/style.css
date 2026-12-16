@@ -19,6 +19,7 @@
      15. Scène : panneau « Réglages de la scène », à droite de la scène (il la rétrécit)
      16. Hauteurs de la colonne de gauche (en dernier : elle corrige les sections précédentes)
      17. PNJ : bibliothèque (Gestion › PNJ), fiche d'un pion à côté de la carte, détail en combat
+     18. Écran tactile : ce qui dépend du survol sur ordinateur (en dernier)
 
    L'ordre des sections compte : une règle placée plus bas l'emporte à précision égale. Les
    sections ne sont donc pas déplacées ; une nouvelle règle va dans la section de sa zone. */
@@ -87,6 +88,7 @@
 body {
   margin: 0;
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--fond);
 }
 
@@ -399,6 +401,13 @@ button.lien {
   grid-template-columns: minmax(0, 1fr) 28rem;
   gap: var(--esp-6);
   height: calc(100dvh - 1.5rem);
+}
+
+/* Grande tablette en portrait : colonne de droite plus étroite, pour laisser sa place à la scène. */
+@media (max-width: 1200px) {
+  .table-de-jeu {
+    grid-template-columns: minmax(0, 1fr) 23rem;
+  }
 }
 
 /* Colonne de droite : combat, lancer de dés et journal empilés. Elle reste à l'écran quand la
@@ -2500,6 +2509,15 @@ textarea {
   user-select: none;
 }
 
+/* Tablette : le doigt agit sur la scène (glisser, dessiner, pincer), il ne fait pas défiler la page. */
+.scene-zone,
+.carte-zone {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 .scene-zone.zoomee {
   cursor: grab;
 }
@@ -2679,11 +2697,20 @@ textarea {
 
 .groupe-outils {
   display: inline-flex;
+  /* Place étroite (tablette, fiche d'un pion ouverte) : les outils passent à la ligne. */
+  flex-wrap: wrap;
   gap: var(--esp-2);
 }
 
 .groupe-outils button {
   padding: var(--esp-3) var(--esp-5);
+}
+
+/* Grande tablette : boutons resserrés, pour que tous les outils tiennent sur une ligne. */
+@media (max-width: 1400px) {
+  .groupe-outils button {
+    padding: var(--esp-3) var(--esp-4);
+  }
 }
 
 .carte-zone {
@@ -3772,6 +3799,14 @@ button.segment.avec-texte {
   align-items: center;
   gap: var(--esp-5);
   margin-left: auto;
+}
+
+/* Grande tablette en portrait : le rôle et le petit ciel s'effacent, l'essentiel tient sur la ligne. */
+@media (max-width: 1200px) {
+  .barre-haut .barre-partie > .discret,
+  .barre-haut .horloge .ciel-pixels {
+    display: none;
+  }
 }
 
 /* Horloge du jour : petit ciel en pixels, jour et intervalle ; le MJ l'ouvre d'un clic. */
@@ -7252,4 +7287,31 @@ button.recadrer-vignette:hover {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
+}
+
+/* --- 18. Écran tactile (grande tablette) : rien ne dépend du survol --- */
+@media (hover: none) {
+  /* Pas de zoom de la page au double toucher, pas de sélection de texte sur un appui long (bulle d'aide). */
+  button,
+  [title] {
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .poignee-texte {
+    touch-action: none;
+  }
+
+  /* Commandes montrées au survol sur ordinateur : toujours visibles. */
+  .heure .supprimer-entree {
+    visibility: visible;
+  }
+
+  .ligne-objet > button.retirer-objet,
+  .zone-vignette > button.recadrer-vignette,
+  .medaillon-cliquable .crayon-medaillon {
+    opacity: 1;
+  }
 }

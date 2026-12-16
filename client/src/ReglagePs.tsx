@@ -80,6 +80,8 @@ export function useReglageAppuye(props: { actuels: number; min?: number; max: nu
 
   const bouton = (sens: 1 | -1) => ({
     type: "button" as const,
+    // Au doigt, l'appui long fait défiler la valeur : pas de bulle d'aide dessus (TitreAuDoigt).
+    "data-appui-long": true,
     className: "secondaire",
     "aria-label": `${sens < 0 ? "Moins" : "Plus"} 1 ${unite} (rester appuyé pour aller plus vite)`,
     title: `Clic : 1 ${unite}. Rester appuyé : de plus en plus vite.`,

@@ -9,6 +9,7 @@ import { fermerGestion, ouvrirGestion, useEtat } from "./etat.ts";
 import { Gestion } from "./Gestion.tsx";
 import { EditeurCadrage } from "./ImageCadree.tsx";
 import { Presentation } from "./Presentation.tsx";
+import { TitreAuDoigt } from "./TitreAuDoigt.tsx";
 import { AnimationDes } from "./AnimationDes.tsx";
 import { Installation } from "./Import.tsx";
 
@@ -103,6 +104,7 @@ export function App() {
         </div>
       )}
       {!aLaTable && barre}
+      <TitreAuDoigt />
 
       {sansAcces && (
         <p className="explication">

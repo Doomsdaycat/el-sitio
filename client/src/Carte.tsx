@@ -42,8 +42,17 @@ import { IconeObjet } from "./iconesObjets.tsx";
 import { ChoixObjetLibre, EditeurObjetLibre, type ObjetLibre } from "./ObjetLibre.tsx";
 import { ChoixContenuCoffre, nomTresor, resumeContenu, type Contenu } from "./ContenuCoffre.tsx";
 import { lireMolette } from "./molette.ts";
+import { usePincement } from "./doigt.ts";
 
 type Outil = "deplacer" | "regle" | "pointeur" | "dessin" | "brouillard" | "grille" | "objets";
+
+/** Geste sur la carte : souris, ou doigt (tablette). */
+type GesteCarte = Konva.KonvaEventObject<MouseEvent | TouchEvent>;
+/** Bouton gauche de la souris, ou doigt. */
+const boutonPrincipal = (e: MouseEvent | TouchEvent) => !("button" in e) || e.button === 0;
+/** Distance (px) avant qu'un appui devienne un glissement : un doigt tremble plus qu'une souris. */
+const GLISSE_SOURIS = 3;
+const GLISSE_DOIGT = 8;
 
 const ZOOM_MAX = 8;
 const ZOOM_MIN = 0.5;
@@ -394,6 +403,138 @@ export function Carte(props: {
     }
   }
 
+  // Gestes sur la carte, communs à la souris et au doigt (tablette).
+  const presser = (e: GesteCarte) => {
+    if ("touches" in e.evt) {
+      // Doigt : plus rien n'est « survolé » tant qu'on n'a pas touché un pion ou un objet.
+      setPionSurvole(null);
+      setObjetSurvole(null);
+    }
+    if (modeSelection) {
+      const p = pointImage(e.target.getStage());
+      if (p && boutonPrincipal(e.evt)) selection.presserVide(p, e.evt.shiftKey);
+      return;
+    }
+    if (crayon) {
+      const p = pointImage(e.target.getStage());
+      if (p) setTraitEnCours([Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]);
+      return;
+    }
+    if (outil === "brouillard") {
+      const p = pointImage(e.target.getStage());
+      if (!p) return;
+      const c = caseSous(p.x, p.y, grille);
+      setSaisie({ debut: c, fin: c, peintes: new Map([[cleCase(c), c]]) });
+      return;
+    }
+    if (outil !== "regle") return;
+    const p = pointImage(e.target.getStage());
+    if (!p) return;
+    const c = caseSous(p.x, p.y, grille);
+    setMaRegle({ de: c, a: c });
+    envoyerRegle({ de: c, a: c }, true);
+  };
+  const bouger = (e: GesteCarte) => {
+    if (selection.suit()) {
+      const p = pointImage(e.target.getStage());
+      if (p) selection.bouger(p);
+      return;
+    }
+    if (crayon && traitEnCours) {
+      const p = pointImage(e.target.getStage());
+      // Un point tous les 3 pixels d'écran environ.
+      if (p) setTraitEnCours((l) => (l ? ajouterPoint(l, p.x, p.y, 3 / echelle) : l));
+      return;
+    }
+    if (outil === "brouillard" && saisie) {
+      const p = pointImage(e.target.getStage());
+      if (!p) return;
+      const c = caseSous(p.x, p.y, grille);
+      if (c.col === saisie.fin.col && c.lig === saisie.fin.lig) return;
+      const peintes = brouillardPinceau ? new Map(saisie.peintes).set(cleCase(c), c) : saisie.peintes;
+      setSaisie({ ...saisie, fin: c, peintes });
+      return;
+    }
+    if (outil !== "regle" || !maRegle) return;
+    const p = pointImage(e.target.getStage());
+    if (!p) return;
+    const a = caseSous(p.x, p.y, grille);
+    if (a.col === maRegle.a.col && a.lig === maRegle.a.lig) return;
+    const mesure = { de: maRegle.de, a };
+    setMaRegle(mesure);
+    envoyerRegle(mesure);
+  };
+  const relacher = () => {
+    if (selection.suit()) {
+      selection.relacher();
+      return;
+    }
+    if (traitEnCours) {
+      envoyerTrait(scene.id, reglagesDessin, epaisseurDessin, traitEnCours, (r) => {
+        repondreDessin(r);
+        setTraitEnCours(null);
+      });
+      return;
+    }
+    if (outil === "brouillard" && saisie) {
+      envoyerBrouillard(casesSaisies, brouillardReveler);
+      setSaisie(null);
+      return;
+    }
+    if (outil !== "regle" || !maRegle) return;
+    setMaRegle(null);
+    envoyerRegle(null, true);
+  };
+  const quitter = () => {
+    if (selection.suit()) selection.relacher();
+    if (traitEnCours) {
+      envoyerTrait(scene.id, reglagesDessin, epaisseurDessin, traitEnCours, (r) => {
+        repondreDessin(r);
+        setTraitEnCours(null);
+      });
+    }
+    if (saisie) setSaisie(null);
+    if (maRegle) {
+      setMaRegle(null);
+      envoyerRegle(null, true);
+    }
+  };
+  const cliquer = (e: GesteCarte) => {
+    if (outil === "objets" && boutonPrincipal(e.evt)) {
+      const p = pointImage(e.target.getStage());
+      if (p) poserObjet(caseSous(p.x, p.y, grille));
+      return;
+    }
+    if (outil === "deplacer" && objetOuvert) setObjetOuvert(null);
+    if (outil !== "pointeur") return;
+    const p = pointImage(e.target.getStage());
+    if (!p) return;
+    ajouterPointeur(scene.id, "Toi", p.x, p.y);
+    socket.emit("carte:pointeur", { sceneId: scene.id, ...p });
+  };
+
+  /** Deuxième doigt posé : ce que le premier avait commencé est abandonné, rien n'est envoyé. */
+  const abandonGlisse = useRef(false);
+  function abandonner() {
+    abandonGlisse.current = true;
+    for (const n of stage.current?.find((x: Konva.Node) => x.isDragging()) ?? []) n.stopDrag();
+    abandonGlisse.current = false;
+    selection.abandonner();
+    setTraitEnCours(null);
+    setSaisie(null);
+    if (maRegle) {
+      setMaRegle(null);
+      envoyerRegle(null, true);
+    }
+  }
+  usePincement(zone, {
+    surDebut: abandonner,
+    surPincer: (facteur, x, y, dx, dy) => {
+      setVue((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
+      zoomerVers(facteur, x, y);
+    },
+  });
+
   return (
     // Réglages ouverts : ils prennent toute la place de la scène (seule la barre du nom reste) ;
     // la fiche d'un pion, elle, s'ouvre à droite de la carte.
@@ -574,115 +715,22 @@ export function Carte(props: {
           style={{ cursor: curseur }}
           onMouseEnter={() => (survolCarte.current = true)}
           onMouseLeave={() => (survolCarte.current = false)}
+          onPointerDownCapture={(e) => (Konva.dragDistance = e.pointerType === "touch" ? GLISSE_DOIGT : GLISSE_SOURIS)}
         >
           {l > 0 && h > 0 && (
             <Stage
               ref={stage}
               width={l}
               height={h}
-              onMouseDown={(e) => {
-                if (modeSelection) {
-                  const p = pointImage(e.target.getStage());
-                  if (p && e.evt.button === 0) selection.presserVide(p, e.evt.shiftKey);
-                  return;
-                }
-                if (crayon) {
-                  const p = pointImage(e.target.getStage());
-                  if (p) setTraitEnCours([Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]);
-                  return;
-                }
-                if (outil === "brouillard") {
-                  const p = pointImage(e.target.getStage());
-                  if (!p) return;
-                  const c = caseSous(p.x, p.y, grille);
-                  setSaisie({ debut: c, fin: c, peintes: new Map([[cleCase(c), c]]) });
-                  return;
-                }
-                if (outil !== "regle") return;
-                const p = pointImage(e.target.getStage());
-                if (!p) return;
-                const c = caseSous(p.x, p.y, grille);
-                setMaRegle({ de: c, a: c });
-                envoyerRegle({ de: c, a: c }, true);
-              }}
-              onMouseMove={(e) => {
-                if (selection.suit()) {
-                  const p = pointImage(e.target.getStage());
-                  if (p) selection.bouger(p);
-                  return;
-                }
-                if (crayon && traitEnCours) {
-                  const p = pointImage(e.target.getStage());
-                  // Un point tous les 3 pixels d'écran environ.
-                  if (p) setTraitEnCours((l) => (l ? ajouterPoint(l, p.x, p.y, 3 / echelle) : l));
-                  return;
-                }
-                if (outil === "brouillard" && saisie) {
-                  const p = pointImage(e.target.getStage());
-                  if (!p) return;
-                  const c = caseSous(p.x, p.y, grille);
-                  if (c.col === saisie.fin.col && c.lig === saisie.fin.lig) return;
-                  const peintes = brouillardPinceau ? new Map(saisie.peintes).set(cleCase(c), c) : saisie.peintes;
-                  setSaisie({ ...saisie, fin: c, peintes });
-                  return;
-                }
-                if (outil !== "regle" || !maRegle) return;
-                const p = pointImage(e.target.getStage());
-                if (!p) return;
-                const a = caseSous(p.x, p.y, grille);
-                if (a.col === maRegle.a.col && a.lig === maRegle.a.lig) return;
-                const mesure = { de: maRegle.de, a };
-                setMaRegle(mesure);
-                envoyerRegle(mesure);
-              }}
-              onMouseUp={() => {
-                if (selection.suit()) {
-                  selection.relacher();
-                  return;
-                }
-                if (traitEnCours) {
-                  envoyerTrait(scene.id, reglagesDessin, epaisseurDessin, traitEnCours, (r) => {
-                    repondreDessin(r);
-                    setTraitEnCours(null);
-                  });
-                  return;
-                }
-                if (outil === "brouillard" && saisie) {
-                  envoyerBrouillard(casesSaisies, brouillardReveler);
-                  setSaisie(null);
-                  return;
-                }
-                if (outil !== "regle" || !maRegle) return;
-                setMaRegle(null);
-                envoyerRegle(null, true);
-              }}
-              onMouseLeave={() => {
-                if (selection.suit()) selection.relacher();
-                if (traitEnCours) {
-                  envoyerTrait(scene.id, reglagesDessin, epaisseurDessin, traitEnCours, (r) => {
-                    repondreDessin(r);
-                    setTraitEnCours(null);
-                  });
-                }
-                if (saisie) setSaisie(null);
-                if (maRegle) {
-                  setMaRegle(null);
-                  envoyerRegle(null, true);
-                }
-              }}
-              onClick={(e) => {
-                if (outil === "objets" && e.evt.button === 0) {
-                  const p = pointImage(e.target.getStage());
-                  if (p) poserObjet(caseSous(p.x, p.y, grille));
-                  return;
-                }
-                if (outil === "deplacer" && objetOuvert) setObjetOuvert(null);
-                if (outil !== "pointeur") return;
-                const p = pointImage(e.target.getStage());
-                if (!p) return;
-                ajouterPointeur(scene.id, "Toi", p.x, p.y);
-                socket.emit("carte:pointeur", { sceneId: scene.id, ...p });
-              }}
+              onMouseDown={presser}
+              onMouseMove={bouger}
+              onMouseUp={relacher}
+              onMouseLeave={quitter}
+              onClick={cliquer}
+              onTouchStart={presser}
+              onTouchMove={bouger}
+              onTouchEnd={relacher}
+              onTap={cliquer}
             >
               <Layer>
                 <Group
@@ -732,6 +780,7 @@ export function Carte(props: {
                       surDeplacer={(col, lig) =>
                         socket.emit("mj:objet:deplacer", { sceneId: scene.id, id: o.id, col, lig }, (r: Reponse) => setErreur(r.ok ? null : r.erreur))
                       }
+                      abandon={abandonGlisse}
                       surSurvol={(oui) => setObjetSurvole((avant) => (oui ? o.id : avant === o.id ? null : avant))}
                       surClic={estMj && outil === "deplacer" ? () => setObjetOuvert(o.id) : undefined}
                     />
@@ -772,6 +821,7 @@ export function Carte(props: {
                       surSurvol={(oui) => setPionSurvole((avant) => (oui ? p.id : avant === p.id ? null : avant))}
                       surClic={estMj && outil === "deplacer" ? () => ouvrirFichePion(p.id) : undefined}
                       surErreur={setErreur}
+                      abandon={abandonGlisse}
                     />
                   ))}
                   {reglesIci.map((r) => (
