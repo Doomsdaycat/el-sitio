@@ -311,6 +311,28 @@ describe("plusieurs parties sur un même serveur", () => {
     assert.deepEqual(scenes.map((x) => x.nom), ["Taverne"]);
   });
 
+  it("étiquettes des images de la bibliothèque", async () => {
+    const mj = await ouvrir(jetons.mj1);
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(16)]);
+    const depot = await fetch(`http://localhost:${port}/api/images`, {
+      method: "POST",
+      headers: { "X-Brumeland-Jeton": jetons.mj1, "X-Nom-Fichier": "foret.png" },
+      body: png,
+    });
+    const { id } = (await depot.json()) as { id: string };
+    const image = () => (mj.recu.filter((x) => x.evenement === "images").at(-1)!.donnees as { id: string; etiquettes: string[] }[]).find((i) => i.id === id)!;
+    await attendre(100);
+    assert.deepEqual(image().etiquettes, [], "aucune étiquette au dépôt");
+    assert.deepEqual(await demander(mj.socket, "mj:image:etiquettes", { id, etiquettes: ["Forêt", "carte", "forêt", " "] }), { ok: true });
+    await attendre(100);
+    assert.deepEqual(image().etiquettes, ["Forêt", "carte"], "doublons et vides retirés");
+    const trop = await demander<{ ok: boolean }>(mj.socket, "mj:image:etiquettes", { id, etiquettes: Array.from({ length: 9 }, (_, i) => `e${i}`) });
+    assert.equal(trop.ok, false);
+    assert.equal((await demander<{ ok: boolean }>(mj.socket, "mj:image:etiquettes", { id: "0".repeat(32), etiquettes: [] })).ok, false);
+    const j1 = await ouvrir(jetons.joueur1);
+    assert.deepEqual(await demander(j1.socket, "mj:image:etiquettes", { id, etiquettes: [] }), { ok: false, erreur: "Action réservée au Meneur de jeu." });
+  });
+
   it("exporter tout le serveur", async () => {
     const reponse = await fetch(`http://localhost:${port}/api/export?tout=1`, { headers: { "X-Brumeland-Jeton": jetons.mj2 } });
     const zip = new Uint8Array(await reponse.arrayBuffer());

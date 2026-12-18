@@ -10,7 +10,8 @@ import { CATEGORIES_PNJ, TAILLES_PNJ, TEXTE_PNJ_MAX, type FichePnj } from "../..
 import { socket } from "./connexion.ts";
 import { ouvrirFichePion, preparerScene, useEtat } from "./etat.ts";
 import { DetailFichePnj, NomPionModifiable, PresenterPnj, PsPion } from "./FichePnjJeu.tsx";
-import { avecEtiquettes, ChoixPortrait, FiltresEtiquettes, MedaillonPnj, modifierFichePnj } from "./GestionPnj.tsx";
+import { ChoixPortrait, MedaillonPnj, modifierFichePnj } from "./GestionPnj.tsx";
+import { avecEtiquettes, FiltresEtiquettes } from "./Etiquettes.tsx";
 import { ChampTexte } from "./Fiches.tsx";
 
 /** Pions d'une fiche, scène par scène (dans l'ordre des scènes). */
@@ -64,7 +65,7 @@ export function OngletPnj({ surAllerSurScene }: { surAllerSurScene: () => void }
         {fiches.length > 8 && (
           <input type="search" value={recherche} placeholder="Chercher (nom, étiquette)…" aria-label="Chercher un PNJ" onChange={(e) => setRecherche(e.target.value)} />
         )}
-        <FiltresEtiquettes fiches={fiches} actifs={filtresEtiquettes} changer={setFiltresEtiquettes} limite={5} />
+        <FiltresEtiquettes fiches={fiches} quoi="les PNJ" actifs={filtresEtiquettes} changer={setFiltresEtiquettes} limite={5} />
         {visibles.map((f) => (
           <button
             key={f.id}

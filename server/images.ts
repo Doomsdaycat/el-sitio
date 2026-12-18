@@ -4,6 +4,7 @@
 // Les fichiers sont rangés dans data/medias/, à côté de la base (jamais dans le dépôt git).
 
 import { diffuserPnj, oublierPortrait } from "./pnj.ts";
+import { ErreurPnj, lireEtiquettes } from "../shared/pnj.ts";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -30,11 +31,21 @@ import { nettoyerTexte, proteger, type Io, type SocketBrumeland } from "./socket
 // ---------------------------------------------------------------------------
 // Base de données
 
-interface LigneImage extends Omit<ImageBibliotheque, "scenes"> {
+interface LigneImage extends Omit<ImageBibliotheque, "scenes" | "etiquettes"> {
   fichier: string;
+  /** Liste JSON (vide pour une image déposée avant les étiquettes). */
+  etiquettes: string | null;
 }
 
-const COLONNES = "id, nom, fichier, type, taille, cree_le AS creeLe";
+const COLONNES = "id, nom, fichier, type, taille, cree_le AS creeLe, etiquettes";
+
+function etiquettesDe(json: string | null): string[] {
+  try {
+    return lireEtiquettes(json ? JSON.parse(json) : []);
+  } catch {
+    return [];
+  }
+}
 
 /**
  * Genre d'une image (colonne « avatar » de la table image) : bibliothèque des scènes (0),
@@ -64,7 +75,11 @@ export function listerImages(partieId: number): ImageBibliotheque[] {
   const lignes = base
     .prepare(`SELECT ${COLONNES} FROM image WHERE avatar = ${GENRE_BIBLIOTHEQUE} ORDER BY cree_le, id`)
     .all() as unknown as LigneImage[];
-  return lignes.map(({ fichier: _fichier, ...image }) => ({ ...image, scenes: scenesUtilisant(partieId, image.id) }));
+  return lignes.map(({ fichier: _fichier, etiquettes, ...image }) => ({
+    ...image,
+    etiquettes: etiquettesDe(etiquettes),
+    scenes: scenesUtilisant(partieId, image.id),
+  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -184,6 +199,23 @@ export function brancherImages(io: Io, socket: SocketBrumeland, partieId: number
       if (nom.length > IMAGE_NOM_MAX) return { ok: false, erreur: `${IMAGE_NOM_MAX} caractères au plus.` };
       base.prepare("UPDATE image SET nom = ? WHERE id = ?").run(nom, image.id);
       diffuserScenes(io, partieId); // envoie aussi la bibliothèque
+      diffuserImages(io); // (à toutes les parties)
+      return { ok: true };
+    }),
+  );
+
+  socket.on(
+    "mj:image:etiquettes",
+    reserveMj((d: { id: string; etiquettes: string[] }) => {
+      const image = typeof d?.id === "string" ? lireImage(d.id) : undefined;
+      if (!image) return { ok: false, erreur: "Cette image n'existe plus." };
+      let etiquettes: string[];
+      try {
+        etiquettes = lireEtiquettes(d.etiquettes);
+      } catch (e) {
+        return { ok: false, erreur: e instanceof ErreurPnj ? e.message : "Étiquettes illisibles." };
+      }
+      base.prepare("UPDATE image SET etiquettes = ? WHERE id = ?").run(JSON.stringify(etiquettes), image.id);
       diffuserImages(io); // (à toutes les parties)
       return { ok: true };
     }),

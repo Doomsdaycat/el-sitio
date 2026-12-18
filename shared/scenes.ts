@@ -25,6 +25,8 @@ export interface ImageBibliotheque {
   creeLe: string;
   /** Noms des scènes qui utilisent cette image. */
   scenes: string[];
+  /** Étiquettes choisies par le MJ (mêmes règles que celles des PNJ). */
+  etiquettes: string[];
 }
 
 /** Portrait de PNJ : image à part de la bibliothèque des scènes, posée sur des pions de PNJ. */

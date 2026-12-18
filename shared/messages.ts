@@ -246,6 +246,7 @@ export interface MessagesClient {
   /** Montrer une scène à tous (id), ou ne plus rien montrer (null). */
   "mj:montrerScene": (demande: { id: string | null }, reponse: (r: Reponse) => void) => void;
   "mj:renommerImage": (demande: { id: string; nom: string }, reponse: (r: Reponse) => void) => void;
+  "mj:image:etiquettes": (demande: { id: string; etiquettes: string[] }, reponse: (r: Reponse) => void) => void;
   "mj:supprimerImage": (demande: { id: string }, reponse: (r: Reponse) => void) => void;
   /** Grille d'une image (partagée par toutes les scènes qui l'utilisent). */
   "mj:grille": (demande: { imageId: string; grille: Grille }, reponse: (r: Reponse) => void) => void;

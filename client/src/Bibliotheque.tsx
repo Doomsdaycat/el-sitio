@@ -1,7 +1,9 @@
 // Bibliothèque d'images (MJ, panneau Gestion, onglet « Images ») : dépôt, renommage,
-// suppression, et « Nouvelle scène » à partir d'une image.
+// étiquettes, suppression, et « Nouvelle scène » à partir d'une image.
 
-import { useRef, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { toutesEtiquettes } from "../../shared/pnj.ts";
+import { avecEtiquettes, FiltresEtiquettes, SaisieEtiquettes } from "./Etiquettes.tsx";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import type { Reponse } from "../../shared/messages.ts";
 import { FORMATS_IMAGE, IMAGE_NOM_MAX, IMAGE_TAILLE_MAX, urlImage, type ImageBibliotheque } from "../../shared/scenes.ts";
@@ -35,11 +37,16 @@ function deposer(fichier: File, progression: (pourcent: number) => void): Promis
 
 function CarteImage(props: {
   image: ImageBibliotheque;
+  etiquettesConnues: string[];
   surNouvelleScene: () => void;
   surErreur: (e: string | null) => void;
 }) {
   const { image, surNouvelleScene, surErreur } = props;
   const [nom, setNom] = useState<string | null>(null);
+  // Étiquettes envoyées dont le serveur n'a pas encore renvoyé la liste : gardées en attendant,
+  // pour qu'une saisie rapide (« forêt, nuit, ») ne reparte pas de l'ancienne liste.
+  const [enAttente, setEnAttente] = useState<string[] | null>(null);
+  useEffect(() => setEnAttente(null), [image.etiquettes]);
   const repondre = (r: Reponse) => surErreur(r.ok ? null : r.erreur);
 
   function renommer() {
@@ -73,6 +80,19 @@ function CarteImage(props: {
             e.currentTarget.blur();
           }
         }}
+      />
+      <SaisieEtiquettes
+        valeur={enAttente ?? image.etiquettes}
+        changer={(etiquettes) => {
+          setEnAttente(etiquettes);
+          socket.emit("mj:image:etiquettes", { id: image.id, etiquettes }, (r: Reponse) => {
+            if (!r.ok) setEnAttente(null);
+            repondre(r);
+          });
+        }}
+        proposees={props.etiquettesConnues}
+        liste="etiquettes-images"
+        exemple="carte, taverne, forêt…"
       />
       <p className="discret petit utilisation">
         {image.scenes.length === 0
@@ -115,7 +135,23 @@ export function Bibliotheque(props: { surNouvelleScene: (b: { imageId: string; n
   const [envois, setEnvois] = useState<{ nom: string; pourcent: number }[]>([]);
   const [erreur, setErreur] = useState<string | null>(null);
   const [survol, setSurvol] = useState(false);
+  const [recherche, setRecherche] = useState("");
+  const [filtresEtiquettes, setFiltresEtiquettes] = useState<string[]>([]);
   const choix = useRef<HTMLInputElement>(null);
+  const etiquettesConnues = useMemo(() => toutesEtiquettes(images ?? []), [images]);
+  // Un filtre dont l'étiquette n'existe plus (retirée de sa dernière image) est oublié.
+  const actifs = useMemo(
+    () => filtresEtiquettes.filter((e) => etiquettesConnues.some((c) => c.toLowerCase() === e.toLowerCase())),
+    [filtresEtiquettes, etiquettesConnues],
+  );
+  // Plus récentes d'abord ; filtrées par étiquettes et par la recherche (nom, étiquette, scène).
+  const visibles = useMemo(() => {
+    const r = recherche.trim().toLowerCase();
+    const contient = (t: string) => t.toLowerCase().includes(r);
+    return [...(images ?? [])]
+      .reverse()
+      .filter((i) => avecEtiquettes(i, actifs) && (r === "" || contient(i.nom) || i.etiquettes.some(contient) || i.scenes.some(contient)));
+  }, [images, recherche, actifs]);
 
   async function envoyer(fichiers: FileList | File[]) {
     setErreur(null);
@@ -184,11 +220,24 @@ export function Bibliotheque(props: { surNouvelleScene: (b: { imageId: string; n
       ))}
       {erreur && <p className="erreur">{erreur}</p>}
       {images && images.length > 0 && (
+        <input
+          className="recherche-pnj"
+          type="search"
+          value={recherche}
+          placeholder="Chercher une image (nom, étiquette, scène)…"
+          aria-label="Chercher une image"
+          onChange={(e) => setRecherche(e.target.value)}
+        />
+      )}
+      <FiltresEtiquettes fiches={images ?? []} quoi="les images" actifs={actifs} changer={setFiltresEtiquettes} />
+      {images && images.length > 0 && visibles.length === 0 && <p className="discret">Aucune image ne correspond.</p>}
+      {visibles.length > 0 && (
         <ul className="grille-images">
-          {[...images].reverse().map((image) => (
+          {visibles.map((image) => (
             <CarteImage
               key={image.id}
               image={image}
+              etiquettesConnues={etiquettesConnues}
               surNouvelleScene={() => props.surNouvelleScene({ imageId: image.id, nom: image.nom })}
               surErreur={setErreur}
             />

@@ -49,6 +49,12 @@ Petits textes en pilule qui signalent un état : une seule classe, `.etiquette`
 | `.etiquette.pointilles` | Contour en tirets | « caché », « pas dans la scène », « 🎖 garde » (avec `accent`) |
 | `.etiquette.a-droite` | Poussée à droite d'une ligne | En-têtes d'invitation, de partie, liste des présents |
 
+**Étiquettes de classement** (PNJ et images de la bibliothèque) : composants communs de
+`client/src/Etiquettes.tsx`. `SaisieEtiquettes` : pastilles `.etiquette.accent` retirables
+et champ d'ajout (Entrée ou virgule, propositions des étiquettes existantes). `FiltresEtiquettes` :
+ligne « 🏷️ Étiquettes : » de boutons `.filtre-etiquette` (pilule, plein accent quand actif)
+avec leur nombre, les plus utilisées d'abord. Pour tout nouveau classement, réutiliser les deux.
+
 ## Panneaux et encadrés
 
 | Élément | Classe | Règle |

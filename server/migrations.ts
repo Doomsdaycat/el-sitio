@@ -315,6 +315,8 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   `,
   // Armes de fortune et coffres posés sur la grille d'une scène immersive (JSON, voir shared/objets.ts).
   "ALTER TABLE scene ADD COLUMN objets TEXT",
+  // Étiquettes des images de la bibliothèque (liste JSON, comme celles des PNJ).
+  "ALTER TABLE image ADD COLUMN etiquettes TEXT",
 ];
 
 /** Nombre de migrations : la version du schéma d'une base à jour. */

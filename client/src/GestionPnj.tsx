@@ -8,8 +8,6 @@ import {
   ARMES_PNJ_MAX,
   aDesPv,
   CATEGORIES_PNJ,
-  ETIQUETTE_MAX,
-  ETIQUETTES_MAX,
   fichePnjVide,
   NOM_PNJ_MAX,
   TAILLES_PNJ,
@@ -26,6 +24,7 @@ import { groupesArmes } from "./GestionArmes.tsx";
 import { FORMATS_IMAGE, urlImage } from "../../shared/scenes.ts";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import { Chevron } from "./Chevron.tsx";
+import { avecEtiquettes, FiltresEtiquettes, SaisieEtiquettes } from "./Etiquettes.tsx";
 import { initiales } from "./CarteDessins.tsx";
 import { jeton, socket } from "./connexion.ts";
 import { editerPnj, recadrer, useEtat } from "./etat.ts";
@@ -143,65 +142,6 @@ function Champ(props: { libelle: string; large?: boolean; children: React.ReactN
   );
 }
 
-/**
- * Étiquettes d'une fiche : pastilles retirables, et un champ pour en ajouter (Entrée ou
- * virgule) ; les étiquettes déjà utilisées dans la bibliothèque sont proposées.
- */
-function SaisieEtiquettes(props: { valeur: string[]; changer: (v: string[]) => void }) {
-  const [saisie, setSaisie] = useState("");
-  const proposees = toutesEtiquettes(useEtat("pnj")).filter((e) => !props.valeur.some((v) => v.toLowerCase() === e.toLowerCase()));
-  const ajouter = (texte: string) => {
-    const t = texte.trim().replace(/\s+/g, " ").slice(0, ETIQUETTE_MAX);
-    setSaisie("");
-    if (t === "" || props.valeur.length >= ETIQUETTES_MAX || props.valeur.some((v) => v.toLowerCase() === t.toLowerCase())) return;
-    // Même écriture que l'étiquette existante (« Modèle » plutôt que « modèle »).
-    props.changer([...props.valeur, proposees.find((e) => e.toLowerCase() === t.toLowerCase()) ?? t]);
-  };
-  return (
-    <div className="saisie-etiquettes">
-      {props.valeur.map((e) => (
-        <span key={e} className="etiquette accent">
-          {e}
-          <button type="button" className="retirer-etiquette" aria-label={`Retirer l'étiquette ${e}`} onClick={() => props.changer(props.valeur.filter((x) => x !== e))}>
-            ✕
-          </button>
-        </span>
-      ))}
-      {props.valeur.length < ETIQUETTES_MAX && (
-        <>
-          <input
-            value={saisie}
-            list="etiquettes-pnj"
-            maxLength={ETIQUETTE_MAX}
-            placeholder={props.valeur.length === 0 ? "modèle, campagne, en jeu… (Entrée pour ajouter)" : "＋ étiquette"}
-            aria-label="Ajouter une étiquette"
-            onChange={(e) => {
-              const v = e.target.value;
-              // Une virgule, ou un choix dans la liste proposée, ajoute l'étiquette tout de suite.
-              if (v.includes(",")) return v.split(",").forEach(ajouter);
-              if (proposees.includes(v)) return ajouter(v);
-              setSaisie(v);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                ajouter(saisie);
-              } else if (e.key === "Backspace" && saisie === "" && props.valeur.length > 0) {
-                props.changer(props.valeur.slice(0, -1));
-              }
-            }}
-            onBlur={() => ajouter(saisie)}
-          />
-          <datalist id="etiquettes-pnj">
-            {proposees.map((e) => (
-              <option key={e} value={e} />
-            ))}
-          </datalist>
-        </>
-      )}
-    </div>
-  );
-}
 
 /** Fiche prête à envoyer au serveur, ou le message d'erreur des compétences. */
 function versSaisie(b: Brouillon): SaisiePnj | string {
@@ -291,6 +231,7 @@ export function modifierFichePnj(fiche: FichePnj, changement: Partial<SaisiePnj>
 function EditeurPnj(props: { id: string | null; depart: SaisiePnj; surFin: (id: string | null) => void }) {
   const [b, setB] = useState<Brouillon>(() => versBrouillon(props.depart));
   const [erreur, setErreur] = useState<string | null>(null);
+  const etiquettesConnues = toutesEtiquettes(useEtat("pnj"));
   // Modifications en cours d'une fiche existante : enregistrées d'office si l'éditeur se ferme
   // autrement que par « Annuler » (Gestion fermée, autre fiche ouverte, ligne repliée).
   const suivi = useRef({ b, modifie: false, termine: false });
@@ -354,7 +295,7 @@ function EditeurPnj(props: { id: string | null; depart: SaisiePnj; surFin: (id: 
         </Champ>
         <div className="champ-pnj large">
           <span className="discret petit">Étiquettes (pour ranger et retrouver tes PNJ)</span>
-          <SaisieEtiquettes valeur={b.etiquettes} changer={(etiquettes) => maj({ etiquettes })} />
+          <SaisieEtiquettes valeur={b.etiquettes} changer={(etiquettes) => maj({ etiquettes })} proposees={etiquettesConnues} liste="etiquettes-pnj" />
         </div>
         <Champ libelle="PS">
           <input className="champ-nombre" inputMode="numeric" value={b.ps} onChange={(e) => maj({ ps: nombre(e.target.value) })} />
@@ -536,61 +477,6 @@ function EditeurPnj(props: { id: string | null; depart: SaisiePnj; surFin: (id: 
   );
 }
 
-/** Fiches qui portent toutes les étiquettes demandées (la casse ne compte pas). */
-export function avecEtiquettes(f: FichePnj, etiquettes: string[]): boolean {
-  const siennes = f.etiquettes.map((e) => e.toLowerCase());
-  return etiquettes.every((e) => siennes.includes(e.toLowerCase()));
-}
-
-/**
- * Les étiquettes existantes, chacune avec son nombre de fiches : un clic filtre la liste sur
- * cette étiquette (plusieurs se cumulent), « Tout afficher » enlève les filtres.
- */
-/**
- * Filtres par étiquette : les plus utilisées d'abord. Au-delà de `limite`, les autres sont
- * repliées derrière « +N » (une étiquette active reste toujours visible).
- */
-export function FiltresEtiquettes(props: { fiches: FichePnj[]; actifs: string[]; changer: (actifs: string[]) => void; limite?: number }) {
-  const [toutes, setToutes] = useState(false);
-  const limite = props.limite ?? 8;
-  const comptees = toutesEtiquettes(props.fiches)
-    .map((e) => ({ e, nombre: props.fiches.filter((f) => avecEtiquettes(f, [e])).length }))
-    .sort((x, y) => y.nombre - x.nombre || x.e.localeCompare(y.e, "fr"));
-  if (comptees.length === 0) return null;
-  const visibles = toutes ? comptees : comptees.filter((c, i) => i < limite || props.actifs.includes(c.e));
-  const cachees = comptees.length - visibles.length;
-  return (
-    <div className="filtres-etiquettes" role="group" aria-label="Filtrer par étiquette">
-      <span className="discret petit">🏷️ Étiquettes :</span>
-      {visibles.map(({ e, nombre }) => {
-        const actif = props.actifs.includes(e);
-        return (
-          <button
-            key={e}
-            type="button"
-            className={actif ? "filtre-etiquette actif" : "filtre-etiquette"}
-            aria-pressed={actif}
-            title={actif ? "Ne plus filtrer sur cette étiquette" : `Afficher seulement les PNJ « ${e} »`}
-            onClick={() => props.changer(actif ? props.actifs.filter((x) => x !== e) : [...props.actifs, e])}
-          >
-            {e} <span className="nombre-etiquette">{nombre}</span>
-          </button>
-        );
-      })}
-      {(cachees > 0 || toutes) && comptees.length > limite && (
-        <button type="button" className="lien" aria-expanded={toutes} onClick={() => setToutes((t) => !t)}>
-          <Chevron petit ouvert={toutes} /> {toutes ? "Moins" : `${cachees} autre${cachees > 1 ? "s" : ""}`}
-        </button>
-      )}
-      {props.actifs.length > 0 && (
-        <button type="button" className="lien" onClick={() => props.changer([])}>
-          Tout afficher
-        </button>
-      )}
-    </div>
-  );
-}
-
 export function GestionPnj() {
   const pnj = useEtat("pnj");
   const edite = useEtat("pnjEdite");
@@ -719,7 +605,7 @@ export function GestionPnj() {
           onChange={(e) => setRecherche(e.target.value)}
         />
       )}
-      <FiltresEtiquettes fiches={pnj} actifs={filtresEtiquettes} changer={setFiltresEtiquettes} />
+      <FiltresEtiquettes fiches={pnj} quoi="les PNJ" actifs={filtresEtiquettes} changer={setFiltresEtiquettes} />
       {pnj.length > 0 && filtres.length === 0 && <p className="discret">Aucun PNJ ne correspond.</p>}
 
       {pnj.length === 0 && !nouveau && <p className="discret">La bibliothèque est vide : crée un PNJ ou importe un bestiaire.</p>}

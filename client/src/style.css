@@ -2630,6 +2630,23 @@ textarea {
   border-radius: var(--arrondi-m);
 }
 
+/* Recherche et filtres par étiquette au-dessus de la grille. */
+.bibliotheque > .recherche-pnj,
+.bibliotheque > .filtres-etiquettes {
+  margin-top: var(--esp-4);
+}
+
+/* Étiquettes d'une image : saisie resserrée dans la carte. */
+.carte-image .saisie-etiquettes {
+  padding: var(--esp-1) var(--esp-2);
+}
+
+.carte-image .saisie-etiquettes input {
+  flex-basis: 6rem;
+  padding: var(--esp-1);
+  font-size: var(--texte-s);
+}
+
 .carte-image.montree {
   border-color: var(--accent);
 }
