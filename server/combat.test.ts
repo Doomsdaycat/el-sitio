@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  ajouterCombattants,
   attendre,
   carteCourante,
   cartesGardees,
@@ -15,6 +16,7 @@ import {
   ErreurCombat,
   garderCarte,
   reagir,
+  retirerPion,
   retournerCarte,
   surpriseEnAttente,
   tirerInitiative,
@@ -55,6 +57,40 @@ describe("Tirer l'initiative", () => {
 
   it("plus de 10 cartes : refusé avec un conseil", () => {
     assert.throws(() => tirerInitiative(avec(combattant("m", { nbCartes: 5 }), combattant("n", { nbCartes: 5 }), combattant("a")), sansMelange), /regroupe/);
+  });
+
+  it("un mort ne tire pas de carte, et ne compte pas dans les 10", () => {
+    const c = avec(combattant("a"), combattant("mort", { nbCartes: 5 }), combattant("n", { nbCartes: 5 }));
+    const t = tirerInitiative(c, sansMelange, {}, new Set(["mort"]));
+    assert.equal(t.cartes.length, 6);
+    assert.equal(cartesDe(t, "mort").length, 0);
+    assert.equal(t.combattants.length, 3, "il reste dans le combat");
+    assert.throws(() => tirerInitiative(avec(combattant("a")), sansMelange, {}, new Set(["a"])), /état de combattre/);
+  });
+
+  it("un renfort attend le prochain round", () => {
+    const enCours = tirerInitiative(avec(combattant("a")), sansMelange);
+    const avecRenfort = ajouterCombattants(enCours, [combattant("r", { type: "pnj", pionId: "pr" })]);
+    assert.equal(cartesDe(avecRenfort, "r").length, 0);
+    assert.equal(carteCourante(avecRenfort)!.combattantId, "a");
+    assert.equal(vueCombatJoueurs(avecRenfort, new Set())!.combattants.length, 2);
+    assert.equal(vueCombatJoueurs(avecRenfort, new Set(["pr"]))!.combattants.length, 1, "un renfort caché n'est pas annoncé");
+    const suivant = tirerInitiative(retournerCarte(avecRenfort, 1), sansMelange);
+    assert.equal(cartesDe(suivant, "r").length, 1);
+    assert.ok(suivant.combattants.every((x) => !x.renfort));
+    assert.ok(!ajouterCombattants(combatVide(), [combattant("p")]).combattants[0].renfort, "en préparation, rien à attendre");
+  });
+
+  it("retirer un pion d'un groupe : les autres gardent la carte", () => {
+    const c = tirerInitiative(avec(combattant("a"), combattant("g", { type: "pnj", pionId: "p1", pionIds: ["p1", "p2", "p3"] })), sansMelange);
+    const nommer = (l: string[]) => `${l.length}`;
+    const deux = retirerPion(c, "p1", nommer);
+    assert.deepEqual([deux.combattants[1].pionId, deux.combattants[1].pionIds, deux.combattants[1].nom], ["p2", ["p2", "p3"], "2"]);
+    const un = retirerPion(deux, "p2", nommer);
+    assert.deepEqual([un.combattants[1].pionId, un.combattants[1].pionIds], ["p3", undefined]);
+    const zero = retirerPion(un, "p3", nommer);
+    assert.deepEqual([zero.combattants.length, zero.cartes.length], [1, 1]);
+    assert.throws(() => retirerPion(zero, "p3", nommer), ErreurCombat);
   });
 
   it("aucun participant : refusé", () => {

@@ -15,6 +15,7 @@ import {
   NOM_COMBATTANT_MAX,
   pionsDuCombattant,
   surpriseEnAttente,
+  type CarteTiree,
   type Combat as DonneesCombat,
   type Combattant,
 } from "../../shared/combat.ts";
@@ -107,12 +108,14 @@ function ChampPsMax(props: { x: Combattant; emettre: Emettre }) {
 function Participants(props: { combat: DonneesCombat; emettre: Emettre }) {
   const { combat, emettre } = props;
   const { nom } = useNoms();
-  const { pions, fiche } = usePnjDuCombat();
+  const { pions, fiche, horsCombat } = usePnjDuCombat();
+  const { fiche: fichePj } = useNoms();
   const [grouper, setGrouper] = useState(true);
   const [nomPnj, setNomPnj] = useState("");
   const [cartes, setCartes] = useState(1);
   const [ps, setPs] = useState("");
-  const total = combat.combattants.reduce((n, x) => n + x.nbCartes, 0);
+  // Les morts ne tirent plus de carte.
+  const total = combat.combattants.reduce((n, x) => n + (horsCombat(x) || fichePj(x)?.decede ? 0 : x.nbCartes), 0);
 
   function ajouter(e: FormEvent) {
     e.preventDefault();
@@ -176,9 +179,9 @@ function Participants(props: { combat: DonneesCombat; emettre: Emettre }) {
                 ⚡ Surprend
               </Bascule>
             )}
-            <button type="button" className="lien" onClick={() => emettre("mj:combat:retirer", { id: x.id })}>
+            <BoutonConfirmer variante="lien" confirmation="Retirer ?" aide={`Retirer ${nom(x)} du combat, avec ses cartes`} surConfirmer={() => emettre("mj:combat:retirer", { id: x.id })}>
               Retirer
-            </button>
+            </BoutonConfirmer>
           </li>
         ))}
       </ul>
@@ -276,25 +279,31 @@ function Ordre(props: { combat: DonneesCombat; moiId: number; estMj: boolean; em
   const [deplie, setDeplie] = useState<string | null>(null);
   const courante = carteCourante(combat);
   const cartes = [...combat.cartes].sort((a, b) => a.valeur - b.valeur);
+  // Après les cartes, ceux qui n'en ont pas : renforts du round (pour tous) ; morts et PNJ séparés (MJ).
+  const sansCarte = combat.combattants.filter((x) => cartesDe(combat, x.id).length === 0 && (estMj || x.renfort || fiche(x)?.decede));
+  const lignes: { carte: CarteTiree | null; x: Combattant | undefined }[] = [
+    ...cartes.map((carte) => ({ carte, x: combat.combattants.find((y) => y.id === carte.combattantId) })),
+    ...sansCarte.map((x) => ({ carte: null, x })),
+  ];
 
   return (
     <ol className="ordre-combat">
-      {cartes.map((carte) => {
-        const x = combat.combattants.find((y) => y.id === carte.combattantId);
+      {lignes.map(({ carte, x }) => {
         if (!x) return null;
+        const cle = carte ? `${carte.valeur}` : x.id;
         const siennes = cartesDe(combat, x.id);
-        const rang = siennes.length > 1 ? ` (${siennes.findIndex((s) => s.valeur === carte.valeur) + 1}/${siennes.length})` : "";
+        const rang = carte && siennes.length > 1 ? ` (${siennes.findIndex((s) => s.valeur === carte.valeur) + 1}/${siennes.length})` : "";
         const f = fiche(x);
         const reglerFiche = !!f && (estMj || x.joueurId === moiId);
         const aDetail = reglerFiche || estMj;
-        const ouverte = aDetail && deplie === `${carte.valeur}`;
-        const estCourante = courante?.valeur === carte.valeur;
+        const ouverte = aDetail && deplie === cle;
+        const estCourante = !!carte && courante?.valeur === carte.valeur;
         const estMoi = x.type === "pj" && x.joueurId === moiId;
         // État marquant (pas de chiffres sur la ligne) : à terre (joueur), hors de combat (PNJ, MJ seulement).
         const aTerre = !!f && f.psActuels === 0;
         const horsCombat = estMj && x.type === "pnj" && pnj.horsCombat(x);
         const classes = ["ligne-ordre", x.type === "pj" ? "pj" : "pnj"];
-        if (carte.jouee) classes.push("jouee");
+        if (!carte || carte.jouee) classes.push("jouee");
         if (estCourante) classes.push("courante");
         if (estMoi) classes.push("moi");
         if (ouverte) classes.push("ouverte");
@@ -307,6 +316,12 @@ function Ordre(props: { combat: DonneesCombat; moiId: number; estMj: boolean; em
             </span>
             {estCourante ? (
               <span className="etiquette accent">{estMoi ? "à toi" : "son tour"}</span>
+            ) : !carte ? (
+              !horsCombat && !f?.decede && (
+                <span className="etiquette pointilles" title="Arrivé pendant le round : il tirera sa carte au prochain">
+                  prochain round
+                </span>
+              )
             ) : carte.jouee ? (
               <span className="etiquette sans-cadre">a joué</span>
             ) : carte.attendue ? (
@@ -326,9 +341,9 @@ function Ordre(props: { combat: DonneesCombat; moiId: number; estMj: boolean; em
           </>
         );
         return (
-          <li key={carte.valeur} className={classes.join(" ")}>
+          <li key={cle} className={classes.join(" ")}>
             <div className="ligne-ordre-resume">
-              <button
+              {carte ? <button
                 type="button"
                 className="carte-initiative"
                 disabled={!estMj}
@@ -336,14 +351,18 @@ function Ordre(props: { combat: DonneesCombat; moiId: number; estMj: boolean; em
                 onClick={() => emettre("mj:combat:retourner", { valeur: carte.valeur, jouee: !carte.jouee })}
               >
                 {carte.valeur}
-              </button>
+              </button> : (
+                <span className="carte-initiative" title="Pas de carte ce round">
+                  –
+                </span>
+              )}
               {aDetail ? (
                 <button
                   type="button"
                   className="nom-participant nom-depliable"
                   aria-expanded={ouverte}
                   title={ouverte ? "Replier" : "Détails : santé, déplacement…"}
-                  onClick={() => setDeplie(ouverte ? null : `${carte.valeur}`)}
+                  onClick={() => setDeplie(ouverte ? null : cle)}
                 >
                   <Chevron ouvert={ouverte} />
                   {contenuNom}

@@ -677,6 +677,35 @@ describe("plusieurs parties sur un même serveur", () => {
     assert.equal(scenes().find((x) => x.id === scene.id)!.pions.find((p) => p.id === pions[1].id)!.nom, "Sergent");
     assert.ok(combat().combattants.some((x) => x.nom === "Sergent"));
     assert.equal((await demander<R>(mj.socket, "mj:modifierPion", { id: pions[1].id, nom: " " })).ok, false);
+    // En plein round : un pion quitte le combat et y revient, les renforts suppôts se groupent entre eux.
+    type Suivi = { combattants: { id: string; nom: string; renfort?: boolean; pionIds?: string[] }[]; cartes: { valeur: number; combattantId: string }[] };
+    const suivi = () => mj.recu.filter((x) => x.evenement === "combat").at(-1)!.donnees as Suivi;
+    const carteDe = (nom: string) => suivi().cartes.some((k) => k.combattantId === suivi().combattants.find((x) => x.nom === nom)?.id);
+    assert.deepEqual(await demander(mj.socket, "mj:combat:tirer", {}), { ok: true });
+    for (const i of [0, 1]) assert.deepEqual(await demander(mj.socket, "mj:combat:retirerPion", { id: pions[i].id }), { ok: true });
+    assert.match((await demander<R>(mj.socket, "mj:combat:retirerPion", { id: pions[0].id })).erreur ?? "", /pas dans le combat/);
+    assert.equal((await demander<R>(j1.socket, "mj:combat:ajouterPion", { id: pions[0].id })).ok, false);
+    assert.deepEqual(await demander(mj.socket, "mj:combat:ajouterPionsScene", { grouper: true }), { ok: true });
+    await attendre(100);
+    assert.equal(suivi().combattants.find((x) => x.nom === "Garde ×2")?.renfort, true);
+    assert.equal(carteDe("Garde ×2"), false);
+    assert.deepEqual(await demander(mj.socket, "mj:combat:retirerPion", { id: pions[0].id }), { ok: true });
+    assert.deepEqual(await demander(mj.socket, "mj:combat:ajouterPion", { id: pions[0].id }), { ok: true });
+    assert.match((await demander<R>(mj.socket, "mj:combat:ajouterPion", { id: pions[0].id })).erreur ?? "", /déjà/);
+    // Garde 3 meurt : plus de carte au round suivant ; les renforts en ont une. Relevé : il en retire une.
+    assert.deepEqual(await demander(mj.socket, "mj:pion:ps", { id: pions[2].id, actuels: 0 }), { ok: true });
+    const roundSuivant = async () => {
+      await attendre(100);
+      for (const k of suivi().cartes) await demander(mj.socket, "mj:combat:retourner", { valeur: k.valeur, jouee: true });
+      assert.deepEqual(await demander(mj.socket, "mj:combat:tirer", {}), { ok: true });
+      await attendre(100);
+    };
+    await roundSuivant();
+    assert.deepEqual(["Garde 1", "Sergent", "Garde 3"].map(carteDe), [true, true, false]);
+    assert.deepEqual(await demander(mj.socket, "mj:pion:ps", { id: pions[2].id, actuels: 10 }), { ok: true });
+    await roundSuivant();
+    assert.equal(carteDe("Garde 3"), true);
+    for (const k of suivi().cartes) await demander(mj.socket, "mj:combat:retourner", { valeur: k.valeur, jouee: true });
     assert.deepEqual(await demander(mj.socket, "mj:combat:grouper", { pnjId: creee.id }), { ok: true });
     // Fiche propre : refusée pour un pion qui partage la carte d'un groupe.
     assert.match((await demander<R>(mj.socket, "mj:pnj:fichePropre", { pionId: pions[1].id })).erreur ?? "", /sépare/);

@@ -307,6 +307,9 @@ export interface MessagesClient {
   /** Suppôts de la même fiche sur une seule carte d'initiative, ou de nouveau chacun la sienne. */
   "mj:combat:grouper": (d: { pnjId: string }, reponse: (r: Reponse) => void) => void;
   "mj:combat:separer": (d: { id: string }, reponse: (r: Reponse) => void) => void;
+  /** Un pion de la scène montrée (PNJ ou personnage joueur) rejoint le combat, ou le quitte. */
+  "mj:combat:ajouterPion": (d: { id: string }, reponse: (r: Reponse) => void) => void;
+  "mj:combat:retirerPion": (d: { id: string }, reponse: (r: Reponse) => void) => void;
   "mj:combat:retirer": (d: { id: string }, reponse: (r: Reponse) => void) => void;
   "mj:combat:modifier": (
     d: { id: string; nbCartes?: number; surprise?: boolean; ps?: { actuels: number; max: number } | null },

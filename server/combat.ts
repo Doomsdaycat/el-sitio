@@ -4,6 +4,7 @@
 import { randomBytes, randomInt } from "node:crypto";
 import {
   ajouterATrace,
+  ajouterCombattants,
   attendre,
   carteCourante,
   CARTES_MAX_PAR_COMBATTANT,
@@ -17,6 +18,8 @@ import {
   pionsDuCombattant,
   separerGroupe,
   reagir,
+  retirerCombattant,
+  retirerPion,
   retournerCarte,
   surpriseEnAttente,
   tirerInitiative,
@@ -184,6 +187,30 @@ function combattantPj(joueurId: number): Combattant {
   return { id: nouvelId(), type: "pj", joueurId, pionId: null, nom: "", nbCartes: 1, ps: null, surprise: false };
 }
 
+/** Combattant d'un pion de PNJ : un monstre de la bibliothèque tire autant de cartes que sa Férocité. */
+function combattantPion(p: { id: string; nom: string; pnjId: string | null }): Combattant {
+  const fiche = p.pnjId ? lirePnj(p.pnjId) : undefined;
+  const nbCartes = fiche?.categorie === "monstre" ? Math.min(FEROCITE_MAX, CARTES_MAX_PAR_COMBATTANT, Math.max(1, fiche.ferocite)) : 1;
+  return { id: nouvelId(), type: "pnj", joueurId: null, pionId: p.id, nom: p.nom, nbCartes, ps: null, surprise: false, pnjId: fiche?.id ?? null };
+}
+
+/**
+ * Participants morts : ils restent dans le combat mais ne tirent plus de carte (et en retirent une
+ * si leurs PS remontent). Un groupe de suppôts joue tant qu'un des siens est debout ; un personnage
+ * joueur à 0 PS joue encore (jets contre la mort), jusqu'à son décès.
+ */
+function mortsDuCombat(partieId: number, c: Combat): Set<string> {
+  const lire = base.prepare("SELECT etat, ps FROM pion WHERE partie_id = ? AND id = ?");
+  const morts = c.combattants.filter((x) => {
+    if (x.type === "pj") return x.joueurId !== null && lireFiche(partieId, x.joueurId)?.decede === true;
+    const pions = pionsDuCombattant(x)
+      .map((id) => lire.get(partieId, id) as { etat: string; ps: number | null } | undefined)
+      .filter((p) => p !== undefined);
+    return (pions.length > 0 && pions.every((p) => p.etat === "mort" || p.ps === 0)) || x.ps?.actuels === 0;
+  });
+  return new Set(morts.map((x) => x.id));
+}
+
 export function brancherCombat(io: Io, socket: SocketBrumeland, partieId: number): void {
   const moi = () => socket.data.participant;
   const estMj = () => moi().role === "mj";
@@ -246,7 +273,7 @@ export function brancherCombat(io: Io, socket: SocketBrumeland, partieId: number
       const presents = new Set(c.combattants.map((x) => x.joueurId));
       const nouveaux = joueursNommes(partieId).filter((id) => !presents.has(id)).map(combattantPj);
       if (nouveaux.length === 0) throw new ErreurCombat("Tous les personnages joueurs participent déjà.");
-      return { ...c, combattants: [...c.combattants, ...nouveaux] };
+      return ajouterCombattants(c, nouveaux);
     }, { mj: true }),
   );
 
@@ -274,7 +301,7 @@ export function brancherCombat(io: Io, socket: SocketBrumeland, partieId: number
         ps: psMax === null ? null : { actuels: psMax, max: psMax },
         surprise: false,
       };
-      return { ...c, combattants: [...c.combattants, x] };
+      return ajouterCombattants(c, [x]);
     }, { mj: true }),
   );
 
@@ -293,19 +320,17 @@ export function brancherCombat(io: Io, socket: SocketBrumeland, partieId: number
       const deja = new Set(c.combattants.flatMap(pionsDuCombattant));
       const nouveaux: Combattant[] = pions
         .filter((p) => !deja.has(p.id))
-        .map((p) => {
-          const fiche = p.pnjId ? lirePnj(p.pnjId) : undefined;
-          const nbCartes = fiche?.categorie === "monstre" ? Math.min(FEROCITE_MAX, CARTES_MAX_PAR_COMBATTANT, Math.max(1, fiche.ferocite)) : 1;
-          return { id: nouvelId(), type: "pnj", joueurId: null, pionId: p.id, nom: p.nom, nbCartes, ps: null, surprise: false, pnjId: fiche?.id ?? null };
-        });
+        .map(combattantPion);
       if (nouveaux.length === 0) throw new ErreurCombat("Aucun nouveau pion de PNJ dans la scène montrée.");
-      let apres: Combat = { ...c, combattants: [...c.combattants, ...nouveaux] };
+      let apres = ajouterCombattants(c, nouveaux);
+      // En plein round, les renforts se groupent entre eux, sans toucher à ceux qui ont une carte.
+      const parmi = c.phase === "round" ? new Set(nouveaux.map((x) => x.id)) : undefined;
       if (d?.grouper === true) {
         const fiches = new Set(nouveaux.map((x) => x.pnjId).filter((id): id is string => !!id));
         for (const pnjId of fiches) {
           const fiche = lirePnj(pnjId);
-          const membres = apres.combattants.filter((x) => x.type === "pnj" && x.pnjId === pnjId);
-          if (fiche?.categorie === "suppot" && membres.length >= 2) apres = grouperSuppots(apres, pnjId, nomGroupe(fiche.nom, membres));
+          const membres = apres.combattants.filter((x) => x.type === "pnj" && x.pnjId === pnjId && (!parmi || parmi.has(x.id)));
+          if (fiche?.categorie === "suppot" && membres.length >= 2) apres = grouperSuppots(apres, pnjId, nomGroupe(fiche.nom, membres), parmi);
         }
       }
       return apres;
@@ -337,12 +362,51 @@ export function brancherCombat(io: Io, socket: SocketBrumeland, partieId: number
   socket.on(
     "mj:combat:retirer",
     agir((c, d: { id: string }) => {
-      if (!c.combattants.some((x) => x.id === d?.id)) throw new ErreurCombat("Ce participant n'est plus dans le combat.");
-      return {
-        ...c,
-        combattants: c.combattants.filter((x) => x.id !== d.id),
-        cartes: c.cartes.filter((x) => x.combattantId !== d.id),
-      };
+      return retirerCombattant(c, String(d?.id));
+    }, { mj: true }),
+  );
+
+  // Un seul pion de la scène montrée (bouton ⚔️ du pion) : il rejoint le combat, ou le quitte.
+  const lirePion = (id: unknown) =>
+    base
+      .prepare(
+        `SELECT pion.id, pion.nom, pion.type, pion.etat, pion.joueur_id AS joueurId, pion.pnj_id AS pnjId
+         FROM pion JOIN partie ON partie.scene_active_id = pion.scene_id
+         WHERE partie.id = ? AND pion.id = ? AND pion.absent = 0`,
+      )
+      .get(partieId, String(id)) as
+      | { id: string; nom: string; type: string; etat: string; joueurId: number | null; pnjId: string | null }
+      | undefined;
+
+  socket.on(
+    "mj:combat:ajouterPion",
+    agir((c, d: { id: string }) => {
+      const p = lirePion(d?.id);
+      if (!p) throw new ErreurCombat("Ce pion n'est pas dans la scène montrée aux joueurs.");
+      const pj = p.type === "pj" && p.joueurId !== null;
+      if (c.combattants.some((x) => (pj ? x.joueurId === p.joueurId : pionsDuCombattant(x).includes(p.id)))) {
+        throw new ErreurCombat("Il est déjà dans le combat.");
+      }
+      if (!pj && p.etat === "mort") throw new ErreurCombat("Ce PNJ est mort.");
+      return ajouterCombattants(c, [pj ? combattantPj(p.joueurId!) : combattantPion(p)]);
+    }, { mj: true }),
+  );
+
+  socket.on(
+    "mj:combat:retirerPion",
+    agir((c, d: { id: string }) => {
+      const p = lirePion(d?.id);
+      if (!p) throw new ErreurCombat("Ce pion n'est pas dans la scène montrée aux joueurs.");
+      if (p.type === "pj") {
+        const x = c.combattants.find((y) => y.type === "pj" && y.joueurId === p.joueurId);
+        if (!x) throw new ErreurCombat("Ce pion n'est pas dans le combat.");
+        return retirerCombattant(c, x.id);
+      }
+      return retirerPion(c, p.id, (restants) => {
+        if (restants.length === 1) return lirePion(restants[0])?.nom ?? p.nom;
+        const nom = (p.pnjId && lirePnj(p.pnjId)?.nom) || p.nom;
+        return `${nom} ×${restants.length}`.slice(0, NOM_COMBATTANT_MAX);
+      });
     }, { mj: true }),
   );
 
@@ -407,14 +471,16 @@ export function brancherCombat(io: Io, socket: SocketBrumeland, partieId: number
       }
       // Vétéran : ceux qui gardent leur carte la conservent, contre 1 PV (personnage joueur).
       // Un joueur sans PV restant tire normalement.
+      const morts = mortsDuCombat(partieId, c);
       const retenus = (c.gardes ?? []).filter((id) => {
+        if (morts.has(id)) return false;
         const x = c.combattants.find((y) => y.id === id);
         if (!x || x.type !== "pj" || x.joueurId === null) return false;
         const fiche = lireFiche(partieId, x.joueurId);
         return possede(fiche, "veteran") && (fiche?.pvActuels ?? 0) >= 1;
       });
       const choisies = c.phase === "surprise" ? c.choixSurprise : c.phase === "round" ? cartesGardees(c, retenus) : {};
-      const tire = tirerInitiative(c, hasard, choisies);
+      const tire = tirerInitiative(c, hasard, choisies, morts);
       // Tirage réussi : le PV de chaque Vétéran est retiré de sa fiche.
       for (const id of Object.keys(c.phase === "round" ? choisies : {})) {
         const x = c.combattants.find((y) => y.id === id);
@@ -452,7 +518,7 @@ export function brancherCombat(io: Io, socket: SocketBrumeland, partieId: number
       const choisi = choisirCarteSurprise(c, d.combattantId, Number(d.valeur));
       // Quand tous les attaquants ont choisi, le serveur distribue les autres cartes.
       if (surpriseEnAttente(choisi).length > 0) return choisi;
-      const tire = tirerInitiative(choisi, hasard, choisi.choixSurprise);
+      const tire = tirerInitiative(choisi, hasard, choisi.choixSurprise, mortsDuCombat(partieId, choisi));
       return { ...tire, combattants: tire.combattants.map((x) => ({ ...x, surprise: false })) };
     }),
   );

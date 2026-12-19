@@ -44,6 +44,8 @@ export interface Combattant {
    * Absent pour un participant seul.
    */
   pionIds?: string[];
+  /** Arrivé en plein round : sans carte, il attend le prochain tirage. */
+  renfort?: boolean;
 }
 
 /** Les pions d'un participant (aucun, le sien, ou ceux de son groupe). */
@@ -95,8 +97,9 @@ export function combatVide(): Combat {
   return { phase: "preparation", round: 0, combattants: [], cartes: [], choixSurprise: {}, mouvements: {}, traces: {}, gardes: [] };
 }
 
-export function cartesNecessaires(c: Combat): number {
-  return c.combattants.reduce((n, x) => n + x.nbCartes, 0);
+/** Cartes du prochain tirage ; `sansCarte` : participants morts, qui n'en tirent pas. */
+export function cartesNecessaires(c: Combat, sansCarte: ReadonlySet<string> = new Set()): number {
+  return c.combattants.reduce((n, x) => n + (sansCarte.has(x.id) ? 0 : x.nbCartes), 0);
 }
 
 /** Carte dont c'est le tour : la plus petite carte pas encore retournée (null si le round est fini). */
@@ -136,11 +139,18 @@ const mouvementsVides = (c: Combat): Record<string, MouvementRound> =>
 /**
  * Tire l'initiative pour un nouveau round. Les cartes déjà choisies (surprise) sont gardées ;
  * les autres participants reçoivent des cartes au hasard parmi celles qui restent.
- * `hasard(n)` renvoie un entier entre 0 et n − 1.
+ * `hasard(n)` renvoie un entier entre 0 et n − 1. `sansCarte` : participants morts, toujours dans
+ * le combat mais sans carte. Les renforts arrivés pendant le round précédent entrent dans l'ordre.
  */
-export function tirerInitiative(c: Combat, hasard: (n: number) => number, choisies: Record<string, number[]> = {}): Combat {
+export function tirerInitiative(
+  c: Combat,
+  hasard: (n: number) => number,
+  choisies: Record<string, number[]> = {},
+  sansCarte: ReadonlySet<string> = new Set(),
+): Combat {
   if (c.combattants.length === 0) throw new ErreurCombat("Ajoute d'abord des participants au combat.");
-  const total = cartesNecessaires(c);
+  const total = cartesNecessaires(c, sansCarte);
+  if (total === 0) throw new ErreurCombat("Plus personne n'est en état de combattre.");
   if (total > NB_CARTES) {
     throw new ErreurCombat(
       `Il faut ${total} cartes, mais le paquet n'en compte que ${NB_CARTES} : regroupe des PNJ (une carte pour un groupe).`,
@@ -153,6 +163,7 @@ export function tirerInitiative(c: Combat, hasard: (n: number) => number, choisi
   );
   const cartes: CarteTiree[] = [];
   for (const x of c.combattants) {
+    if (sansCarte.has(x.id)) continue;
     const deja = choisies[x.id] ?? [];
     for (const valeur of deja) cartes.push({ valeur, combattantId: x.id, jouee: false, attendue: false });
     const manque = x.nbCartes - deja.length;
@@ -161,6 +172,7 @@ export function tirerInitiative(c: Combat, hasard: (n: number) => number, choisi
   }
   return {
     ...c,
+    combattants: c.combattants.map(({ renfort: _renfort, ...x }) => x),
     phase: "round",
     round: c.round + 1,
     cartes: cartes.sort((a, b) => a.valeur - b.valeur),
@@ -192,6 +204,36 @@ export function garderCarte(c: Combat, combattantId: string, garder: boolean): C
   if (!garder) return { ...c, gardes: autres };
   carteGardable(c, combattantId);
   return { ...c, gardes: [...autres, combattantId] };
+}
+
+/** Ajoute des participants ; en plein round, ce sont des renforts : pas de carte avant le prochain tirage. */
+export function ajouterCombattants(c: Combat, nouveaux: Combattant[]): Combat {
+  const arrives = c.phase === "round" ? nouveaux.map((x) => ({ ...x, renfort: true })) : nouveaux;
+  return { ...c, combattants: [...c.combattants, ...arrives] };
+}
+
+/** Retire un participant, avec ses cartes. */
+export function retirerCombattant(c: Combat, id: string): Combat {
+  if (!c.combattants.some((x) => x.id === id)) throw new ErreurCombat("Ce participant n'est plus dans le combat.");
+  return {
+    ...c,
+    combattants: c.combattants.filter((x) => x.id !== id),
+    cartes: c.cartes.filter((x) => x.combattantId !== id),
+    gardes: (c.gardes ?? []).filter((x) => x !== id),
+  };
+}
+
+/**
+ * Retire un pion du combat. Dans un groupe, les autres gardent la carte : `nommer` donne le
+ * nouveau nom du groupe (ou celui du dernier pion, qui redevient seul).
+ */
+export function retirerPion(c: Combat, pionId: string, nommer: (restants: string[]) => string): Combat {
+  const x = c.combattants.find((y) => pionsDuCombattant(y).includes(pionId));
+  if (!x) throw new ErreurCombat("Ce pion n'est pas dans le combat.");
+  const restants = pionsDuCombattant(x).filter((p) => p !== pionId);
+  if (restants.length === 0) return retirerCombattant(c, x.id);
+  const reste: Combattant = { ...x, nom: nommer(restants), pionId: restants[0], pionIds: restants.length > 1 ? restants : undefined };
+  return { ...c, combattants: c.combattants.map((y) => (y.id === x.id ? reste : y)) };
 }
 
 /** Cartes gardées (Vétéran) pour le tirage : participant → [sa carte du round qui s'achève]. */
@@ -357,9 +399,12 @@ function verifierEntreDeuxTirages(c: Combat): void {
   }
 }
 
-export function grouperSuppots(c: Combat, pnjId: string, nomGroupe: string): Combat {
-  verifierEntreDeuxTirages(c);
-  const membres = c.combattants.filter((x) => x.type === "pnj" && x.pnjId === pnjId && pionsDuCombattant(x).length > 0);
+/** `parmi` : des renforts à grouper entre eux (sans carte, donc possible en plein round). */
+export function grouperSuppots(c: Combat, pnjId: string, nomGroupe: string, parmi?: ReadonlySet<string>): Combat {
+  if (!parmi) verifierEntreDeuxTirages(c);
+  const membres = c.combattants.filter(
+    (x) => x.type === "pnj" && x.pnjId === pnjId && pionsDuCombattant(x).length > 0 && (!parmi || parmi.has(x.id)),
+  );
   if (membres.length < 2) throw new ErreurCombat("Il faut au moins deux participants de cette fiche pour les grouper.");
   const [chef, ...autres] = membres;
   const partis = new Set(autres.map((x) => x.id));
@@ -401,23 +446,27 @@ export function separerGroupe(c: Combat, id: string, nomDuPion: (pionId: string)
 
 /**
  * Version pour les joueurs : sans les PS des PNJ ; les PNJ cachés deviennent « ??? »,
- * et le chemin d'un pion caché n'est pas envoyé.
+ * et le chemin d'un pion caché n'est pas envoyé. Un PNJ caché sans carte pendant un round (renfort
+ * en attente, mort) n'est pas envoyé du tout : rien ne doit annoncer son arrivée.
  */
 export function vueCombatJoueurs(c: Combat | null, pionsCaches: Set<string>): Combat | null {
   if (!c) return null;
+  const enAttente = (x: Combattant) => c.phase === "round" && !c.cartes.some((y) => y.combattantId === x.id);
+  const cache = (x: Combattant) => {
+    const pions = pionsDuCombattant(x);
+    return pions.length > 0 && pions.every((p) => pionsCaches.has(p));
+  };
   return {
     ...c,
     traces: Object.fromEntries(Object.entries(c.traces).filter(([pionId]) => !pionsCaches.has(pionId))),
-    combattants: c.combattants.map((x) => {
-      const pions = pionsDuCombattant(x);
-      const visibles = pions.filter((p) => !pionsCaches.has(p));
-      const cache = pions.length > 0 && visibles.length === 0;
+    combattants: c.combattants.filter((x) => !(enAttente(x) && cache(x))).map((x) => {
+      const visibles = pionsDuCombattant(x).filter((p) => !pionsCaches.has(p));
       // Un PNJ caché : ni son nom, ni le lien vers son pion (ni sa fiche).
       return {
         ...x,
         ps: null,
         pnjId: null,
-        nom: cache ? "???" : x.nom,
+        nom: cache(x) ? "???" : x.nom,
         pionId: visibles[0] ?? null,
         pionIds: x.pionIds ? visibles : undefined,
       };

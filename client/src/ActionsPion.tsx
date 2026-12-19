@@ -5,6 +5,7 @@
 import { useRef, useState } from "react";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import { MARQUEURS, nomMarqueur, type EtatPion, type Pion } from "../../shared/carte.ts";
+import { pionsDuCombattant } from "../../shared/combat.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { FORMATS_IMAGE, urlImage } from "../../shared/scenes.ts";
 import { AVATAR_TAILLE_MAX, estFeminin } from "../../shared/fiche.ts";
@@ -72,6 +73,36 @@ export function BoutonImagePion({ pion, ouvert, basculer }: { pion: Pion; ouvert
 }
 
 /**
+ * Pendant un combat, sur la scène montrée : ⚔️ ajoute ce pion au combat (en plein round, il attend
+ * le prochain) ; allumé, il y est déjà, et deux clics l'en retirent.
+ */
+function BoutonCombat({ pion: p, nom, sceneId, repondre }: { pion: Pion; nom: string; sceneId: string; repondre: (r: Reponse) => void }) {
+  const combat = useEtat("combat");
+  const montree = useEtat("scene");
+  if (!combat || montree?.id !== sceneId) return null;
+  const dedans = combat.combattants.some((x) => (p.type === "pj" ? x.joueurId === p.joueurId : pionsDuCombattant(x).includes(p.id)));
+  if (dedans) {
+    return (
+      <BoutonConfirmer classe="actif" aide={`${nom} est dans le combat : l'en retirer`} confirmation="Retirer ?" surConfirmer={() => socket.emit("mj:combat:retirerPion", { id: p.id }, repondre)}>
+        ⚔️
+      </BoutonConfirmer>
+    );
+  }
+  if (p.etat === "mort") return null;
+  return (
+    <button
+      type="button"
+      className="secondaire"
+      title={combat.phase === "round" ? "Ajouter au combat (il jouera au prochain round)" : "Ajouter au combat"}
+      aria-label={`Ajouter ${nom} au combat`}
+      onClick={() => socket.emit("mj:combat:ajouterPion", { id: p.id }, repondre)}
+    >
+      ⚔️
+    </button>
+  );
+}
+
+/**
  * Boutons d'un pion. `fiche` : bouton 📜 qui ouvre sa fiche (liste des réglages). Le choix du
  * portrait s'ouvre d'un clic sur la pastille (réglages) ou sur le médaillon (panneau du pion).
  */
@@ -116,6 +147,7 @@ export function ActionsPion(props: {
       <span className="actions-pion">
         {marqueurs}
         {aTerre}
+        <BoutonCombat pion={p} nom={nom} sceneId={sceneId} repondre={repondre} />
         <button
           type="button"
           className="secondaire"
@@ -156,6 +188,7 @@ export function ActionsPion(props: {
       >
         💀
       </button>
+      <BoutonCombat pion={p} nom={nom} sceneId={sceneId} repondre={repondre} />
       <button
         type="button"
         className="secondaire"
