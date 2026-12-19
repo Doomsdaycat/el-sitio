@@ -471,8 +471,14 @@ export interface MessagesClient {
     },
     reponse: (r: Reponse) => void,
   ) => void;
-  /** Attaque monstrueuse : D6 dans la table du monstre, jamais deux fois de suite la même. */
-  "jet:attaqueMonstre": (d: { pionId?: string | null; pnjId?: string | null; secret?: boolean }, reponse: (r: Reponse) => void) => void;
+  /**
+   * Attaque monstrueuse : D6 dans la table du monstre, jamais deux fois de suite la même.
+   * `choix` (premier numéro d'une ligne de la table) : cette attaque-là, sans lancer de dé.
+   */
+  "jet:attaqueMonstre": (
+    d: { pionId?: string | null; pnjId?: string | null; secret?: boolean; choix?: number | null },
+    reponse: (r: Reponse) => void,
+  ) => void;
   /** Le joueur choisit (ou change) son nom. */
   "joueur:choisirNom": (demande: { nom: string }, reponse: (r: Reponse) => void) => void;
 }

@@ -143,8 +143,15 @@ export function ActionsPnj({
               {fiche.attaques.map((l) => (
                 <li key={l.min}>
                   <span className="de-attaque">{l.min === l.max ? l.min : `${l.min}-${l.max}`}</span>
-                  <Infobulle libelle={`${l.titre} : ${l.texte}`} bulle={l.texte}>
-                    {l.titre || l.texte.slice(0, 40)}
+                  <Infobulle libelle={`${l.titre} : ${l.texte}`} bulle={l.texte} sansFocus>
+                    <button
+                      type="button"
+                      className="choix-attaque"
+                      aria-label={`Envoyer au journal : ${l.titre || l.texte.slice(0, 40)}${secret ? " (en secret)" : ""}`}
+                      onClick={() => socket.emit("jet:attaqueMonstre", { ...qui, choix: l.min }, repondre)}
+                    >
+                      {l.titre || l.texte.slice(0, 40)}
+                    </button>
                   </Infobulle>
                 </li>
               ))}

@@ -842,6 +842,20 @@ describe("plusieurs parties sur un même serveur", () => {
       titres.push(journal().at(-1)!.resultat.titre!);
     }
     for (let k = 1; k < titres.length; k++) assert.notEqual(titres[k], titres[k - 1], "même attaque deux fois de suite");
+    // Attaque choisie dans la liste : sans dé, deux fois la même permise ; secrète, le joueur n'en lit rien.
+    const temoin = await ouvrir(jetons.joueur1);
+    const recuParJoueur = () => temoin.recu.filter((x) => x.evenement === "journal:entree").at(-1)!.donnees as { libelle: string | null; resultat: unknown; indice?: string };
+    const choix = 1;
+    for (const secret of [true, true, false]) {
+      assert.deepEqual(await demander(mj.socket, "jet:attaqueMonstre", { pionId: pions[3].id, secret, choix }), { ok: true });
+      await attendre(50);
+      const vu = journal().at(-1)!.resultat as { de?: number; choisie?: boolean };
+      assert.equal(vu.de, choix);
+      assert.equal(vu.choisie, true);
+      if (secret) assert.deepEqual([recuParJoueur().libelle, recuParJoueur().resultat, recuParJoueur().indice], [null, null, "Le MJ choisit une action en secret…"]);
+      else assert.notEqual(recuParJoueur().resultat, null);
+    }
+    assert.match((await demander<R>(mj.socket, "jet:attaqueMonstre", { pionId: pions[3].id, choix: 99 })).erreur ?? "", /plus dans la fiche/);
 
     // PS du pion : à 0, il est mort ; s'ils remontent, il revient.
     assert.deepEqual(await demander(mj.socket, "mj:pion:ps", { id: garde1.id, actuels: 0 }), { ok: true });

@@ -115,12 +115,17 @@ function formuleAffichee(r: ResultatLibre): string {
 function DesTable({ r }: { r: ResultatTable }) {
   return (
     <div className="detail-jet">
-      <span className="des">
-        <span className="de garde" title={`D${r.faces}`}>
-          {r.de}
+      {!r.choisie && (
+        <span className="des">
+          <span className="de garde" title={`D${r.faces}`}>
+            {r.de}
+          </span>
         </span>
+      )}
+      <span className="discret">
+        {r.cle === null ? "🐾" : "📜"}
+        {!r.choisie && ` D${r.faces}`}
       </span>
-      <span className="discret">{r.cle === null ? "🐾" : "📜"} D{r.faces}</span>
       {r.titre && <strong className="titre-table">{r.titre}</strong>}
       {r.repetee && (
         <span className="discret petit" title="Un monstre ne fait jamais deux fois de suite la même attaque : on prend la suivante">
@@ -737,7 +742,7 @@ export function Entree(props: {
           <span className={`verdict ${verdict.classe}`}>{verdict.texte}</span>
         ) : r?.type === "libre" ? (
           <span className="verdict total">= {r.total}</span>
-        ) : r?.type === "table" ? (
+        ) : r?.type === "table" && !r.choisie ? (
           <span className="verdict total" title={`Résultat du D${r.faces}`}>
             = {r.de}
           </span>

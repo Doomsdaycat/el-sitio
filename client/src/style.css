@@ -5730,6 +5730,21 @@ input.saisie-nom-pion {
   font-variant-numeric: tabular-nums;
 }
 
+/* Attaque de la liste : un clic l'envoie au journal, sans dé. */
+button.choix-attaque {
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: none;
+}
+
+button.choix-attaque:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
 .texte-pnj {
   margin: 0;
   white-space: pre-wrap;

@@ -221,7 +221,7 @@ export interface EntreeJournal {
   revele: boolean;
   /** null quand un joueur regarde un jet secret pas encore révélé. */
   resultat: Resultat | null;
-  /** Ce que voit un joueur à la place d'un secret qui ne roule pas de dés (arme de fortune, coffre). */
+  /** Ce que voit un joueur à la place d'un secret qui ne roule pas de dés (arme de fortune, coffre, attaque choisie). */
   indice?: string;
   /** Si ce jet est une nouvelle tentative : le jet d'origine et l'état choisi. */
   forceDe: number | null;

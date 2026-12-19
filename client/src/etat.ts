@@ -366,7 +366,7 @@ function aDesDes(entree: EntreeJournal): boolean {
   const r = entree.resultat;
   if (r === null) return !entree.indice; // jet secret vu par un joueur : les dés roulent sans résultat
   if (r.type === "libre") return r.termes.some((t) => t.nombre > 0);
-  return r.type === "competence" || r.type === "table";
+  return r.type === "competence" || (r.type === "table" && !r.choisie);
 }
 
 socket.on("journal:entree", (entree) => {

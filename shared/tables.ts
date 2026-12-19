@@ -65,6 +65,8 @@ export interface ResultatTable {
   texte: string;
   /** Attaque monstrueuse : le dé donnait la même attaque que la précédente, on a pris la suivante. */
   repetee?: boolean;
+  /** Attaque monstrueuse choisie par le MJ dans la liste : aucun dé lancé (`de` = son numéro). */
+  choisie?: boolean;
 }
 
 export const TITRE_MAX = 60;

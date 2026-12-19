@@ -63,7 +63,9 @@ export function vuePourJoueur(entree: EntreeJournal): EntreeJournal {
       ? `Arme de fortune : ${r.titre}`
       : r?.type === "tresor" && r.coffre
         ? "Le coffre s'ouvre…"
-        : undefined;
+        : r?.type === "table" && r.choisie
+          ? "Le MJ choisit une action en secret…"
+          : undefined;
   return { ...entree, libelle: null, resultat: null, ...(indice ? { indice } : {}) };
 }
 

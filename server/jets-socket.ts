@@ -869,8 +869,12 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       const { fiche, nom, pionId, derniere } = lirePnjDuJet(d);
       if (fiche.categorie !== "monstre") throw new ErreurPnj(`« ${fiche.nom} » n'est pas un monstre.`);
       if (fiche.attaques.length === 0) throw new ErreurPnj(`Remplis d'abord les attaques de « ${fiche.nom} » (Gestion › PNJ).`);
-      const de = tirageSur(6);
-      const { ligne, repetee } = attaqueMonstre(fiche.attaques, de, derniere);
+      // Attaque choisie dans la liste par le MJ : pas de dé, et il peut reprendre la même.
+      const choisie = d?.choix !== undefined && d.choix !== null;
+      const voulue = choisie ? fiche.attaques.find((l) => l.min === d.choix) : undefined;
+      if (choisie && !voulue) throw new ErreurPnj("Cette attaque n'est plus dans la fiche.");
+      const de = voulue ? voulue.min : tirageSur(6);
+      const { ligne, repetee } = voulue ? { ligne: voulue, repetee: false } : attaqueMonstre(fiche.attaques, de, derniere);
       if (pionId) base.prepare("UPDATE pion SET derniere_attaque = ? WHERE id = ?").run(ligne.min, pionId);
       else dernieresAttaques.set(fiche.id, ligne.min);
       const resultat: ResultatTable = {
@@ -882,6 +886,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
         titre: ligne.titre,
         texte: ligne.texte,
         ...(repetee ? { repetee: true } : {}),
+        ...(choisie ? { choisie: true } : {}),
       };
       enregistrerEtDiffuser(`${nom} : attaque`, d?.secret === true, resultat, null);
       return { ok: true };
