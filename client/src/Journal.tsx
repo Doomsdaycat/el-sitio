@@ -757,7 +757,7 @@ export function Entree(props: {
             type="button"
             className="secondaire"
             title={`Lancer ${r.degats} (le bonus aux dégâts éventuel se lance à part)`}
-            onClick={() => socket.emit("jet:libre", { libelle: `${r.titre} : dégâts`, formule: r.degats!, secret: false }, repondre)}
+            onClick={() => socket.emit("jet:libre", { libelle: `${r.titre} : dégâts`, formule: r.degats!, secret: entree.secret && !entree.revele }, repondre)}
           >
             💥 Dégâts {r.degats}
           </button>

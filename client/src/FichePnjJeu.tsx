@@ -13,7 +13,7 @@ import { PHRASE_PRESENTATION_MAX } from "../../shared/jets.ts";
 import { Bascule } from "./Bascule.tsx";
 import { socket } from "./connexion.ts";
 import { ChoixDestinataires } from "./Destinataires.tsx";
-import { apresJet, editerPnj, ouvrirFichePion, ouvrirGestion, useEtat } from "./etat.ts";
+import { apresJet, changerReglages, editerPnj, ouvrirFichePion, ouvrirGestion, useEtat } from "./etat.ts";
 import { manoeuvresPossibles, type IdManoeuvre } from "../../shared/manoeuvres.ts";
 import { BoutonAttaque, SituationAttaque } from "./Manoeuvres.tsx";
 import { MedaillonPnj } from "./GestionPnj.tsx";
@@ -185,7 +185,8 @@ export function ActionsPnj({
  */
 /** `sansNotes` : l'onglet PNJ montre les notes à part, modifiables. */
 export function DetailFichePnj({ fiche, pionId, sansNotes = false }: { fiche: FichePnj; pionId: string | null; sansNotes?: boolean }) {
-  const [secret, setSecret] = useState(false);
+  // Réglage commun avec « Lancer les dés » et l'onglet Combat : un seul « secret » partout.
+  const { secret } = useEtat("reglages");
   const [erreur, setErreur] = useState<string | null>(null);
   const lancerPnj = useLancerPnj(pionId, fiche.id, secret, setErreur);
   const jetCompetence = (nom: string) => lancerPnj({ type: "competence", nom });
@@ -199,7 +200,7 @@ export function DetailFichePnj({ fiche, pionId, sansNotes = false }: { fiche: Fi
         {fiche.bonusDegats && <li title="Bonus aux dégâts">💪 +{fiche.bonusDegats}</li>}
       </ul>
       <div className="ligne-secret">
-        <Bascule petit actif={secret} aide="Les jets de cette fiche sont secrets (tu les révèles dans le journal)" surChangement={setSecret}>
+        <Bascule petit actif={secret} aide="Tous tes jets sont secrets, ici, dans le combat et dans « Lancer les dés » (tu les révèles dans le journal)" surChangement={(x) => changerReglages({ secret: x })}>
           🥷 Jets secrets
         </Bascule>
         {fiche.categorie !== "monstre" && fiche.armes.length > 0 && <SituationAttaque pnj />}

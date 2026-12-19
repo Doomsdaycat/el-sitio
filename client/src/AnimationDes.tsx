@@ -328,6 +328,11 @@ function Fenetre({ entree, moi, enAttente }: { entree: EntreeJournal; moi: Moi; 
         </p>
         <p className="qui-lancer">
           {nomAuteur(entree, fiches)}
+          {entree.secret && !entree.revele && entree.resultat && (
+            <span className="icone-secret" title="Jet secret : les joueurs ne voient pas le résultat" aria-label="jet secret">
+              {" 🥷"}
+            </span>
+          )}
           {entree.libelle && <> · {entree.libelle}</>}
         </p>
         {(pour || mise.sousTitre) && <p className="sous-titre-lancer">{[pour && `pour ${pour}`, mise.sousTitre].filter(Boolean).join(" · ")}</p>}
