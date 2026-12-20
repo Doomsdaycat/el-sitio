@@ -195,6 +195,8 @@ inventer un.
 Toute image ronde de l'interface (avatar de la fiche, portrait d'un PNJ, pastilles des listes)
 passe par `ImageCadree` (`client/src/ImageCadree.tsx`), qui applique le zoom et le centre choisis
 dans l'éditeur de cadrage ; le disque des pions, dessiné sur la carte (Konva), applique le même
-cadrage. Le médaillon de la fiche (`.medaillon`) : 3,75 rem, cercle, bordure 2 px
+cadrage. Derrière une image transparente : fond uni `--fond-carte` (`FOND_CARTE` sur la carte), ou
+la couleur choisie dans l'éditeur de cadrage. Toute couleur libre se choisit avec `BoutonCouleur` et
+`SelecteurCouleur` (`client/src/Dessin.tsx`) : sous la pastille, ou à côté s'il manque de place. Le médaillon de la fiche (`.medaillon`) : 3,75 rem, cercle, bordure 2 px
 accent, initiales en Georgia `--texte-xl` quand il n'y a pas d'image. L'indice d'armure est
 toujours dans un bouclier dessiné (`client/src/Bouclier.tsx`, `.bouclier`), sans infobulle.

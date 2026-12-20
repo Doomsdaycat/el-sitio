@@ -289,8 +289,11 @@ export function SelecteurCouleur(props: {
   );
 }
 
+/** Hauteur du sélecteur, marge comprise (pixels). */
+const HAUTEUR_SELECTEUR = 350;
+
 /** Pastille de couleur qui ouvre le sélecteur. */
-function BoutonCouleur(props: { couleur: string; aide: string; surChoix: (c: string, fini: boolean) => void; petit?: boolean }) {
+export function BoutonCouleur(props: { couleur: string; aide: string; surChoix: (c: string, fini: boolean) => void; petit?: boolean }) {
   const [ouvert, setOuvert] = useState<{ left: number; top: number } | null>(null);
   return (
     <span className="choix-couleur">
@@ -302,8 +305,15 @@ function BoutonCouleur(props: { couleur: string; aide: string; surChoix: (c: str
         aria-expanded={ouvert !== null}
         onClick={(e) => {
           if (ouvert) return setOuvert(null);
-          // Sous la pastille, sans sortir de la fenêtre (le sélecteur fait 16 rem de large).
+          // Sous la pastille, sans sortir de la fenêtre (le sélecteur fait 16 rem de large) ; s'il n'y
+          // a pas la place dessous, à côté d'elle, remonté juste ce qu'il faut.
           const r = e.currentTarget.getBoundingClientRect();
+          if (r.bottom + 6 + HAUTEUR_SELECTEUR > window.innerHeight) {
+            return setOuvert({
+              left: Math.max(8, Math.min(r.right + 8, window.innerWidth - 272)),
+              top: Math.max(8, Math.min(r.top, window.innerHeight - HAUTEUR_SELECTEUR)),
+            });
+          }
           setOuvert({ left: Math.max(8, Math.min(r.left, window.innerWidth - 272)), top: r.bottom + 6 });
         }}
       >

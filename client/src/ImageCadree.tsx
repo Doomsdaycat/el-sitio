@@ -7,6 +7,8 @@ import { cadrageBorne, CADRAGE_NEUTRE, carreVisible, ZOOM_MAX, ZOOM_MIN, type Ca
 import type { Reponse } from "../../shared/messages.ts";
 import { urlImage } from "../../shared/scenes.ts";
 import { socket } from "./connexion.ts";
+import { FOND_CARTE } from "./couleurs.ts";
+import { BoutonCouleur } from "./Dessin.tsx";
 import { recadrer, useEtat } from "./etat.ts";
 
 /** Place de l'image dans son cadre carré, en % du cadre (le carré visible le remplit). */
@@ -32,7 +34,7 @@ export function ImageCadree(props: { id: string; className?: string; style?: CSS
   const cadrage = useEtat("cadrages")[props.id] ?? CADRAGE_NEUTRE;
   const [taille, setTaille] = useState<{ l: number; h: number } | null>(null);
   return (
-    <span className={`image-cadree ${props.className ?? ""}`} style={props.style}>
+    <span className={`image-cadree ${props.className ?? ""}`} style={{ ...(cadrage.fond ? { background: cadrage.fond } : {}), ...props.style }}>
       <img
         src={urlImage(props.id)}
         alt=""
@@ -50,7 +52,7 @@ const COTE_EDITEUR = 288;
 
 /**
  * Éditeur de cadrage (fenêtre au centre) : glisser pour déplacer l'image, molette ou curseur pour
- * zoomer. Enregistré pour tous à « Enregistrer » ; Échap ou « Annuler » ferme sans rien changer.
+ * zoomer ; couleur du fond derrière les parties transparentes. Enregistré pour tous à « Enregistrer » ; Échap ou « Annuler » ferme sans rien changer.
  */
 export function EditeurCadrage() {
   const id = useEtat("recadrage");
@@ -68,10 +70,19 @@ function Editeur({ id }: { id: string }) {
 
   const changer = (n: Cadrage) => setC(taille ? cadrageBorne(n, taille.l, taille.h) : n);
 
+  // Échap ou un clic à côté ferme d'abord le sélecteur de couleur s'il est ouvert, pas l'éditeur.
+  // (Écouteurs posés avant ceux du sélecteur : ils le voient encore ouvert.)
+  const selecteurOuvert = useRef(false);
   useEffect(() => {
-    const touche = (e: KeyboardEvent) => e.key === "Escape" && recadrer(null);
+    const ouvert = () => document.querySelector(".fenetre-cadrage .selecteur-couleur") !== null;
+    const touche = (e: KeyboardEvent) => e.key === "Escape" && !ouvert() && recadrer(null);
+    const appui = () => (selecteurOuvert.current = ouvert());
     window.addEventListener("keydown", touche);
-    return () => window.removeEventListener("keydown", touche);
+    window.addEventListener("pointerdown", appui, true);
+    return () => {
+      window.removeEventListener("keydown", touche);
+      window.removeEventListener("pointerdown", appui, true);
+    };
   }, []);
 
   // Molette : zoom (écouteur non passif, pour que la page ne défile pas).
@@ -111,13 +122,13 @@ function Editeur({ id }: { id: string }) {
   }
 
   return createPortal(
-    <div className="fond-cadrage" onPointerDown={(e) => e.target === e.currentTarget && recadrer(null)}>
+    <div className="fond-cadrage" onPointerDown={(e) => e.target === e.currentTarget && !selecteurOuvert.current && recadrer(null)}>
       <div className="fenetre-cadrage" role="dialog" aria-label="Recadrer l'image">
         <h3>Recadrer l'image</h3>
         <div
           ref={cadre}
           className="cadre-editeur"
-          style={{ width: COTE_EDITEUR, height: COTE_EDITEUR }}
+          style={{ width: COTE_EDITEUR, height: COTE_EDITEUR, background: c.fond ?? FOND_CARTE }}
           onPointerDown={appuyer}
           onPointerMove={bouger}
           onPointerUp={() => (glisse.current = null)}
@@ -148,10 +159,20 @@ function Editeur({ id }: { id: string }) {
             onChange={(e) => changer({ ...c, zoom: Number(e.target.value) })}
           />
         </label>
+        <div className="fond-image-cadrage">
+          <span>Fond</span>
+          <span className="discret petit">derrière les parties transparentes</span>
+          {c.fond && (
+            <button type="button" className="lien petit" onClick={() => setC(({ fond: _fond, ...x }) => x)}>
+              Par défaut
+            </button>
+          )}
+          <BoutonCouleur couleur={c.fond ?? FOND_CARTE} aide="Couleur du fond" surChoix={(fond) => setC((x) => ({ ...x, fond }))} />
+        </div>
         <p className="discret petit">Glisse l'image pour la déplacer ; molette ou curseur pour zoomer.</p>
         {erreur && <p className="erreur">{erreur}</p>}
         <div className="actions-cadrage">
-          <button type="button" className="lien" onClick={() => changer(CADRAGE_NEUTRE)}>
+          <button type="button" className="lien" onClick={() => changer({ ...CADRAGE_NEUTRE, fond: c.fond })}>
             Recentrer
           </button>
           <span />

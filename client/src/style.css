@@ -6739,6 +6739,8 @@ input.titre-editeur-presentation {
   position: relative;
   display: inline-block;
   overflow: hidden;
+  /* Derrière une image transparente (une autre couleur peut être choisie au cadrage). */
+  background: var(--fond-carte);
 }
 
 /* Dans le médaillon de la fiche : tout le disque. */
@@ -6779,7 +6781,6 @@ input.titre-editeur-presentation {
   position: relative;
   overflow: hidden;
   border-radius: var(--arrondi-m);
-  background: var(--fond);
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -6807,6 +6808,18 @@ input.titre-editeur-presentation {
 
 .zoom-cadrage input {
   flex: 1;
+}
+
+/* Couleur du fond : pastille à droite, pour que le sélecteur s'ouvre à côté de l'aperçu. */
+.fond-image-cadrage {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  width: 100%;
+}
+
+.fond-image-cadrage .choix-couleur {
+  margin-left: auto;
 }
 
 .actions-cadrage {

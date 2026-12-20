@@ -8,6 +8,8 @@ export interface Cadrage {
   /** Centre du carré visible, en fraction de la largeur et de la hauteur de l'image (0 à 1). */
   x: number;
   y: number;
+  /** Couleur (#rrggbb) derrière les parties transparentes de l'image ; absente : le fond de l'interface. */
+  fond?: string;
 }
 
 export const ZOOM_MIN = 1;
@@ -25,10 +27,13 @@ export function lireCadrage(brut: unknown): Cadrage {
     if (typeof v !== "number" || !Number.isFinite(v)) throw new ErreurCadrage("Cadrage illisible.");
     return v;
   };
+  const fond = d.fond ?? undefined;
+  if (fond !== undefined && (typeof fond !== "string" || !/^#[0-9a-fA-F]{6}$/.test(fond))) throw new ErreurCadrage("Couleur de fond non valable.");
   return {
     zoom: Math.round(borne(nombre(d.zoom), ZOOM_MIN, ZOOM_MAX) * 1000) / 1000,
     x: Math.round(borne(nombre(d.x), 0, 1) * 10000) / 10000,
     y: Math.round(borne(nombre(d.y), 0, 1) * 10000) / 10000,
+    ...(fond === undefined ? {} : { fond: fond.toLowerCase() }),
   };
 }
 
@@ -43,10 +48,10 @@ export function carreVisible(c: Cadrage, l: number, h: number): { cote: number; 
   return { cote, gauche, haut };
 }
 
-/** Le cadrage, centre ramené pour que le carré reste dans l'image. */
+/** Le cadrage, centre ramené pour que le carré reste dans l'image (la couleur du fond est gardée). */
 export function cadrageBorne(c: Cadrage, l: number, h: number): Cadrage {
   const { cote, gauche, haut } = carreVisible(c, l, h);
-  return { zoom: borne(c.zoom, ZOOM_MIN, ZOOM_MAX), x: (gauche + cote / 2) / l, y: (haut + cote / 2) / h };
+  return { ...c, zoom: borne(c.zoom, ZOOM_MIN, ZOOM_MAX), x: (gauche + cote / 2) / l, y: (haut + cote / 2) / h };
 }
 
 /**

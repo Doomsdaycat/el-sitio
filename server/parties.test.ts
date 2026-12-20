@@ -557,10 +557,10 @@ describe("plusieurs parties sur un même serveur", () => {
     assert.deepEqual(portraits, [{ id: depot.id, nom: "gobelin", pions: 1 }]);
     // Cadrage du portrait : MJ seulement, envoyé à tous, borné.
     assert.equal((await demander<{ ok: boolean }>(j1.socket, "image:cadrer", { id: depot.id, cadrage: { zoom: 2, x: 0.3, y: 0.4 } })).ok, false);
-    assert.deepEqual(await demander(mj.socket, "image:cadrer", { id: depot.id, cadrage: { zoom: 9, x: 0.3, y: 0.4 } }), { ok: true });
+    assert.deepEqual(await demander(mj.socket, "image:cadrer", { id: depot.id, cadrage: { zoom: 9, x: 0.3, y: 0.4, fond: "#39de06" } }), { ok: true });
     await attendre(100);
     const cadrages = j1.recu.filter((x) => x.evenement === "cadrages").at(-1)!.donnees as Record<string, unknown>;
-    assert.deepEqual(cadrages[depot.id], { zoom: 5, x: 0.3, y: 0.4 });
+    assert.deepEqual(cadrages[depot.id], { zoom: 5, x: 0.3, y: 0.4, fond: "#39de06" });
     assert.equal((await demander<{ ok: boolean }>(mj.socket, "image:cadrer", { id: image, cadrage: { zoom: 1, x: 0.5, y: 0.5 } })).ok, false);
     const biblio = mj.recu.filter((x) => x.evenement === "images").at(-1)!.donnees as { id: string }[];
     assert.ok(!biblio.some((i) => i.id === depot.id), "le portrait est dans la bibliothèque des cartes");

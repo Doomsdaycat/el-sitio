@@ -16,6 +16,7 @@ import {
   ERREUR,
   ETIQUETTE_PION_MORT,
   FOND,
+  FOND_CARTE,
   FOND_ETIQUETTE,
   GRILLE_CLAIRE,
   OMBRE_FORTE,
@@ -421,6 +422,15 @@ export function PionCarte(props: {
         };
       })()
     : { fill: mort ? PION_MORT : pion.couleur };
+  const contour = {
+    x: cote / 2,
+    y: cote / 2,
+    radius: r,
+    stroke: aTerre ? ERREUR : pion.type === "pj" ? OR_CLAIR : FOND,
+    strokeWidth: Math.max(2, cote * (aTerre ? 0.08 : 0.05)),
+    dash: pion.cache || aTerre ? [cote * 0.12, cote * 0.08] : undefined,
+  };
+  const ombre = { shadowColor: "black", shadowBlur: 6, shadowOpacity: 0.5 };
 
   return (
     <>
@@ -510,19 +520,10 @@ export function PionCarte(props: {
             listening={false}
           />
         )}
-        <Circle
-          x={cote / 2}
-          y={cote / 2}
-          radius={r}
-          // Mort : pion grisé (une image reçoit un voile gris par-dessus).
-          {...remplissage}
-          stroke={aTerre ? ERREUR : pion.type === "pj" ? OR_CLAIR : FOND}
-          strokeWidth={Math.max(2, cote * (aTerre ? 0.08 : 0.05))}
-          dash={pion.cache || aTerre ? [cote * 0.12, cote * 0.08] : undefined}
-          shadowColor="black"
-          shadowBlur={6}
-          shadowOpacity={0.5}
-        />
+        {/* Fond uni sous l'image : une image transparente ne laisse pas voir la carte. Il porte l'ombre. */}
+        {portrait && <Circle {...contour} {...ombre} fill={props.cadrage.fond ?? FOND_CARTE} listening={false} />}
+        {/* Mort : pion grisé (une image reçoit un voile gris par-dessus). */}
+        <Circle {...contour} {...(portrait ? {} : ombre)} {...remplissage} />
         {portrait && mort && <Circle x={cote / 2} y={cote / 2} radius={r} fill={PION_MORT} opacity={0.6} listening={false} />}
         {!portrait && (
         <Text

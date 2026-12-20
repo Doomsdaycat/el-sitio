@@ -4,6 +4,7 @@
 
 /** Palette de l'interface (mêmes valeurs que :root dans style.css). */
 export const FOND = "#191e1b";
+export const FOND_CARTE = "#222924";
 export const ERREUR = "#d9645a";
 
 /** Or de la carte : règle, trace, contour des pions de personnage, halo du tour. */

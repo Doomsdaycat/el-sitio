@@ -15,6 +15,9 @@ describe("cadrage des avatars et portraits", () => {
   });
   it("valeurs reçues vérifiées et bornées", () => {
     assert.deepEqual(lireCadrage({ zoom: 9, x: -1, y: 0.5 }), { zoom: 5, x: 0, y: 0.5 });
+    assert.deepEqual(lireCadrage({ zoom: 1, x: 0.5, y: 0.5, fond: "#39DE06" }), { zoom: 1, x: 0.5, y: 0.5, fond: "#39de06" });
+    assert.equal(cadrageBorne({ zoom: 1, x: 0, y: 0.5, fond: "#39de06" }, 400, 200).fond, "#39de06");
+    for (const fond of ["red", "#12", 3, "#39de06;x"]) assert.throws(() => lireCadrage({ zoom: 1, x: 0.5, y: 0.5, fond }), ErreurCadrage);
     assert.throws(() => lireCadrage({ zoom: "2", x: 0.5, y: 0.5 }), ErreurCadrage);
     assert.throws(() => lireCadrage({ zoom: Number.NaN, x: 0.5, y: 0.5 }), ErreurCadrage);
   });
