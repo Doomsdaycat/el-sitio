@@ -36,7 +36,7 @@ export function ImageCadree(props: { id: string; className?: string; style?: CSS
   return (
     <span className={`image-cadree ${props.className ?? ""}`} style={{ ...(cadrage.fond ? { background: cadrage.fond } : {}), ...props.style }}>
       <img
-        src={urlImage(props.id)}
+        src={urlImage(props.id, "portrait")}
         alt=""
         loading="lazy"
         draggable={false}
@@ -135,7 +135,7 @@ function Editeur({ id }: { id: string }) {
           onPointerCancel={() => (glisse.current = null)}
         >
           <img
-            src={urlImage(id)}
+            src={urlImage(id, "portrait")}
             alt=""
             draggable={false}
             onLoad={(e) => {

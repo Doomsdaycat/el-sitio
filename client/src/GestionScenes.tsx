@@ -37,7 +37,7 @@ function LigneScene(props: {
       onDrop={ordre.surDrop}
     >
       <CommandesOrdre commandes={ordre.commandes} />
-      <img className="ligne-scene-vignette" src={urlImage(scene.image.id)} alt="" loading="lazy" />
+      <img className="ligne-scene-vignette" src={urlImage(scene.image.id, "vignette")} alt="" loading="lazy" />
       <div className="ligne-scene-infos">
         <strong className="ligne-scene-nom">{scene.nom}</strong>
         <span className="discret petit">

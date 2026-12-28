@@ -56,7 +56,7 @@ export function Presentation({ estMj, moiId }: { estMj: boolean; moiId: number }
         ) : (
           <>
             {p.image ? (
-              <img className="portrait-presentation" src={urlImage(p.image)} alt={`Portrait de ${p.nom}`} />
+              <img className="portrait-presentation" src={urlImage(p.image, "ecran")} alt={`Portrait de ${p.nom}`} />
             ) : (
               <span className="portrait-presentation sans-image" aria-hidden="true">
                 {initiales(p.nom)}

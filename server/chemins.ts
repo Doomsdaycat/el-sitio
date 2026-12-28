@@ -7,6 +7,8 @@ import { dirname, join, resolve } from "node:path";
 export const CHEMIN_BASE = resolve(process.env.BRUMELAND_BASE ?? "data/brumeland.db");
 export const DOSSIER_DONNEES = dirname(CHEMIN_BASE);
 export const DOSSIER_MEDIAS = join(DOSSIER_DONNEES, "medias");
+/** Versions allégées des images, refaites au besoin : ni sauvegardées, ni exportées. */
+export const DOSSIER_ALLEGEES = join(DOSSIER_DONNEES, "allegees");
 /** Images supprimées de la bibliothèque : gardées pour que les anciennes sauvegardes restent complètes. */
 export const DOSSIER_CORBEILLE = join(DOSSIER_DONNEES, "corbeille");
 export const DOSSIER_SAUVEGARDES = join(DOSSIER_DONNEES, "sauvegardes");

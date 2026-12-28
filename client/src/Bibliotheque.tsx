@@ -63,7 +63,7 @@ function CarteImage(props: {
   return (
     <li className="carte-image">
       <button type="button" className="vignette" onClick={surNouvelleScene} title="Créer une scène avec cette image">
-        <img src={urlImage(image.id)} alt="" loading="lazy" />
+        <img src={urlImage(image.id, "vignette")} alt="" loading="lazy" />
       </button>
       <input
         className="nom-image"

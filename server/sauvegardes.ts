@@ -7,6 +7,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { oublierAllegees } from "./allegees.ts";
 import { DOSSIER_CORBEILLE, DOSSIER_MEDIAS, DOSSIER_SAUVEGARDES, NOM_FICHIER_IMAGE } from "./chemins.ts";
 
 export const SAUVEGARDES_GARDEES = 20;
@@ -132,6 +133,7 @@ export function mettreALaCorbeille(fichier: string): void {
   } catch {
     // Fichier déjà absent : rien à faire.
   }
+  oublierAllegees(fichier);
 }
 
 /**

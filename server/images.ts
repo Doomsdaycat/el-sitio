@@ -11,11 +11,13 @@ import { join } from "node:path";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import type { Reponse } from "../shared/messages.ts";
 import {
+  COTE_VERSION,
   FORMATS_IMAGE,
   IMAGE_NOM_MAX,
   IMAGE_TAILLE_MAX,
-  type ImageBibliotheque, type PortraitPnj,
+  type ImageBibliotheque, type PortraitPnj, type VersionImage,
 } from "../shared/scenes.ts";
+import { dimensionsImage, versionAllegee } from "./allegees.ts";
 import { base } from "./base.ts";
 import { DOSSIER_MEDIAS } from "./chemins.ts";
 import { nomDepuisFichier, reconnaitreImage } from "./images-format.ts";
@@ -151,22 +153,43 @@ export function brancherRoutesImages(app: Express, io: Io): void {
         .run(id, nomDepuisFichier(nomFichier), fichier, format.type, octets.length, new Date().toISOString());
       diffuserImages(io);
       res.json({ ok: true, id });
+      // Versions pour la scène préparées d'avance : le premier joueur n'attend pas.
+      void versionAllegee(id, fichier, "ecran");
+      void versionAllegee(id, fichier, "grande");
     },
   );
 
   // Les identifiants d'images sont aléatoires et impossibles à deviner : un joueur ne connaît
   // que ceux des images des scènes que le MJ lui a montrées. Le navigateur les garde en cache.
-  app.get("/api/images/:id", (req, res) => {
+  // « ?version=ecran » (ou grande, portrait, vignette) : version allégée ; sans rien, l'original.
+  app.get("/api/images/:id", async (req, res) => {
     const image = /^[0-9a-f]{32}$/.test(req.params.id) ? lireImage(req.params.id) : undefined;
     const chemin = image && join(DOSSIER_MEDIAS, image.fichier);
     if (!image || !chemin || !existsSync(chemin)) {
       res.status(404).json({ ok: false, erreur: "Image introuvable." });
       return;
     }
+    const version = req.query.version;
+    const allegee =
+      typeof version === "string" && Object.hasOwn(COTE_VERSION, version)
+        ? await versionAllegee(image.id, image.fichier, version as VersionImage)
+        : null;
     res.set("Cache-Control", "private, max-age=31536000, immutable");
     res.set("X-Content-Type-Options", "nosniff");
-    res.type(image.type);
-    res.sendFile(chemin);
+    res.type(allegee ? "image/webp" : image.type);
+    res.sendFile(allegee ?? chemin);
+  });
+
+  // Taille de l'original : la grille et les pions sont placés en pixels de l'image d'origine.
+  app.get("/api/images/:id/dimensions", async (req, res) => {
+    const image = /^[0-9a-f]{32}$/.test(req.params.id) ? lireImage(req.params.id) : undefined;
+    const dimensions = image ? await dimensionsImage(image.fichier) : null;
+    if (!dimensions) {
+      res.status(404).json({ ok: false, erreur: "Image introuvable ou illisible." });
+      return;
+    }
+    res.set("Cache-Control", "private, max-age=31536000, immutable");
+    res.json(dimensions);
   });
 
   // Fichier trop gros ou envoi interrompu : réponse claire en français.

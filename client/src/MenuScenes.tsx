@@ -79,7 +79,7 @@ export function MenuScenes({ afficheeId }: { afficheeId: string | null }) {
               className={s.id === afficheeId ? "choix-scene actuelle" : "choix-scene"}
               onClick={() => choisir(s.id)}
             >
-              <img src={urlImage(s.image.id)} alt="" loading="lazy" />
+              <img src={urlImage(s.image.id, "vignette")} alt="" loading="lazy" />
               <span className="choix-scene-nom">
                 {s.nom}
                 <span className="discret petit">{s.type === "immersive" ? "Immersive" : "Illustration"}</span>

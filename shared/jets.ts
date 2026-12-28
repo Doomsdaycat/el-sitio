@@ -264,6 +264,26 @@ export function trouverOpposant(id: number, journal: EntreeJournal[]): EntreeJou
   return journal.find((e) => e.opposeA === id);
 }
 
+/**
+ * Pour chaque jet, les jets de la même histoire (lui compris) : relances en forçant la chance et
+ * réponses en opposition, de proche en proche, dans l'ordre du journal.
+ */
+export function jetsLies(journal: EntreeJournal[]): Map<number, EntreeJournal[]> {
+  const groupes = new Map<number, EntreeJournal[]>(journal.map((e) => [e.id, [e]]));
+  for (const e of journal) {
+    for (const autre of [e.forceDe, e.opposeA]) {
+      const a = groupes.get(e.id)!;
+      const b = autre === null ? undefined : groupes.get(autre);
+      if (!b || a === b) continue;
+      const reunis = [...a, ...b];
+      for (const x of reunis) groupes.set(x.id, reunis);
+    }
+  }
+  const rang = new Map(journal.map((e, i) => [e.id, i]));
+  for (const g of new Set(groupes.values())) g.sort((x, y) => rang.get(x.id)! - rang.get(y.id)!);
+  return groupes;
+}
+
 /** Le dernier essai d'un jet : sa nouvelle tentative s'il y en a une, sinon lui-même. */
 export function dernierEssai(id: number, journal: EntreeJournal[]): EntreeJournal | undefined {
   return journal.find((e) => e.forceDe === id) ?? journal.find((e) => e.id === id);

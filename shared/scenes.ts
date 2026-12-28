@@ -85,4 +85,15 @@ export function vuePourJoueurs(scene: Scene | null): Scene | null {
 }
 
 /** Adresse d'une image (servie par le serveur). */
-export const urlImage = (id: string): string => `/api/images/${id}`;
+export const urlImage = (id: string, version?: VersionImage): string =>
+  version ? `/api/images/${id}?version=${version}` : `/api/images/${id}`;
+
+/** Versions allégées d'une image : longueur du plus grand côté, en pixels (jamais agrandie). */
+export const COTE_VERSION = { vignette: 480, portrait: 1024, ecran: 2560, grande: 4096 } as const;
+export type VersionImage = keyof typeof COTE_VERSION;
+
+/** Taille d'une image d'origine, en pixels. */
+export interface DimensionsImage {
+  largeur: number;
+  hauteur: number;
+}

@@ -20,7 +20,7 @@ import { PanneauFichePion } from "./FichePnjJeu.tsx";
 import { nomPersonnage } from "./noms.ts";
 
 import { ApercuBrouillard, casesDeLImage, CoucheBrouillard } from "./CarteBrouillard.tsx";
-import { couleurTrace, Eclat, LignesGrille, Mesure, PionCarte, Signal, Trace, TraitsCarte, useImageChargee } from "./CarteDessins.tsx";
+import { couleurTrace, Eclat, LignesGrille, Mesure, PionCarte, Signal, Trace, TraitsCarte } from "./CarteDessins.tsx";
 import {
   ajouterPoint,
   ActionsSelection,
@@ -41,6 +41,7 @@ import { ICONE_MYSTERE, ICONES_OBJETS, texteIcone } from "../../shared/objets.ts
 import { IconeObjet } from "./iconesObjets.tsx";
 import { ChoixObjetLibre, EditeurObjetLibre, type ObjetLibre } from "./ObjetLibre.tsx";
 import { ChoixContenuCoffre, nomTresor, resumeContenu, type Contenu } from "./ContenuCoffre.tsx";
+import { useImageScene, type ImageScene } from "./imageScene.ts";
 import { lireMolette } from "./molette.ts";
 import { usePincement } from "./doigt.ts";
 
@@ -108,7 +109,7 @@ export function Carte(props: {
   // Zone de dessin : suivie par « état » (et non par simple référence) pour la mesurer dès qu'elle existe.
   const [zone, setZone] = useState<HTMLDivElement | null>(null);
   const { l, h } = useTaille(zone);
-  const image = useImageChargee(urlImage(scene.image.id));
+  const image = useImageScene(scene.image.id);
   const [outil, setOutil] = useState<Outil>("deplacer");
   const [vue, setVue] = useState<Vue>({ x: 0, y: 0, zoom: 1 });
   const [maRegle, setMaRegle] = useState<{ de: Case; a: Case } | null>(null);
@@ -193,7 +194,7 @@ export function Carte(props: {
   // Nouvelle carte (ou image chargée) : on montre la carte entière. Cadre redimensionné (fiche
   // d'un pion ouverte à côté, plein écran, fenêtre) : on garde le zoom et le même centre. Cadre
   // caché (réglages en pleine page) : rien ne bouge, la vue revient telle quelle.
-  const tailleVue = useRef<{ image: HTMLImageElement; l: number; h: number; ajuste: number } | null>(null);
+  const tailleVue = useRef<{ image: ImageScene; l: number; h: number; ajuste: number } | null>(null);
   // Vue retenue par le navigateur pour cette scène (zoom et centre en pixels de l'image) : on n'écrit
   // qu'une fois la vue de la scène posée, pour ne pas écraser celle qu'on va reprendre.
   const vuePosee = useRef(false);
@@ -281,7 +282,7 @@ export function Carte(props: {
     p.type === "pj" ? (fiches?.find((f) => f.joueurId === p.joueurId)?.avatar ?? null) : p.image;
   const imageDuPion = (p: Pion): string | null => {
     const id = idImageDuPion(p);
-    return id ? urlImage(id) : null;
+    return id ? urlImage(id, "portrait") : null;
   };
   // Cadrage de cette image dans le disque du pion (zoom et centre), ou le centre par défaut.
   const cadrageDuPion = (p: Pion): Cadrage => {
@@ -746,7 +747,7 @@ export function Carte(props: {
                     if (e.target === e.currentTarget) setVue((v) => ({ ...v, x: e.target.x(), y: e.target.y() }));
                   }}
                 >
-                  {image && <ImageKonva image={image} width={image.width} height={image.height} />}
+                  {image && <ImageKonva image={image.element} width={image.width} height={image.height} />}
                   {image && grille.visible && (
                     <LignesGrille grille={grille} l={image.width} h={image.height} echelle={echelle} />
                   )}

@@ -82,7 +82,7 @@ export function OngletPresentations() {
                 <CommandesOrdre commandes={ligne.commandes} fleches={false} />
                 <button type="button" className="choisir-presentation" aria-current={p.id === courante?.id} onClick={() => setChoisi(p.id)}>
                   {p.image ? (
-                    <img className="vignette-presentation" src={urlImage(p.image)} alt="" loading="lazy" />
+                    <img className="vignette-presentation" src={urlImage(p.image, "vignette")} alt="" loading="lazy" />
                   ) : (
                     <span className="vignette-presentation sans-image" aria-hidden="true">
                       📜
@@ -300,7 +300,7 @@ function ChoixImage({ choisie, surChoix }: { choisie: string | null; surChoix: (
               aria-pressed={i.id === choisie}
               onClick={() => surChoix(i.id)}
             >
-              <img src={urlImage(i.id)} alt="" loading="lazy" />
+              <img src={urlImage(i.id, "vignette")} alt="" loading="lazy" />
             </button>
           </li>
         ))}

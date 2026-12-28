@@ -4,10 +4,11 @@ import { estPiege, gainTresor, type ResultatTresor } from "../../shared/cartes.t
 import { momentDe, plageIntervalle, texteHeure, type Meteo } from "../../shared/horloge.ts";
 import { CielPixels } from "./Horloge.tsx";
 import { Chevron } from "./Chevron.tsx";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import {
   dernierEssai,
+  jetsLies,
   ETATS,
   nomEtat,
   joueurConcerne,
@@ -447,7 +448,7 @@ function ApercuPresentation({ id, r }: { id: number; r: ResultatPresentation }) 
       {!r.libre ? (
         <MedaillonPnj nom={r.nom} image={r.image} />
       ) : (
-        r.image && <img className="vignette-presentation" src={urlImage(r.image)} alt="" loading="lazy" />
+        r.image && <img className="vignette-presentation" src={urlImage(r.image, "vignette")} alt="" loading="lazy" />
       )}
       {r.phrase && <p className="phrase-presentation">« {r.phrase} »</p>}
       {r.texte && <p className="texte-apercu-presentation">{sansMarkdown(r.texte)}</p>}
@@ -810,8 +811,22 @@ export function Entree(props: {
  * au-dessus de la barre de lancer, comme une discussion). Il suit les nouveaux jets, sauf si
  * l'on est remonté lire plus haut.
  */
+/** Même carte qu'au dernier affichage : le jet et ceux qui lui sont liés n'ont pas changé. */
+const EntreeMemo = memo(
+  Entree,
+  (a, b) =>
+    a.entree === b.entree &&
+    a.moiId === b.moiId &&
+    a.estMj === b.estMj &&
+    a.journal.length === b.journal.length &&
+    a.journal.every((e, i) => e === b.journal[i]),
+);
+
 export function Journal({ moiId, estMj }: { moiId: number; estMj: boolean }) {
   const journal = useEtat("journal");
+  // Chaque carte ne reçoit que les jets liés au sien (relances, opposition) : un nouveau jet ne fait
+  // pas redessiner tout le journal.
+  const lies = useMemo(() => jetsLies(journal ?? []), [journal]);
   const liste = useRef<HTMLOListElement>(null);
   const enBas = useRef(true);
 
@@ -848,7 +863,7 @@ export function Journal({ moiId, estMj }: { moiId: number; estMj: boolean }) {
             </li>
           )}
           {journal.map((entree) => (
-            <Entree key={entree.id} entree={entree} journal={journal} moiId={moiId} estMj={estMj} />
+            <EntreeMemo key={entree.id} entree={entree} journal={lies.get(entree.id)!} moiId={moiId} estMj={estMj} />
           ))}
         </ol>
       )}

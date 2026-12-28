@@ -2,13 +2,14 @@
 // au pinceau ; pour le MJ, les réglages de l'illustration.
 
 import { lireVueRetenue, retenirVue } from "./vueScene.ts";
+import { useImageScene } from "./imageScene.ts";
 import { lireMolette } from "./molette.ts";
 import { usePincement } from "./doigt.ts";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import type { Reponse } from "../../shared/messages.ts";
 import { PINCEAU_MAX, PINCEAU_MIN, TRAITS_PAR_ENVOI_MAX, type Brouillard, type TraitBrouillard } from "../../shared/brouillard.ts";
-import { urlImage, type Scene as SceneDonnees } from "../../shared/scenes.ts";
+import { type Scene as SceneDonnees } from "../../shared/scenes.ts";
 import { Bascule } from "./Bascule.tsx";
 import { BlocReglages, PanneauReglages } from "./ReglagesScene.tsx";
 import { socket } from "./connexion.ts";
@@ -125,11 +126,12 @@ export function Affichage(props: {
   /** Gomme au doigt : trait touché, effacé au lever du doigt (pas si un deuxième doigt se pose). */
   const aGommer = useRef<string | null>(null);
   const calque = useRef<HTMLCanvasElement>(null);
-  const imageRef = useRef<HTMLImageElement>(null);
   const [pleinEcran, setPleinEcran] = useState(false);
   const [vue, setVue] = useState<Vue>(VUE_ENTIERE);
   const glisse = useRef<{ x: number; y: number } | null>(null);
-  const [tailleImage, setTailleImage] = useState<{ l: number; h: number } | null>(null);
+  // Version allégée à l'écran ; dessins et brouillard restent en pixels de l'image d'origine.
+  const image = useImageScene(props.id);
+  const tailleImage = useMemo(() => (image ? { l: image.width, h: image.height } : null), [image]);
   // L'image ne s'affiche qu'une fois chargée et, s'il y a du brouillard, une fois celui-ci dessiné.
   const [pret, setPret] = useState(false);
   const [tailleZone, setTailleZone] = useState<{ l: number; h: number }>({ l: 0, h: 0 });
@@ -159,8 +161,6 @@ export function Affichage(props: {
   }, []);
 
   // Nouvelle image : on revient à l'image entière.
-  // Une image déjà dans le cache du navigateur (page rechargée, changement de partie) peut être
-  // chargée avant ce moment : son « onLoad » est alors déjà passé, on lit sa taille tout de suite.
   // Vue retenue par le navigateur pour cette scène (zoom et décalage en part du cadre), reprise
   // dès que le cadre est mesuré ; rien n'est écrit avant, pour ne pas l'écraser.
   const vueAReprendre = useRef(true);
@@ -168,8 +168,6 @@ export function Affichage(props: {
     vueAReprendre.current = true;
     setVue(VUE_ENTIERE);
     setPret(false);
-    const img = imageRef.current;
-    setTailleImage(img?.complete && img.naturalWidth > 0 ? { l: img.naturalWidth, h: img.naturalHeight } : null);
   }, [props.id]);
 
   // Brouillard désactivé : on revient à l'outil Déplacer.
@@ -543,13 +541,7 @@ export function Affichage(props: {
             visibility: pret ? "visible" : "hidden",
           }}
         >
-          <img
-            ref={imageRef}
-            src={urlImage(props.id)}
-            alt={props.titre}
-            draggable={false}
-            onLoad={(e) => setTailleImage({ l: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
-          />
+          {image && <img src={image.url} alt={props.titre} draggable={false} />}
           {tailleImage && rectImage && (dessins.length > 0 || traitEnCours) && (
             <TraitsIllustration
               traits={dessins}

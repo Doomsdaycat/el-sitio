@@ -20,7 +20,7 @@ export function ImagePresentation(props: { image: string; cadrage?: Cadrage | nu
     setRatio(null);
     const img = new window.Image();
     img.onload = () => img.naturalHeight > 0 && setRatio(img.naturalWidth / img.naturalHeight);
-    img.src = urlImage(image);
+    img.src = urlImage(image, "ecran");
     return () => {
       img.onload = null;
     };
@@ -40,7 +40,7 @@ export function ImagePresentation(props: { image: string; cadrage?: Cadrage | nu
     return () => el.removeEventListener("wheel", molette);
   }, [reglage, surChangement]);
 
-  if (ratio === null || (!reglage && cadrage.zoom <= 1)) return <img className="image-presentation" src={urlImage(image)} alt={alt} />;
+  if (ratio === null || (!reglage && cadrage.zoom <= 1)) return <img className="image-presentation" src={urlImage(image, "ecran")} alt={alt} />;
 
   const { fraction, gauche, haut } = fenetreVisible(cadrage);
   const echelle = 100 / fraction;
@@ -74,7 +74,7 @@ export function ImagePresentation(props: { image: string; cadrage?: Cadrage | nu
     >
       <img
         className="vue-image"
-        src={urlImage(image)}
+        src={urlImage(image, "ecran")}
         alt={alt}
         draggable={false}
         style={{ width: `${echelle}%`, height: `${echelle}%`, left: `${-gauche * echelle}%`, top: `${-haut * echelle}%` }}

@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  jetsLies,
   oppositionPermetDeForcer,
   resoudreOpposition,
   type EntreeJournal,
@@ -81,6 +82,21 @@ describe("Forcer la chance en opposition", () => {
   } satisfies EntreeJournal;
   const opposant = (ouverte: boolean): EntreeJournal => ({ ...base, id: 2, opposeA: 1, ouverte });
 
+  it("les jets d'une même opposition sont réunis, relances comprises, les autres restent seuls", () => {
+    const journal: EntreeJournal[] = [
+      base,
+      { ...base, id: 2 },
+      { ...base, id: 3, forceDe: 1 },
+      { ...base, id: 4, opposeA: 1, ouverte: true },
+      { ...base, id: 5, forceDe: 4 },
+      { ...base, id: 6, forceDe: 99 },
+    ];
+    const lies = jetsLies(journal);
+    const ids = (id: number) => lies.get(id)!.map((e) => e.id);
+    for (const id of [1, 3, 4, 5]) assert.deepEqual(ids(id), [1, 3, 4, 5]);
+    assert.deepEqual(ids(2), [2]);
+    assert.deepEqual(ids(6), [6]);
+  });
   it("celui qui agit peut forcer tant que l'adversaire n'a pas lancé", () => {
     assert.equal(oppositionPermetDeForcer(base, undefined), true);
   });
