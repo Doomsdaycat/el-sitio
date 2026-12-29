@@ -3,7 +3,8 @@
 // grille (arme de fortune posée).
 
 import type { CarteJeu } from "../../shared/cartes.ts";
-import { IconeObjet } from "./iconesObjets.tsx";
+import { iconeTresor } from "../../shared/icones.ts";
+import { IconeJeu, IconeObjet } from "./iconesObjets.tsx";
 
 export function CarteJeuVue({ carte }: { carte: CarteJeu }) {
   const regles = carte.texte.split("\n").filter((l) => l.trim() !== "");
@@ -11,6 +12,7 @@ export function CarteJeuVue({ carte }: { carte: CarteJeu }) {
     <article className="carte-jeu">
       <header>
         <h4>
+          {carte.genre === "tresor" && <IconeJeu cle={iconeTresor(carte)} />}
           {carte.icone && (
             <>
               <IconeObjet icone={carte.icone} />{" "}

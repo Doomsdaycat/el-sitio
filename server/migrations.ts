@@ -319,6 +319,16 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   "ALTER TABLE image ADD COLUMN etiquettes TEXT",
   // Combat pendant lequel un jet a été lancé (« Dernier jet » de l'onglet Combat), ou rien.
   "ALTER TABLE jet ADD COLUMN combat TEXT",
+  // Icônes du jeu (équipement, trésors) déposées par le MJ, jamais dans le dépôt : de tout petits
+  // fichiers, rangés dans la base, communs à toutes les parties (voir shared/icones.ts).
+  `
+  CREATE TABLE icone_jeu (
+    cle TEXT PRIMARY KEY,
+    type TEXT NOT NULL,
+    version TEXT NOT NULL,
+    donnees BLOB NOT NULL
+  );
+  `,
 ];
 
 /** Nombre de migrations : la version du schéma d'une base à jour. */

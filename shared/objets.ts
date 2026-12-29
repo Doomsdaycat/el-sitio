@@ -5,6 +5,7 @@
 // Objet libre : nom, description et emoji choisis par le MJ, sans action ; tout le monde lit sa
 // description au survol.
 
+import { iconeJeuDe } from "./icones.ts";
 import { visibleDansBrouillard, type Brouillard } from "./brouillard.ts";
 
 export type GenreObjet = "fortune" | "coffre" | "libre";
@@ -40,9 +41,10 @@ export const TITRE_LIBRE_MAX = 40;
 export const TEXTE_LIBRE_MAX = 500;
 export const TITRE_LIBRE = "Objet";
 
-/** Emoji d'un objet libre : le premier caractère tapé (un emoji composé compte pour un), sinon 📍. */
+/** Icône du jeu (« @jeu:potion ») ou emoji d'un objet libre : le premier caractère tapé (un emoji composé compte pour un), sinon 📍. */
 export function lireIconeLibre(brut: unknown): string {
   const texte = typeof brut === "string" ? brut.trim() : "";
+  if (iconeJeuDe(texte)) return texte;
   const premier = [...new Intl.Segmenter("fr", { granularity: "grapheme" }).segment(texte)][0]?.segment ?? "";
   return premier && premier !== "@" ? premier : ICONES_OBJETS.libre;
 }

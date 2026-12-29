@@ -34,6 +34,7 @@ import { apresNouveauJoueur, brancherScenes, diffuserScenes, envoyerScenes } fro
 import { brancherJets, envoyerJournal } from "./jets-socket.ts";
 import { brancherTables, envoyerTables } from "./tables.ts";
 import { brancherArmes, envoyerArmes } from "./armes.ts";
+import { brancherIcones, brancherRoutesIcones, envoyerIcones } from "./icones.ts";
 import { brancherCartes, envoyerCartes } from "./cartes.ts";
 import { brancherObjets } from "./objets.ts";
 import { brancherCadrages, envoyerCadrages } from "./cadrages.ts";
@@ -88,6 +89,7 @@ app.get("/api/sante", (_req, res) => {
 // Images : dépôt par le MJ et lecture (avant l'interface, qui prend toutes les autres adresses).
 brancherRoutesImages(app, io);
 brancherRoutesAvatars(app, io);
+brancherRoutesIcones(app, io);
 // Avatars de fiches supprimées depuis le dernier démarrage : à la corbeille.
 nettoyerAvatars();
 // Export de la partie en .zip (MJ seulement).
@@ -257,6 +259,7 @@ io.on("connection", (socket) => {
   envoyerCombat(socket, partieId);
   envoyerTables(socket);
   envoyerArmes(socket);
+  envoyerIcones(socket);
   envoyerCartes(socket);
   envoyerSorts(socket);
   envoyerCadrages(socket);
@@ -268,6 +271,7 @@ io.on("connection", (socket) => {
   brancherJets(io, socket, partieId);
   brancherTables(io, socket);
   brancherArmes(io, socket);
+  brancherIcones(io, socket);
   brancherCartes(io, socket, partieId);
   brancherObjets(io, socket, partieId);
   brancherSorts(io, socket);

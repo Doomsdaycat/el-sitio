@@ -13,6 +13,7 @@
 | Onglet | `button.onglet`, `button.onglet-droite` | Souligné d'accent quand actif | Onglets |
 | Bascule | composant `Bascule` (`button.bascule`) | Éteint : contour gris et texte `--discret` (texte normal au survol, depuis le 9 décembre 2026) ; allumé : contour et texte accent, fond `--accent-voile`, coche « ✓ » ; ton `danger` en rouge | **Remplace toutes les cases à cocher** (29 novembre 2026) : Jet secret, Course, Garder ma carte, Surprend, états de la fiche, Vétéran, Brouillard, Grille visible, Caché aux joueurs |
 
+| Icône du jeu | composant `IconeJeu` (`.icone-jeu`, dans `iconesObjets.tsx`) | Dessin sur parchemin de 1,6 rem, coins `--arrondi-s`, agrandi pour cacher son cadre orné | À la place d'un emoji (armes, protections, trésors) quand le MJ a déposé les icônes du jeu ; toujours donner l'emoji de repli (`sinon`) (30 décembre 2026) |
 | Bascule icône | composant `BasculeIcone` (`button.bascule-icone`, dans `Bascule.tsx`) | Carré de 2 rem, icône seule ; éteinte : icône grisée et estompée ; allumée : contour accent, fond `--accent-voile` | Là où la place manque, dans les lignes de la fiche : 🗡️ en main (armes), 🛡️ ⛑️ porté (protections), ✨ préparé, 🪄 tour (sorts). La même icône allumée ou éteinte (grisée), jamais une autre icône pour l'état éteint. Le texte est dans l'infobulle maison (`Infobulle`) : nom de l'état en gras, puis ce que fait le clic (9 décembre 2026) |
 
 **Pas de case à cocher dans l'outil** : un réglage oui / non est toujours un bouton bascule, avec

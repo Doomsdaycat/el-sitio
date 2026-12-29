@@ -1,5 +1,7 @@
 // Journal partagé des jets de dés, du plus récent au plus ancien.
 
+import { iconeTresor } from "../../shared/icones.ts";
+import { IconeJeu } from "./iconesObjets.tsx";
 import { estPiege, gainTresor, type ResultatTresor } from "../../shared/cartes.ts";
 import { momentDe, plageIntervalle, texteHeure, type Meteo } from "../../shared/horloge.ts";
 import { CielPixels } from "./Horloge.tsx";
@@ -153,7 +155,9 @@ function DesTresor({ r }: { r: ResultatTresor }) {
           </span>
         )}
       </span>
-      <span className="discret">💰 {r.titre}</span>
+      <span className="discret">
+        <IconeJeu cle={r.ecrit ? null : iconeTresor({ ...r, objet: r.sousTable?.ligne })} sinon="💰" /> {r.titre}
+      </span>
       {r.sousTable && <strong className="titre-table">{r.sousTable.ligne}</strong>}
       {r.pieces && r.pieces.fois > 1 && <span className="discret petit">× {r.pieces.fois}</span>}
     </div>

@@ -43,7 +43,7 @@ export function BasculeIcone(props: {
   actif: boolean;
   surChangement: (actif: boolean) => void;
   /** Icône affichée, la même allumée ou éteinte (grisée) : 🗡️ en main, ✨ préparé… */
-  icone: string;
+  icone: ReactNode;
   /** Nom de l'état, en gras dans la bulle et lu par les lecteurs d'écran. */
   libelle: string;
   /** Explication sous le nom, dans la bulle (ce que fait le clic). */

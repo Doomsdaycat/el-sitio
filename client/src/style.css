@@ -7274,6 +7274,79 @@ button.recadrer-vignette:hover {
   vertical-align: -0.25em;
 }
 
+/* Icône du jeu (arme, protection, trésor) : l'image a un cadre orné, trop chargé en petit ; elle
+   est agrandie dans sa case pour ne montrer que le dessin. */
+.icone-jeu {
+  display: inline-block;
+  width: 1.6rem;
+  height: 1.6rem;
+  overflow: hidden;
+  vertical-align: middle;
+  border-radius: var(--arrondi-s);
+}
+
+.icone-jeu img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: scale(1.28);
+}
+
+.carte-jeu h4 .icone-jeu {
+  margin-right: var(--esp-3);
+}
+
+.grille-icones,
+.menu-icones {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 2.75rem);
+  gap: var(--esp-3);
+}
+
+.grille-icones img,
+.menu-icones img {
+  display: block;
+  width: 100%;
+  border-radius: var(--arrondi-s);
+}
+
+.menu-icones {
+  z-index: var(--plan-menu);
+  width: 20rem;
+  max-height: 17.5rem;
+  padding: var(--esp-4);
+  overflow-y: auto;
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-m);
+}
+
+.menu-icones button {
+  padding: 0;
+  background: none;
+  border: 2px solid transparent;
+  border-radius: var(--arrondi-s);
+}
+
+.menu-icones button:hover,
+.menu-icones button.actif {
+  border-color: var(--accent);
+}
+
+/* Barre de l'outil Objets : les boutons restent sur une ligne, ce sont les champs qui se resserrent. */
+.barre-options:has(.choix-objet) .groupe-outils {
+  flex: none;
+  flex-wrap: nowrap;
+}
+
+button.choix-icone {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  padding: var(--esp-1) var(--esp-3);
+}
+
 /* Joueurs : le nom de l'objet seul, en étiquette. */
 .nom-objet {
   align-self: flex-start;

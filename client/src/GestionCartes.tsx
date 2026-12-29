@@ -8,6 +8,7 @@ import type { Reponse } from "../../shared/messages.ts";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import { CarteJeuVue } from "./CarteJeuVue.tsx";
 import { socket } from "./connexion.ts";
+import { GestionIcones } from "./IconesJeu.tsx";
 import { useEtat } from "./etat.ts";
 
 export function GestionCartes() {
@@ -57,6 +58,7 @@ export function GestionCartes() {
         )}
         {message && <span className={message.ok ? "discret" : "erreur"}>{message.texte}</span>}
       </div>
+      <GestionIcones />
       {cartes.length === 0 ? (
         <p className="discret">Aucune carte pour l'instant.</p>
       ) : (

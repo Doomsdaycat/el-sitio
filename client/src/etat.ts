@@ -2,6 +2,7 @@
 // Elle écoute le serveur dès le chargement de la page, pour ne rien perdre
 // même si un message arrive avant que l'écran correspondant soit affiché.
 
+import type { IconesDeposees } from "../../shared/icones.ts";
 import type { CarteJeu } from "../../shared/cartes.ts";
 import type { TableAleatoire } from "../../shared/tables.ts";
 import type { ModeleArme } from "../../shared/fiche.ts";
@@ -141,6 +142,8 @@ interface Etat {
   tables: TableAleatoire[];
   /** Liste d'armes importée par le MJ (préremplit le formulaire d'arme). */
   armes: ModeleArme[];
+  /** Icônes du jeu déposées par le MJ (vide : emojis). */
+  icones: IconesDeposees;
   /** Cartes du jeu (armes de fortune, trésors) : MJ seulement. */
   cartes: CarteJeu[];
   /** Liste des sorts importée par le MJ (on y choisit les sorts de la fiche). */
@@ -192,6 +195,7 @@ let etat: Etat = {
   portraits: [],
   tables: [],
   armes: [],
+  icones: {},
   cartes: [],
   sorts: [],
   cadrages: {},
@@ -258,6 +262,7 @@ socket.on("images", (images) => modifier({ images }));
 socket.on("portraits", (portraits) => modifier({ portraits }));
 socket.on("tables", (tables) => modifier({ tables }));
 socket.on("armes", (armes) => modifier({ armes }));
+socket.on("icones", (icones) => modifier({ icones }));
 socket.on("cartes", (cartes) => modifier({ cartes }));
 socket.on("sorts", (sorts) => modifier({ sorts }));
 socket.on("cadrages", (cadrages) => modifier({ cadrages }));

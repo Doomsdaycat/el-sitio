@@ -1,6 +1,8 @@
 // Fiches de personnage : un onglet par personnage, modifiables par le joueur concerné et le MJ.
 // L'écran ne change rien de lui-même : chaque modification part au serveur, qui renvoie la fiche.
 
+import { iconeArme } from "../../shared/icones.ts";
+import { IconeJeu } from "./iconesObjets.tsx";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   AGES,
@@ -688,7 +690,7 @@ function LigneArme(p: {
       {ordre && <CommandesOrdre commandes={ordre.commandes} fleches={false} />}
       <BasculeIcone
         actif={a.enMain}
-        icone="🗡️"
+        icone={<IconeJeu cle={iconeArme(a)} sinon="🗡️" />}
         libelle={a.enMain ? "En main" : "Au sac"}
         desactive={!modifiable || (!a.enMain && enMain >= ARMES_EN_MAIN_MAX)}
         aide={
@@ -1015,7 +1017,7 @@ function LigneProtection(p: {
       {ordre && <CommandesOrdre commandes={ordre.commandes} fleches={false} />}
       <BasculeIcone
         actif={x.portee}
-        icone={x.genre === "heaume" ? "⛑️" : "🛡️"}
+        icone={x.genre === "heaume" ? <IconeJeu cle="helmet" sinon="⛑️" /> : <IconeJeu cle="armor" sinon="🛡️" />}
         libelle={x.portee ? "Porté" : "Au sac"}
         desactive={!modifiable}
         aide={

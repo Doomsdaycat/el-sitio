@@ -6,7 +6,7 @@ import Konva from "konva";
 import { Group, Image as ImageKonva, Rect, Text } from "react-konva";
 import { caseSous, coinCase, type Grille } from "../../shared/carte.ts";
 import { ICONE_MYSTERE, type ObjetGrille } from "../../shared/objets.ts";
-import { useImageIcone } from "./iconesObjets.tsx";
+import { emojiDe, useImageIcone } from "./iconesObjets.tsx";
 import { FOND, OBJET_COFFRE_BORD, OBJET_COFFRE_FOND, OBJET_FORTUNE_BORD, OBJET_FORTUNE_FOND, OBJET_LIBRE_BORD, OBJET_LIBRE_FOND } from "./couleurs.ts";
 
 export function ObjetCarte(props: {
@@ -36,9 +36,10 @@ export function ObjetCarte(props: {
   const marge = t * 0.14;
   const cote = t - marge * 2;
   // Icône dessinée (coffre, terre, caillou, « ? ») ou emoji.
-  const dessin = useImageIcone(objet.icone);
-  const dessinMystere = useImageIcone(ICONE_MYSTERE);
-  const dessinee = objet.icone.startsWith("@");
+  const { image: dessin, dessinee, encadree } = useImageIcone(objet.icone);
+  const { image: dessinMystere } = useImageIcone(ICONE_MYSTERE);
+  // L'image du jeu a son cadre : elle remplit la tuile.
+  const retrait = encadree ? 0 : cote * 0.12;
   return (
     <Group
       x={coin.x}
@@ -98,14 +99,14 @@ export function ObjetCarte(props: {
         shadowOpacity={0.6}
       />
       {dessinee ? (
-        dessin && <ImageKonva image={dessin} x={marge + cote * 0.12} y={marge + cote * 0.12} width={cote * 0.76} height={cote * 0.76} listening={false} />
+        dessin && <ImageKonva image={dessin} x={marge + retrait} y={marge + retrait} width={cote - retrait * 2} height={cote - retrait * 2} cornerRadius={encadree ? cote * 0.12 : 0} listening={false} />
       ) : (
         <Text
           x={marge}
           y={marge}
           width={cote}
           height={cote}
-          text={objet.icone}
+          text={emojiDe(objet.icone)}
           fontSize={cote * 0.62}
           align="center"
           verticalAlign="middle"

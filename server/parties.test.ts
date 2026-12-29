@@ -579,6 +579,32 @@ describe("plusieurs parties sur un même serveur", () => {
     await attendre(100);
     assert.equal(scenes().find((x) => x.id === crypte.id)!.pions.find((p) => p.id === gobelin.id)!.image, null);
   });
+  it("icônes du jeu : dépôt par le MJ, envoyées à tous, retirées", async () => {
+    const mj = await ouvrir(jetons.mj1);
+    const j1 = await ouvrir(jetons.joueur1);
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(16)]);
+    const deposer = async (jeton: string, nom: string, body: Buffer<ArrayBuffer> = png) =>
+      (await fetch(`http://localhost:${port}/api/icones`, { method: "POST", headers: { "X-Brumeland-Jeton": jeton, "X-Nom-Fichier": nom }, body })).status;
+    assert.equal(await deposer(jetons.joueur1, "potion.webp"), 403);
+    assert.equal(await deposer(jetons.mj1, "inconnue.webp"), 400);
+    assert.equal(await deposer(jetons.mj1, "potion.webp", Buffer.from("pas une image")), 400);
+    assert.equal(await deposer(jetons.mj1, "potion.webp", Buffer.alloc(300 * 1024)), 413);
+    assert.equal(await deposer(jetons.mj1, "potion.webp"), 200);
+    await attendre(100);
+    const recues = () => j1.recu.filter((x) => x.evenement === "icones").at(-1)!.donnees as Record<string, string>;
+    const version = recues().potion;
+    assert.match(version, /^[0-9a-f]{16}$/);
+    // Déposée à nouveau, la même image garde son adresse.
+    assert.equal(await deposer(jetons.mj1, "potion.webp"), 200);
+    const lue = await fetch(`http://localhost:${port}/api/icones/potion?v=${version}`);
+    assert.equal(lue.status, 200);
+    assert.deepEqual(Buffer.from(await lue.arrayBuffer()), png);
+    assert.equal((await fetch(`http://localhost:${port}/api/icones/potion`)).status, 404);
+    assert.equal((await demander<{ ok: boolean }>(j1.socket, "mj:viderIcones", {})).ok, false);
+    assert.equal((await demander<{ ok: boolean }>(mj.socket, "mj:viderIcones", {})).ok, true);
+    await attendre(100);
+    assert.deepEqual(recues(), {});
+  });
   it("PNJ de la bibliothèque : fiche, pions numérotés, combat groupé, attaques, PS du pion", async () => {
     const mj = await ouvrir(jetons.mj1);
     const mj2 = await ouvrir(jetons.mj2);

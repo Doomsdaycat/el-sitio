@@ -1,6 +1,7 @@
 // Messages échangés entre le serveur et l'interface.
 // Ce fichier est partagé : le serveur et l'interface utilisent les mêmes définitions.
 
+import type { IconesDeposees } from "./icones.ts";
 import type { GenreObjet } from "./objets.ts";
 import type { CarteJeu } from "./cartes.ts";
 import type { TableAleatoire } from "./tables.ts";
@@ -106,6 +107,8 @@ export interface MessagesServeur {
   tables: (tables: TableAleatoire[]) => void;
   /** Liste d'armes importée par le MJ (préremplit le formulaire d'arme de la fiche). */
   armes: (armes: ModeleArme[]) => void;
+  /** Icônes du jeu déposées par le MJ (clé et version) : à tous. */
+  icones: (icones: IconesDeposees) => void;
   /** Cartes du jeu (armes de fortune, trésors) : au MJ seul. */
   cartes: (cartes: CarteJeu[]) => void;
   /** Cadrage des avatars et portraits dans leur cadre rond, par identifiant d'image. */
@@ -333,6 +336,8 @@ export interface MessagesClient {
   "mj:table": (demande: { cle: string; texte: string }, reponse: (r: Reponse) => void) => void;
   /** Le MJ importe un fichier de tables (JSON : liste de { cle, texte }). */
   "mj:importerTables": (demande: { contenu: string }, reponse: (r: Reponse) => void) => void;
+  /** Le MJ retire les icônes du jeu : les emojis reviennent. */
+  "mj:viderIcones": (d: Record<string, never>, reponse: (r: Reponse) => void) => void;
   /** Le MJ importe la liste d'armes (JSON) : elle remplace la précédente. */
   "mj:importerArmes": (demande: { contenu: string }, reponse: (r: Reponse) => void) => void;
   "mj:importerCartes": (demande: { contenu: string }, reponse: (r: Reponse) => void) => void;

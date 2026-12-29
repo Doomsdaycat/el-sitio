@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { ICONES_OBJETS, TEXTE_LIBRE_MAX, TITRE_LIBRE_MAX } from "../../shared/objets.ts";
+import { ChoixIconeJeu } from "./IconesJeu.tsx";
 import { ZoneTexte } from "./ZoneTexte.tsx";
 
 export interface ObjetLibre {
@@ -17,7 +18,7 @@ function ChampEmoji(props: { valeur: string; surChangement: (v: string) => void;
   return (
     <input
       className="emoji-objet"
-      value={props.valeur}
+      value={props.valeur.startsWith("@") ? "" : props.valeur}
       placeholder={ICONES_OBJETS.libre}
       maxLength={16}
       aria-label="Emoji de l'objet"
@@ -33,6 +34,7 @@ export function ChoixObjetLibre({ valeur, surChangement }: { valeur: ObjetLibre;
   return (
     <>
       <ChampEmoji valeur={valeur.icone} surChangement={(icone) => surChangement({ ...valeur, icone })} />
+      <ChoixIconeJeu valeur={valeur.icone} choisir={(icone) => surChangement({ ...valeur, icone })} />
       <input
         className="nom-objet-libre"
         value={valeur.titre}
@@ -64,6 +66,13 @@ export function EditeurObjetLibre({ valeur, enregistrer }: { valeur: ObjetLibre;
     <div className="contenu-objet">
       <div className="ligne-objet-libre">
         <ChampEmoji valeur={brouillon.icone} surChangement={(icone) => setBrouillon({ ...brouillon, icone })} surFin={finir} />
+        <ChoixIconeJeu
+          valeur={brouillon.icone}
+          choisir={(icone) => {
+            setBrouillon({ ...brouillon, icone });
+            enregistrer({ ...brouillon, icone });
+          }}
+        />
         <input
           className="nom-objet-libre"
           value={brouillon.titre}

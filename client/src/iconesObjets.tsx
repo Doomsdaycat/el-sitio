@@ -3,7 +3,11 @@
 // images SVG (32 × 32) : sur la carte (Konva) et dans l'interface (<img>). Les autres objets
 // gardent leur emoji. Une icône dessinée s'écrit « @nom » (shared/objets.ts).
 
+import type { ReactNode } from "react";
+import { iconeJeuDe, urlIconeJeu } from "../../shared/icones.ts";
+import { ICONES_OBJETS } from "../../shared/objets.ts";
 import { useImageChargee } from "./CarteDessins.tsx";
+import { useEtat } from "./etat.ts";
 
 const SVG: Record<string, string> = {
   coffre: `<path d="M4 14 Q4 6 16 6 Q28 6 28 14 Z" fill="#8b5a2b" stroke="#3b2412" stroke-width="1.2"/>
@@ -32,17 +36,46 @@ fill="#8fd3ff" stroke="#1d3a4d" stroke-width="1.4" paint-order="stroke">?</text>
 const estDessinee = (icone: string) => icone.startsWith("@") && icone.slice(1) in SVG;
 
 /** Adresse de l'image d'une icône dessinée (« @coffre »), ou null pour un emoji. */
-export function urlIcone(icone: string): string | null {
+function urlDessin(icone: string): string | null {
   if (!estDessinee(icone)) return null;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="64" height="64">${SVG[icone.slice(1)]}</svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-/** Image chargée d'une icône dessinée, pour Konva (null pour un emoji ou en chargement). */
-export const useImageIcone = (icone: string) => useImageChargee(urlIcone(icone));
+/**
+ * Image d'une icône : celle du jeu si le MJ l'a déposée (« @jeu:potion », et le coffre), sinon la
+ * nôtre ; `encadree` : l'image du jeu a son propre cadre et remplit toute la tuile.
+ */
+function useIcone(icone: string): { url: string | null; encadree: boolean } {
+  const icones = useEtat("icones");
+  const cle = icone === "@coffre" ? "copper-chest" : iconeJeuDe(icone);
+  if (cle && icones[cle]) return { url: urlIconeJeu(cle, icones[cle]), encadree: true };
+  return { url: urlDessin(icone), encadree: false };
+}
 
-/** Icône dans l'interface : l'image dessinée à la taille du texte, sinon l'emoji. */
+/** Emoji à écrire quand il n'y a pas d'image (icône du jeu retirée : 📍). */
+export const emojiDe = (icone: string) => (icone.startsWith("@jeu:") ? ICONES_OBJETS.libre : icone);
+
+/** Image chargée d'une icône, pour Konva (null pour un emoji ou en chargement). */
+export function useImageIcone(icone: string) {
+  const { url, encadree } = useIcone(icone);
+  return { image: useImageChargee(url), dessinee: url !== null, encadree };
+}
+
+/** Icône dans l'interface : l'image à la taille du texte, sinon l'emoji. */
 export function IconeObjet({ icone }: { icone: string }) {
-  const url = urlIcone(icone);
-  return url ? <img className="icone-objet" src={url} alt="" aria-hidden="true" /> : <span aria-hidden="true">{icone}</span>;
+  const { url } = useIcone(icone);
+  return url ? <img className="icone-objet" src={url} alt="" aria-hidden="true" /> : <span aria-hidden="true">{emojiDe(icone)}</span>;
+}
+
+/** Icône du jeu d'une arme, d'une protection ou d'un trésor (clé), sinon ce qu'on donne à la place. */
+export function IconeJeu({ cle, sinon = null }: { cle: string | null; sinon?: ReactNode }) {
+  const icones = useEtat("icones");
+  return cle && icones[cle] ? (
+    <span className="icone-jeu" aria-hidden="true">
+      <img src={urlIconeJeu(cle, icones[cle])} alt="" />
+    </span>
+  ) : (
+    sinon
+  );
 }
