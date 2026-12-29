@@ -258,7 +258,7 @@ export function brancherCombat(io: Io, socket: SocketBrumeland, partieId: number
     agir((c) => {
       if (lireCombat(partieId)) throw new ErreurCombat("Un combat est déjà en cours.");
       // Tous les personnages joueurs participent ; le MJ peut retirer un absent.
-      return { ...c, combattants: joueursNommes(partieId).map(combattantPj) };
+      return { ...c, id: randomBytes(6).toString("hex"), combattants: joueursNommes(partieId).map(combattantPj) };
     }, { mj: true, creer: true }),
   );
 

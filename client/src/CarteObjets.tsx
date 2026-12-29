@@ -17,12 +17,22 @@ export function ObjetCarte(props: {
   surDeplacer: (col: number, lig: number) => void;
   surSurvol: (oui: boolean, node: Konva.Node) => void;
   surClic?: () => void;
+  /** Un pion est sur sa case : petite pastille dans le coin, au-dessus du pion. */
+  pastille: boolean;
+  /** Zoom de la carte (la pastille garde une taille lisible à l'écran). */
+  echelle: number;
   /** Vrai quand le glissement est abandonné (deuxième doigt posé) : l'objet revient à sa case. */
   abandon: React.RefObject<boolean>;
 }) {
   const { objet, grille } = props;
-  const coin = coinCase(objet, grille);
   const t = grille.taille;
+  // Pastille : un peu moins de la moitié de la case, jamais plus petite que 20 px à l'écran.
+  const taille = props.pastille ? Math.min(0.85, Math.max(0.48, 20 / props.echelle / t)) : 1;
+  const place = (c: { col: number; lig: number }) => {
+    const p = coinCase(c, grille);
+    return props.pastille ? { x: p.x + t * (1.06 - taille), y: p.y - t * 0.06 } : p;
+  };
+  const coin = place(objet);
   const marge = t * 0.14;
   const cote = t - marge * 2;
   // Icône dessinée (coffre, terre, caillou, « ? ») ou emoji.
@@ -33,6 +43,8 @@ export function ObjetCarte(props: {
     <Group
       x={coin.x}
       y={coin.y}
+      scaleX={taille}
+      scaleY={taille}
       opacity={objet.cache ? 0.45 : 1}
       draggable={props.deplacable}
       onDragEnd={(e) => {
@@ -41,11 +53,11 @@ export function ObjetCarte(props: {
           n.position(coin);
           return;
         }
-        const c = caseSous(n.x() + t / 2, n.y() + t / 2, grille);
+        const c = caseSous(n.x() + (t * taille) / 2, n.y() + (t * taille) / 2, grille);
         const col = Math.max(0, c.col);
         const lig = Math.max(0, c.lig);
         // Recalé tout de suite ; la position définitive vient du serveur.
-        n.position(coinCase({ col, lig }, grille));
+        n.position(place({ col, lig }));
         if (col !== objet.col || lig !== objet.lig) props.surDeplacer(col, lig);
       }}
       onMouseEnter={(e) => {

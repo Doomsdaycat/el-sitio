@@ -139,7 +139,7 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
       if (tresor) socket.emit("mj:tresor:tirer", { secret: estMj && secret }, terminer);
       else if (table) socket.emit("jet:table", { cle: table.cle, secret: estMj && secret, pourId }, terminer);
     } else {
-      socket.emit("jet:libre", { libelle, formule, secret: estMj && secret, pourId }, terminer);
+      socket.emit("jet:libre", { libelle, formule, faveurs, fleaux, secret: estMj && secret, pourId }, terminer);
     }
   }
 
@@ -152,14 +152,14 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
   // Forme courte (une seule ligne), forme longue au survol.
   const rappel = [
     pourNom ? `pour ${pourNom}` : null,
-    mode === "competence" && faveurs > 0 ? `${faveurs} fav.` : null,
-    mode === "competence" && fleaux > 0 ? `${fleaux} fl.` : null,
+    mode !== "table" && faveurs > 0 ? `${faveurs} fav.` : null,
+    mode !== "table" && fleaux > 0 ? `${fleaux} fl.` : null,
     estMj && secret ? "secret" : null,
   ].filter((x): x is string => x !== null);
   const rappelLong = [
     pourNom ? `pour ${pourNom}` : null,
-    mode === "competence" && faveurs > 0 ? `${faveurs} faveur${faveurs > 1 ? "s" : ""}` : null,
-    mode === "competence" && fleaux > 0 ? `${fleaux} fléau${fleaux > 1 ? "x" : ""}` : null,
+    mode !== "table" && faveurs > 0 ? `${faveurs} faveur${faveurs > 1 ? "s" : ""}` : null,
+    mode !== "table" && fleaux > 0 ? `${fleaux} fléau${fleaux > 1 ? "x" : ""}` : null,
     estMj && secret ? "jet secret" : null,
   ].filter((x): x is string => x !== null);
 
@@ -199,19 +199,16 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
             )}
           </span>
         )}
-        {/* Un joueur en jet libre n'a pas d'options : pas de bouton. */}
-        {(estMj || mode === "competence") && (
-          <button
-            type="button"
-            className="lien bouton-options"
-            aria-expanded={options}
-            title={!options && rappelLong.length > 0 ? `Options actives : ${rappelLong.join(", ")}` : undefined}
-            onClick={() => setOptions((o) => !o)}
-          >
-            <Chevron petit ouvert={options} /> {options ? "Masquer les options" : "Options"}
-            {!options && rappel.length > 0 && <span className="rappel-options"> · {rappel.join(" · ")}</span>}
-          </button>
-        )}
+        <button
+          type="button"
+          className="lien bouton-options"
+          aria-expanded={options}
+          title={!options && rappelLong.length > 0 ? `Options actives : ${rappelLong.join(", ")}` : undefined}
+          onClick={() => setOptions((o) => !o)}
+        >
+          <Chevron petit ouvert={options} /> {options ? "Masquer les options" : "Options"}
+          {!options && rappel.length > 0 && <span className="rappel-options"> · {rappel.join(" · ")}</span>}
+        </button>
       </div>
 
       {cible && (
@@ -251,7 +248,7 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
 
       <form onSubmit={surLancer} className="formulaire-jet">
         {/* Les options se déplient au-dessus de la ligne de lancer (la barre est en bas du bloc). */}
-        {options && (estMj || mode === "competence") && (
+        {options && (
           <div className="encadre pointilles options-jet">
             {estMj && (
               <label>
@@ -266,11 +263,18 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
                 </select>
               </label>
             )}
-            {mode === "competence" && (
+            {mode !== "table" && (
               <div className="compteurs">
                 <Compteur nom="Faveurs" valeur={faveurs} surChangement={setFaveurs} classe="faveur" />
                 <Compteur nom="Fléaux" valeur={fleaux} surChangement={setFleaux} classe="fleau" />
               </div>
+            )}
+            {mode === "libre" && (faveurs > 0 || fleaux > 0) && (
+              <p className="discret petit">
+                {faveurs === fleaux
+                  ? "Faveurs et fléaux s'annulent : la formule est lancée une fois."
+                  : `La formule est lancée ${1 + Math.abs(faveurs - fleaux)} fois : on garde le ${faveurs > fleaux ? "plus grand" : "plus petit"} total.`}
+              </p>
             )}
             {estMj && (
               <Bascule actif={secret} aide="Les joueurs ne voient pas le résultat (tu pourras le révéler)" surChangement={setSecret}>

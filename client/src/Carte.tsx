@@ -37,11 +37,12 @@ import { Bascule } from "./Bascule.tsx";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import { CarteJeuVue } from "./CarteJeuVue.tsx";
 import { ObjetCarte } from "./CarteObjets.tsx";
-import { ICONE_MYSTERE, ICONES_OBJETS, texteIcone } from "../../shared/objets.ts";
+import { ICONE_MYSTERE, ICONES_OBJETS, texteIcone, type ObjetGrille } from "../../shared/objets.ts";
 import { IconeObjet } from "./iconesObjets.tsx";
 import { ChoixObjetLibre, EditeurObjetLibre, type ObjetLibre } from "./ObjetLibre.tsx";
 import { ChoixContenuCoffre, nomTresor, resumeContenu, type Contenu } from "./ContenuCoffre.tsx";
 import { useImageScene, type ImageScene } from "./imageScene.ts";
+import { basculerPleinEcran, usePleinEcran } from "./pleinEcran.ts";
 import { lireMolette } from "./molette.ts";
 import { usePincement } from "./doigt.ts";
 
@@ -122,7 +123,7 @@ export function Carte(props: {
     if (outil === "brouillard" && (!estMj || !scene.brouillard.actif)) setOutil("deplacer");
   }, [outil, estMj, scene.brouillard.actif]);
   const [erreur, setErreur] = useState<string | null>(null);
-  const [pleinEcran, setPleinEcran] = useState(false);
+  const pleinEcran = usePleinEcran();
   // Objets de la grille : ce que le MJ pose (outil Objets), objet survolé (sa carte) et objet
   // dont le MJ a ouvert les actions.
   const cartesJeu = useEtat("cartes");
@@ -198,6 +199,7 @@ export function Carte(props: {
   // Vue retenue par le navigateur pour cette scène (zoom et centre en pixels de l'image) : on n'écrit
   // qu'une fois la vue de la scène posée, pour ne pas écraser celle qu'on va reprendre.
   const vuePosee = useRef(false);
+  const pleinEcranVu = useRef(pleinEcran);
   useEffect(() => {
     if (!image || l === 0 || h === 0) return;
     const avant = tailleVue.current;
@@ -211,6 +213,10 @@ export function Carte(props: {
       return setVue({ zoom, x: l / 2 - retenue.a * nouvelle, y: h / 2 - retenue.b * nouvelle });
     }
     if (avant.l === l && avant.h === h) return;
+    // Plein écran (entrée ou sortie) avec la carte vue en entier : elle remplit le nouveau cadre.
+    const bascule = pleinEcranVu.current !== pleinEcran;
+    pleinEcranVu.current = pleinEcran;
+    if (bascule && Math.abs(vue.zoom - 1) < 0.001) return ajuster();
     setVue((v) => {
       const ancienne = avant.ajuste * v.zoom;
       const cx = (avant.l / 2 - v.x) / ancienne;
@@ -226,12 +232,6 @@ export function Carte(props: {
     const e = ajuste * vue.zoom;
     retenirVue(scene.id, { zoom: vue.zoom, a: (l / 2 - vue.x) / e, b: (h / 2 - vue.y) / e });
   }, [vue]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    const suivre = () => setPleinEcran(document.fullscreenElement === cadre.current);
-    document.addEventListener("fullscreenchange", suivre);
-    return () => document.removeEventListener("fullscreenchange", suivre);
-  }, []);
 
   /** Zoome vers un point de l'écran (px, py dans le cadre). */
   function zoomerVers(facteur: number, px: number, py: number) {
@@ -536,6 +536,26 @@ export function Carte(props: {
     },
   });
 
+  const sousUnPion = (o: ObjetGrille) =>
+    scene.pions.some((p) => o.col >= p.col && o.col < p.col + p.taille && o.lig >= p.lig && o.lig < p.lig + p.taille);
+  const dessinerObjet = (o: ObjetGrille) => (
+    <ObjetCarte
+      key={o.id}
+      objet={o}
+      grille={grille}
+      echelle={echelle}
+      pastille={sousUnPion(o)}
+      estMj={estMj}
+      deplacable={estMj && outil === "deplacer"}
+      surDeplacer={(col, lig) =>
+        socket.emit("mj:objet:deplacer", { sceneId: scene.id, id: o.id, col, lig }, (r: Reponse) => setErreur(r.ok ? null : r.erreur))
+      }
+      abandon={abandonGlisse}
+      surSurvol={(oui) => setObjetSurvole((avant) => (oui ? o.id : avant === o.id ? null : avant))}
+      surClic={estMj && outil === "deplacer" ? () => setObjetOuvert(o.id) : undefined}
+    />
+  );
+
   return (
     // Réglages ouverts : ils prennent toute la place de la scène (seule la barre du nom reste) ;
     // la fiche d'un pion, elle, s'ouvre à droite de la carte.
@@ -601,10 +621,7 @@ export function Carte(props: {
               <button
                 type="button"
                 className="secondaire"
-                onClick={() => {
-                  if (document.fullscreenElement) void document.exitFullscreen();
-                  else void cadre.current?.requestFullscreen();
-                }}
+                onClick={basculerPleinEcran}
               >
                 {pleinEcran ? "⛶ Quitter le plein écran" : "⛶ Plein écran"}
               </button>
@@ -771,21 +788,7 @@ export function Carte(props: {
                   {saisie && casesSaisies.length > 0 && (
                     <ApercuBrouillard cases={casesSaisies} grille={grille} reveler={brouillardReveler} echelle={echelle} />
                   )}
-                  {scene.objets.map((o) => (
-                    <ObjetCarte
-                      key={o.id}
-                      objet={o}
-                      grille={grille}
-                      estMj={estMj}
-                      deplacable={estMj && outil === "deplacer"}
-                      surDeplacer={(col, lig) =>
-                        socket.emit("mj:objet:deplacer", { sceneId: scene.id, id: o.id, col, lig }, (r: Reponse) => setErreur(r.ok ? null : r.erreur))
-                      }
-                      abandon={abandonGlisse}
-                      surSurvol={(oui) => setObjetSurvole((avant) => (oui ? o.id : avant === o.id ? null : avant))}
-                      surClic={estMj && outil === "deplacer" ? () => setObjetOuvert(o.id) : undefined}
-                    />
-                  ))}
+                  {scene.objets.filter((o) => !sousUnPion(o)).map(dessinerObjet)}
                   {combat?.phase === "round" &&
                     scene.pions.map((p) =>
                       combat.traces[p.id] ? (
@@ -825,6 +828,8 @@ export function Carte(props: {
                       abandon={abandonGlisse}
                     />
                   ))}
+                  {/* Objet dont la case est occupée : pastille au-dessus du pion, visible et cliquable. */}
+                  {scene.objets.filter(sousUnPion).map(dessinerObjet)}
                   {reglesIci.map((r) => (
                     <Mesure key={r.auteurId} de={r.de} a={r.a} grille={grille} echelle={echelle} auteur={r.auteur} />
                   ))}

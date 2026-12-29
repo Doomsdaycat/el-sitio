@@ -3,7 +3,7 @@
 // Quand un combat commence, tout le monde passe sur Combat ; quand il finit, retour sur Journal.
 
 import { useEffect, useRef, useState } from "react";
-import { estSonTour } from "../../shared/combat.ts";
+import { idCombat, estSonTour } from "../../shared/combat.ts";
 import { Combat } from "./Combat.tsx";
 import { useEtat } from "./etat.ts";
 import { Entree, Journal } from "./Journal.tsx";
@@ -31,7 +31,8 @@ export function ColonneDroite({ moiId, estMj }: { moiId: number; estMj: boolean 
   const nouveaux = Math.max(0, nombre - vus.current);
 
   const monTour = estSonTour(combat, moiId);
-  const dernier = journal && journal.length > 0 ? journal[journal.length - 1] : null;
+  // Pendant un combat : son dernier jet seulement (ni présentation, ni voyage, ni jet d'un absent).
+  const dernier = (combat ? journal?.findLast((e) => e.combat === idCombat(combat)) : journal?.at(-1)) ?? null;
 
   return (
     <section className="carte bloc-droite">
@@ -71,7 +72,7 @@ export function ColonneDroite({ moiId, estMj }: { moiId: number; estMj: boolean 
             {!combat && !estMj && <p className="discret">Pas de combat en cours.</p>}
             {dernier && (
               <div className="dernier-jet">
-                <span className="discret petit">Dernier jet</span>
+                <span className="discret petit">{combat ? "Dernier jet du combat" : "Dernier jet"}</span>
                 <ol className="liste-journal">
                   <Entree entree={dernier} journal={journal ?? []} moiId={moiId} estMj={estMj} />
                 </ol>

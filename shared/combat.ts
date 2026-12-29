@@ -74,6 +74,8 @@ export interface MouvementRound {
 export type PhaseCombat = "preparation" | "surprise" | "round";
 
 export interface Combat {
+  /** Identifiant de ce combat, noté sur ses jets (absent : combat commencé avant cette version). */
+  id?: string;
   phase: PhaseCombat;
   /** 0 pendant la préparation, puis 1, 2… */
   round: number;
@@ -92,6 +94,24 @@ export interface Combat {
 }
 
 export class ErreurCombat extends Error {}
+
+/** Marque des jets d'un combat commencé avant que les combats aient un identifiant. */
+const COMBAT_SANS_ID = "combat";
+
+export const idCombat = (c: Combat): string => c.id ?? COMBAT_SANS_ID;
+
+/** Lignes du journal sans rapport avec un combat, même lancées pendant. */
+const HORS_COMBAT: ReadonlySet<string> = new Set(["presentation", "horloge", "voyage", "tresor"]);
+
+/**
+ * Vrai si une ligne du journal appartient au combat en cours : jet d'un de ses personnages joueurs,
+ * d'un PNJ qui y participe, ou du MJ sans pion précis (l'outil ne peut pas savoir pour qui).
+ */
+export function jetDuCombat(c: Combat, jet: { type: string; joueurId: number | null; pionId: string | null }): boolean {
+  if (HORS_COMBAT.has(jet.type)) return false;
+  if (jet.joueurId !== null) return c.combattants.some((x) => x.type === "pj" && x.joueurId === jet.joueurId);
+  return jet.pionId === null || c.combattants.some((x) => pionsDuCombattant(x).includes(jet.pionId!));
+}
 
 export function combatVide(): Combat {
   return { phase: "preparation", round: 0, combattants: [], cartes: [], choixSurprise: {}, mouvements: {}, traces: {}, gardes: [] };

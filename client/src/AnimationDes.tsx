@@ -67,12 +67,16 @@ function signe(n: number, premier: boolean): string {
   return premier ? String(n) : `+${n}`;
 }
 
+function texteBonus(faveurs: number, fleaux: number): string[] {
+  return [faveurs > 0 ? `${faveurs} faveur${faveurs > 1 ? "s" : ""}` : "", fleaux > 0 ? `${fleaux} fléau${fleaux > 1 ? "x" : ""}` : ""].filter(Boolean);
+}
+
 /** Ce que la fenêtre montre pour ce jet : les dés, les valeurs fixes, le verdict. */
 function miseEnScene(entree: EntreeJournal): Mise {
   const r = entree.resultat;
   if (r === null) return { des: [{ forme: 20, faces: 20, valeur: null }], plaques: [], caches: 0, sousTitre: null, verdict: { genre: "secret" } };
   if (r.type === "competence") {
-    const bonus = [r.faveurs > 0 && `${r.faveurs} faveur${r.faveurs > 1 ? "s" : ""}`, r.fleaux > 0 && `${r.fleaux} fléau${r.fleaux > 1 ? "x" : ""}`].filter(Boolean);
+    const bonus = texteBonus(r.faveurs, r.fleaux);
     const sousTitre = r.contreLaMort ? "jet contre la mort" : [`valeur ${r.valeur}`, ...bonus].join(" · ");
     return {
       des: r.des.map((v, i) => ({ forme: 20, faces: 20, valeur: v, ecarte: r.des.length > 1 && i !== r.indexGarde })),
@@ -92,7 +96,11 @@ function miseEnScene(entree: EntreeJournal): Mise {
     };
   }
   if (r.type === "libre") {
-    const tous: DeAnime[] = r.termes.flatMap((t) => t.des.map((v) => ({ forme: formeDuDe(t.faces === 3 ? 6 : t.faces), faces: t.faces, valeur: v })));
+    const desDe = (termes: typeof r.termes, ecarte: boolean): DeAnime[] =>
+      termes.flatMap((t) => t.des.map((v) => ({ forme: formeDuDe(t.faces === 3 ? 6 : t.faces), faces: t.faces, valeur: v, ecarte })));
+    // Faveur ou fléau : les lancers écartés sont grisés et barrés, après celui qu'on garde et ses
+    // valeurs fixes.
+    const tous = [...desDe(r.termes, false), ...(r.ecartes ?? []).flatMap((e) => desDe(e.termes, true))];
     const plaques = r.termes.filter((t) => t.nombre === 0).map((t) => signe(t.signe * t.fixe, false));
     const morceaux = r.termes.flatMap((t, i) => (t.nombre === 0 ? [signe(t.signe * t.fixe, i === 0)] : t.des.map((v, j) => signe(t.signe * v, i === 0 && j === 0))));
     const detail = morceaux.length > 1 ? morceaux.join(" ").replace(/ \+/g, " + ").replace(/ -/g, " − ") : null;
@@ -100,7 +108,7 @@ function miseEnScene(entree: EntreeJournal): Mise {
       des: tous.slice(0, DES_MAX),
       plaques,
       caches: Math.max(0, tous.length - DES_MAX),
-      sousTitre: r.formule,
+      sousTitre: [r.formule, ...texteBonus(r.faveurs ?? 0, r.fleaux ?? 0)].join(" · "),
       verdict: { genre: "total", texte: `= ${r.total}`, detail },
     };
   }
@@ -337,8 +345,8 @@ function Fenetre({ entree, moi, enAttente }: { entree: EntreeJournal; moi: Moi; 
         </p>
         {(pour || mise.sousTitre) && <p className="sous-titre-lancer">{[pour && `pour ${pour}`, mise.sousTitre].filter(Boolean).join(" · ")}</p>}
         <div className={`des-lancer ${taille}`}>
-          {mise.des.map((_, i) => (
-            <canvas key={i} ref={(c) => void (toiles.current[i] = c)} width={TAILLE_DE} height={TAILLE_DE} aria-hidden="true" />
+          {mise.des.map((d, i) => (
+            <canvas style={d.ecarte ? { order: 1 } : undefined} key={i} ref={(c) => void (toiles.current[i] = c)} width={TAILLE_DE} height={TAILLE_DE} aria-hidden="true" />
           ))}
           {mise.plaques.map((_, i) => (
             <canvas key={`p${i}`} className="plaque-lancer" ref={(c) => void (plaques.current[i] = c)} width={(mise.plaques[i].length * 4 - 1) * 2 + 8} height={14} aria-hidden="true" />

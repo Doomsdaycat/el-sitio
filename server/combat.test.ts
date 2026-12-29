@@ -15,6 +15,7 @@ import {
   deplacementRestant,
   ErreurCombat,
   garderCarte,
+  jetDuCombat,
   reagir,
   retirerPion,
   retournerCarte,
@@ -241,5 +242,20 @@ describe("Vétéran : garder sa carte", () => {
     assert.throws(() => garderCarte(debut(), "monstre", true), ErreurCombat);
     const preparation = { ...combatVide(), combattants: [combattant("a")] };
     assert.throws(() => garderCarte(preparation, "a", true), ErreurCombat);
+  });
+});
+
+describe("jets du combat (dernier jet de l'onglet Combat)", () => {
+  const participant = (x: Partial<Combattant>): Combattant => ({ id: "x", type: "pnj", joueurId: null, pionId: null, nom: "X", nbCartes: 1, ps: null, surprise: false, ...x });
+  const c: Combat = { ...combatVide(), combattants: [participant({ id: "a", type: "pj", joueurId: 1 }), participant({ id: "b", pionId: "p1", pionIds: ["p1", "p2"] })] };
+  it("les participants, les PNJ d'un groupe et le MJ sans pion", () => {
+    assert.equal(jetDuCombat(c, { type: "competence", joueurId: 1, pionId: null }), true);
+    assert.equal(jetDuCombat(c, { type: "competence", joueurId: null, pionId: "p2" }), true);
+    assert.equal(jetDuCombat(c, { type: "libre", joueurId: null, pionId: null }), true);
+  });
+  it("ni un absent, ni un pion à l'écart, ni une présentation", () => {
+    assert.equal(jetDuCombat(c, { type: "competence", joueurId: 2, pionId: null }), false);
+    assert.equal(jetDuCombat(c, { type: "competence", joueurId: null, pionId: "p9" }), false);
+    assert.equal(jetDuCombat(c, { type: "presentation", joueurId: null, pionId: null }), false);
   });
 });

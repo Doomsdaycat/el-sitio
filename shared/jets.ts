@@ -164,6 +164,11 @@ export interface ResultatLibre {
   formule: string;
   termes: TermeFormule[];
   total: number;
+  /** Faveurs et fléaux : la formule entière est relancée, un seul total est gardé. */
+  faveurs?: number;
+  fleaux?: number;
+  /** Lancers écartés (faveur : on garde le plus grand total ; fléau : le plus petit). */
+  ecartes?: { termes: TermeFormule[]; total: number }[];
   /** Rations trouvées en voyage : à ajouter à la fiche de ce personnage d'un clic. */
   rations?: { joueurId: number; ajoutees: boolean };
 }
@@ -232,6 +237,8 @@ export interface EntreeJournal {
   opposeA: number | null;
   /** Opposition ouverte (personne n'agit : bras de fer, poison…), décidée par le MJ. */
   ouverte: boolean;
+  /** Combat auquel ce jet appartient (voir jetDuCombat dans combat.ts), sinon absent. */
+  combat?: string | null;
 }
 
 /**

@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { estFeminin, psMax, pvMax, type Fiche } from "../../shared/fiche.ts";
-import { PERIODES_PAR_INTERVALLE } from "../../shared/horloge.ts";
+import { HEURE_DEBUT, INTERVALLES, PERIODES_PAR_INTERVALLE } from "../../shared/horloge.ts";
 import { ETATS, nomEtat, type IdEtat } from "../../shared/jets.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { dejaPris, peutMediter, type SorteRepos } from "../../shared/repos.ts";
@@ -13,6 +13,7 @@ import { Bascule } from "./Bascule.tsx";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import { socket } from "./connexion.ts";
 import { useEtat } from "./etat.ts";
+import { Infobulle } from "./Infobulle.tsx";
 
 /** Numéro de l'intervalle en cours de l'horloge du jour. */
 export function useIntervalle(): number {
@@ -20,7 +21,21 @@ export function useIntervalle(): number {
   return Math.floor((horloge?.valeur ?? 0) / PERIODES_PAR_INTERVALLE);
 }
 
-const AIDE_DEJA = "Déjà pris pendant cet intervalle : une seule fois par intervalle (le MJ fait avancer l'horloge, ou passe outre).";
+/** Aide d'un repos : ce qu'on récupère, à quelles conditions, et s'il est possible maintenant. */
+function AideRepos(p: { titre: string; duree: string; gains: string[]; conditions: string; etat: string; bloque?: boolean }) {
+  return (
+    <>
+      <strong>
+        {p.titre} <span className="discret">· {p.duree}</span>
+      </strong>
+      {p.gains.map((g) => (
+        <span key={g}>✓ {g}</span>
+      ))}
+      <span className="discret">{p.conditions}</span>
+      <span className={p.bloque ? "repos-etat bloque" : "repos-etat"}>{p.etat}</span>
+    </>
+  );
+}
 
 /** Bloc « Repos » de la fiche (joueur du personnage ou MJ), sauf à 0 PS ou mort. */
 export function Repos({ fiche, estMj }: { fiche: Fiche; estMj: boolean }) {
@@ -56,6 +71,13 @@ export function Repos({ fiche, estMj }: { fiche: Fiche; estMj: boolean }) {
   const permis = meditation ? 2 : 1;
   const deja = (sorte: SorteRepos) => dejaPris(fiche, sorte, intervalle);
   const bloque = (sorte: SorteRepos) => deja(sorte) && !estMj;
+  // Prochain intervalle de l'horloge : le round et la période y redeviennent possibles.
+  const suivant = (intervalle + 1) % INTERVALLES.length;
+  const retour = `${INTERVALLES[suivant]}, ${(HEURE_DEBUT + suivant * 6) % 24} h`;
+  const disponibilite = (sorte: SorteRepos) =>
+    !deja(sorte)
+      ? "Possible maintenant, une fois par intervalle de 6 h."
+      : `Déjà pris. De nouveau possible au prochain intervalle (${retour})${estMj ? ", mais le MJ peut passer outre." : "."}`;
   const complet = fiche.psActuels >= psMax(fiche) && fiche.pvActuels >= pvMax(fiche) && fiche.etats.length === 0;
 
   const reposer = (sorte: SorteRepos, options: { soigne?: boolean; meditation?: boolean; etats?: IdEtat[] } = {}) => {
@@ -82,40 +104,79 @@ export function Repos({ fiche, estMj }: { fiche: Fiche; estMj: boolean }) {
   return (
     <div className="repos" ref={zone}>
       <div className="repos-ligne">
-        <span className="jauge-sigle" title="Repos">
+        <Infobulle
+          className="jauge-sigle"
+          libelle="Repos : récupérer des PS, des PV et des états"
+          bulle={
+            <>
+              <strong>Se reposer</strong>
+              <span>Récupère des PS, des PV et des états. Plus le repos est long, plus il rend.</span>
+              <span className="discret">Survole chaque bouton pour savoir ce qu'il apporte.</span>
+            </>
+          }
+        >
           ⛺
-        </span>
+        </Infobulle>
         <div className="repos-boutons">
-          <button
-            type="button"
-            className={classe("round")}
-            disabled={bloque("round")}
-            title={deja("round") ? `Round de repos. ${AIDE_DEJA}` : "Round de repos : 1D6 PV (une action en combat), une fois par intervalle"}
-            onClick={() => reposer("round")}
-          >
-            Round
-          </button>
-          <button
-            type="button"
-            className={classe("periode", periodeOuverte ? "secondaire actif" : "secondaire")}
-            disabled={bloque("periode")}
-            aria-expanded={periodeOuverte}
-            title={deja("periode") ? `Période de repos. ${AIDE_DEJA}` : "Période de repos (15 min) : 1D6 PS (2D6 si soigné), 1D6 PV, un état, une fois par intervalle"}
-            onClick={() => setPeriodeOuverte((o) => !o)}
-          >
-            Période
-          </button>
-          <BoutonConfirmer
-            confirmation="Confirmer"
-            aide={
-              complet
-                ? "Intervalle de repos (6 h) dans un lieu sûr : rien à récupérer pour l'instant (PS et PV au maximum, aucun état)"
-                : "Intervalle de repos (6 h) dans un lieu sûr : tous les PS, tous les PV, plus aucun état"
+          <Infobulle
+            sansFocus
+            libelle="Round de repos"
+            bulle={
+              <AideRepos
+                titre="Round de repos"
+                duree="10 secondes"
+                gains={["1D6 PV"]}
+                conditions="Ne rend pas de PS. En combat, il prend ton action."
+                etat={disponibilite("round")}
+                bloque={deja("round")}
+              />
             }
-            surConfirmer={() => reposer("intervalle")}
           >
-            Intervalle
-          </BoutonConfirmer>
+            <button type="button" className={classe("round")} disabled={bloque("round")} onClick={() => reposer("round")}>
+              Round <span className="repos-duree">10 s</span>
+            </button>
+          </Infobulle>
+          <Infobulle
+            sansFocus
+            libelle="Période de repos"
+            bulle={
+              <AideRepos
+                titre="Période de repos"
+                duree="15 minutes"
+                gains={["1D6 PS, ou 2D6 si quelqu'un te soigne (jet de SOINS réussi)", "1D6 PV", "Un état de ton choix"]}
+                conditions="Aucun effet si un événement dramatique l'interrompt."
+                etat={disponibilite("periode")}
+                bloque={deja("periode")}
+              />
+            }
+          >
+            <button
+              type="button"
+              className={classe("periode", periodeOuverte ? "secondaire actif" : "secondaire")}
+              disabled={bloque("periode")}
+              aria-expanded={periodeOuverte}
+              onClick={() => setPeriodeOuverte((o) => !o)}
+            >
+              Période <span className="repos-duree">15 min</span>
+            </button>
+          </Infobulle>
+          <Infobulle
+            sansFocus
+            libelle="Intervalle de repos"
+            bulle={
+              <AideRepos
+                titre="Intervalle de repos"
+                duree="6 heures"
+                gains={["Tous les PS", "Tous les PV", "Plus aucun état"]}
+                conditions="Dans un lieu sûr, sans ennemi. Aucun effet si un combat ou un travail ardu l'interrompt."
+                etat={complet ? "Rien à récupérer : PS et PV au maximum, aucun état." : "Possible à tout moment, en deux clics."}
+              />
+            }
+          >
+            <BoutonConfirmer confirmation="Confirmer" surConfirmer={() => reposer("intervalle")}>
+              Intervalle <span className="repos-duree">6 h</span>
+            </BoutonConfirmer>
+          </Infobulle>
         </div>
       </div>
       {periodeOuverte && (

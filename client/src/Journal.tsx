@@ -209,28 +209,44 @@ function EffetTable({ texte }: { texte: string }) {
   );
 }
 
+/** Un lancer d'une formule : chaque dé et chaque valeur fixe. */
+function TermesLibre({ termes }: { termes: ResultatLibre["termes"] }) {
+  return termes.map((t, i) => (
+    <span key={i} className="terme">
+      {(i > 0 || t.signe < 0) && <span className="signe">{t.signe < 0 ? "−" : "+"}</span>}
+      {t.nombre === 0 ? (
+        <span className="fixe">{t.fixe}</span>
+      ) : (
+        t.des.map((de, j) => (
+          <span key={j} className="de" title={`1D${t.faces}`}>
+            {de}
+          </span>
+        ))
+      )}
+    </span>
+  ));
+}
+
 /** Dés d'un jet libre (formule, puis chaque dé). Le total s'affiche à droite de la carte. */
 function DesLibre({ r }: { r: ResultatLibre }) {
+  const bonus = [
+    r.faveurs ? `${r.faveurs} faveur${r.faveurs > 1 ? "s" : ""}` : null,
+    r.fleaux ? `${r.fleaux} fléau${r.fleaux > 1 ? "x" : ""}` : null,
+  ].filter(Boolean);
   return (
-    <div className="detail-jet">
-      <span className="discret">{formuleAffichee(r)}</span>
-      <span className="des">
-        {r.termes.map((t, i) => (
-          <span key={i} className="terme">
-            {(i > 0 || t.signe < 0) && <span className="signe">{t.signe < 0 ? "−" : "+"}</span>}
-            {t.nombre === 0 ? (
-              <span className="fixe">{t.fixe}</span>
-            ) : (
-              t.des.map((de, j) => (
-                <span key={j} className="de" title={`1D${t.faces}`}>
-                  {de}
-                </span>
-              ))
-            )}
-          </span>
-        ))}
-      </span>
-    </div>
+    <>
+      <div className="detail-jet">
+        <span className="discret">{[formuleAffichee(r), ...bonus].join(" · ")}</span>
+        <span className="des">
+          <TermesLibre termes={r.termes} />
+        </span>
+      </div>
+      {r.ecartes && r.ecartes.length > 0 && (
+        <p className="discret petit note-jet">
+          {r.ecartes.length > 1 ? "Totaux écartés" : "Total écarté"} : <s>{r.ecartes.map((e) => e.total).join(", ")}</s>
+        </p>
+      )}
+    </>
   );
 }
 

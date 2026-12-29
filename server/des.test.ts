@@ -155,3 +155,27 @@ describe("Hasard réel", () => {
     assert.equal(vus.size, 20);
   });
 });
+
+describe("jet libre avec faveurs et fléaux", () => {
+  it("une faveur lance deux fois la formule et garde le plus grand total", () => {
+    const r = jetLibre("2D6+3", truque(1, 2, 5, 4), { faveurs: 1, fleaux: 0 });
+    assert.equal(r.total, 12);
+    assert.deepEqual(r.termes[0].des, [5, 4]);
+    assert.deepEqual(r.ecartes?.map((e) => e.total), [6]);
+  });
+
+  it("deux fléaux : trois lancers, le plus petit total", () => {
+    const r = jetLibre("1D8", truque(6, 2, 4), { faveurs: 0, fleaux: 2 });
+    assert.deepEqual([r.total, r.ecartes?.map((e) => e.total)], [2, [6, 4]]);
+  });
+
+  it("une faveur et un fléau s'annulent ; sans bonus, rien n'est noté", () => {
+    assert.deepEqual(jetLibre("1D6", truque(3), { faveurs: 1, fleaux: 1 }).ecartes, []);
+    assert.equal(jetLibre("1D6", truque(3)).ecartes, undefined);
+  });
+
+  it("nombre de faveurs refusé", () => {
+    assert.throws(() => jetLibre("1D6", truque(1), { faveurs: -1, fleaux: 0 }), ErreurJet);
+    assert.throws(() => jetLibre("1D6", truque(1), { faveurs: NaN, fleaux: 0 }), ErreurJet);
+  });
+});

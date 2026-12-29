@@ -317,6 +317,8 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   "ALTER TABLE scene ADD COLUMN objets TEXT",
   // Étiquettes des images de la bibliothèque (liste JSON, comme celles des PNJ).
   "ALTER TABLE image ADD COLUMN etiquettes TEXT",
+  // Combat pendant lequel un jet a été lancé (« Dernier jet » de l'onglet Combat), ou rien.
+  "ALTER TABLE jet ADD COLUMN combat TEXT",
 ];
 
 /** Nombre de migrations : la version du schéma d'une base à jour. */

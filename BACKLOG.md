@@ -5,9 +5,9 @@ Idées d'évolution, rangées par thème. Claude lit ce fichier au début de cha
 
 Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontairement). Une idée terminée est retirée du fichier (elle reste notée dans CLAUDE.md et l'historique git).
 
-## Ordre proposé (28 décembre 2026, proposition de Claude après les premiers tests avec des joueurs ; lot 1 pas commencé, attendre le feu vert d'Antoine)
+## Ordre proposé (28 décembre 2026, proposition de Claude après les premiers tests avec des joueurs ; lot 2 présenté le 29 décembre, attendre le feu vert d'Antoine)
 
-1. **Gênes vues en jeu** : plein écran, dernier jet du combat, faveur et fléau en jet libre, objet sous un pion, repos plus explicite ; et vérifier l'allègement des images sur le petit PC.
+1. **Gênes vues en jeu** : fait le 29 décembre 2026 (voir CLAUDE.md) ; reste à vérifier l'allègement des images sur le petit PC.
 2. **Images du jeu de base** : portraits des PNJ, cartes d'initiative, icônes.
 3. **Combat** : statut libre, PS temporaires, affaiblir un adversaire, animation du tirage d'initiative.
 4. **Fiche et accueil** : onglets cachés, export de la fiche.
@@ -28,7 +28,7 @@ Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne
 | Idée | Statut | Notes |
 |---|---|---|
 | Interface plus explicite pour les joueurs | à réfléchir par Antoine | Note d'Antoine pour lui-même, sans exemple précis pour l'instant : ne rien coder avant qu'il en reparle. Lié au parcours d'accueil. |
-| Performance : suite | en cours | Images allégées et journal plus léger codés le 28 décembre 2026 (carte de Valbrume : 27 Mo → 1,6 Mo sur un petit PC), pas encore publiés. À vérifier sur le PC de la joueuse, avec Discord et la musique. |
+| Performance : suite | en cours | Images allégées et journal plus léger codés le 28 décembre 2026 (carte de Valbrume : 27 Mo → 1,6 Mo sur un petit PC), publiés dans la version 0.65.0. À vérifier sur le PC de la joueuse, avec Discord et la musique. |
 | Tester seul | à faire | Déjà possible (Dupliquer la partie + liens en fenêtre privée). À simplifier : bouton MJ « 👁 Voir en joueur » sur une invitation. |
 | Tester avec un cobaye | à faire | La vraie R3 de la refonte : noter ce qui gêne en jeu. |
 | Parcours d'accueil d'un joueur à la première connexion | à faire | 3 ou 4 bulles (ta fiche, ton pion, lancer un dé, le journal), « J'ai compris » retenu par le navigateur. |
@@ -37,9 +37,6 @@ Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne
 
 | Idée | Statut | Notes |
 |---|---|---|
-| Repos plus explicite | à faire | Aujourd'hui, l'aide est dans des infobulles du navigateur, lentes et serrées. Proposition : infobulle maison par bouton (durée, ce qu'on récupère, conditions, quand il redevient possible) et mots courts sous « Round · Période · Intervalle » (« 10 s », « 15 min », « 6 h »). |
-| Faveur et fléau en jet libre | à faire | Dans « Options ». Les compteurs n'existent qu'en mode Compétence. À trancher : relancer toute la formule et garder le meilleur total (faveur) ou le pire (fléau), proposition de Claude ; ou réserver cela au D20. |
-| Dernier jet de l'onglet Combat | à faire | N'afficher que les jets du combat. Il manque l'information sur le jet : le serveur la noterait au lancer. Proposition : jets lancés pendant un combat, par ou pour un de ses participants, avec leurs dégâts et leurs oppositions ; pas les jets libres sans rapport, ni les présentations. |
 | PS temporaires | à faire | Ajouter des PS temporaires à un personnage. Règle maison validée par Antoine le 28 décembre 2026 : perdus en premier, jamais soignés, non cumulables (on garde le plus grand). Proposition : retirés à la main ou par un intervalle de repos ; barre d'une autre couleur sur la jauge et sous le pion. |
 | Affaiblir un adversaire | à faire | Baisser la force des attaques d'un PNJ en jeu. Proposition : réglage « Dégâts » sur le pion (normaux, −1 dé, moitié), visible du MJ seul, appliqué à ses jets et rappelé dans le journal du MJ ; la fiche du modèle ne change pas. |
 | Animation du tirage d'initiative | à faire | Comme les dés : les cartes se retournent au centre chez tous, puis rejoignent l'ordre du combat. Avec le dos et les faces des images du jeu de base ; suit la bascule « Animation des dés » (petits PC). |
@@ -58,8 +55,6 @@ Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne
 
 | Idée | Statut | Notes |
 |---|---|---|
-| Plein écran : ne rien manquer | à faire, prioritaire | Vérifié dans le code le 28 décembre 2026 : seul le bloc de la scène passe en plein écran ; la fenêtre des dés, les présentations et des aides au survol s'affichent derrière, donc invisibles, sans faire sortir du plein écran. Proposition : mettre toute la page en plein écran et masquer le reste autour de la scène ; tout ce qui s'affiche au centre devient visible. |
-| Objet sous un pion | à faire | Une arme de fortune ou un coffre sur la case d'un pion est caché par lui et difficile à cliquer. Proposition : quand un pion est dessus, l'objet devient une petite pastille dans le coin de la case, au-dessus du pion, cliquable et lisible au survol ; il reprend sa taille quand le pion s'en va. |
 | Statut libre sur un pion | à faire | « Perché », « caché derrière le bar »… : dans le menu 🌀, « ＋ Statut libre » avec un texte court (24 caractères) et un emoji au choix (📌 par défaut), affiché comme les autres marqueurs. |
 | GIF animés sur les pions | à faire | Ils sont fixes sur la carte. Les animer, avec un bouton pause dans le détail du pion, quand on le sélectionne (demande d'Antoine). Coûteux pour un petit PC : pause d'office sur ces machines (proposition de Claude). |
 | Rumeurs d'aventure | plus tard (choix d'Antoine du 10 décembre 2026) | 11 cartes de rumeurs du jeu, résumées dans `regles/rumeurs.md` (hors dépôt). Piste : les tirer au hasard ou les montrer comme une présentation. |

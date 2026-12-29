@@ -8,6 +8,7 @@ import { MenuScenes } from "./MenuScenes.tsx";
 import { BoutonReglages } from "./ReglagesScene.tsx";
 import { socket } from "./connexion.ts";
 import { preparerScene, useEtat } from "./etat.ts";
+import { usePleinEcran } from "./pleinEcran.ts";
 import { Affichage, PreparerIllustration } from "./Illustration.tsx";
 
 // ---------------------------------------------------------------------------
@@ -18,6 +19,7 @@ export function Scene({ estMj, moiId }: { estMj: boolean; moiId: number }) {
   const scenes = useEtat("scenes");
   const prepareeId = useEtat("scenePreparee");
   const reglagesOuverts = useEtat("reglagesOuverts");
+  const pleinEcran = usePleinEcran();
 
   // Le MJ peut ouvrir une autre scène pour la préparer ; les joueurs voient la scène montrée.
   const preparee =
@@ -59,7 +61,7 @@ export function Scene({ estMj, moiId }: { estMj: boolean; moiId: number }) {
   );
 
   return (
-    <div className="scene">
+    <div className={pleinEcran && affichee ? "scene en-plein-ecran" : "scene"}>
       {affichee === null ? (
         <>
           {estMj && <div className="barre barre-scene barre-scene-seule">{entete}</div>}

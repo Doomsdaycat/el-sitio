@@ -1,6 +1,9 @@
 // Journal des jets de dés, enregistré dans la base.
 
+import { idCombat, jetDuCombat } from "../shared/combat.ts";
 import { base } from "./base.ts";
+// (Import croisé avec combat.ts : la fonction ne sert qu'après le chargement.)
+import { lireCombat } from "./combat.ts";
 import type { EntreeJournal, IdEtat, Resultat } from "../shared/jets.ts";
 import type { Role } from "../shared/messages.ts";
 import type { Destinataire } from "../shared/presentations.ts";
@@ -25,12 +28,13 @@ interface LigneJet {
   pourNom: string | null;
   opposeA: number | null;
   ouverte: number;
+  combat: string | null;
 }
 
 const COLONNES = `id, auteur_id AS auteurId, auteur_nom AS auteurNom, auteur_role AS auteurRole,
   cree_le AS creeLe, libelle, secret, revele, resultat, force_de AS forceDe, etat,
   deja_force AS dejaForce, pour_id AS pourId, pour_nom AS pourNom,
-  oppose_a AS opposeA, ouverte`;
+  oppose_a AS opposeA, ouverte, combat`;
 
 /** Entrée complète, telle que le MJ la voit. */
 function versEntree(ligne: LigneJet): EntreeJournal {
@@ -51,6 +55,7 @@ function versEntree(ligne: LigneJet): EntreeJournal {
     dejaForce: ligne.dejaForce === 1,
     opposeA: ligne.opposeA,
     ouverte: ligne.ouverte === 1,
+    combat: ligne.combat,
   };
 }
 
@@ -90,12 +95,26 @@ export interface NouveauJet {
   ouverte?: boolean;
 }
 
+/** Combat en cours auquel ce jet appartient ; une relance ou une réponse suit le jet d'origine. */
+function combatDuJet(jet: NouveauJet): string | null {
+  const c = lireCombat(jet.partieId);
+  if (!c) return null;
+  const id = idCombat(c);
+  for (const origine of [jet.forceDe, jet.opposeA]) {
+    if (origine && trouverJet(jet.partieId, origine)?.combat === id) return id;
+  }
+  const r = jet.resultat;
+  const joueurId = jet.pourId ?? (jet.auteurRole === "joueur" ? jet.auteurId : null);
+  const pionId = r.type === "competence" ? (r.pionId ?? null) : null;
+  return jetDuCombat(c, { type: r.type === "competence" && r.voyage ? "voyage" : r.type, joueurId, pionId }) ? id : null;
+}
+
 export function enregistrerJet(jet: NouveauJet): EntreeJournal {
   const ligne = base
     .prepare(
       `INSERT INTO jet (partie_id, auteur_id, auteur_nom, auteur_role, cree_le, libelle, secret,
-         resultat, force_de, etat, pour_id, pour_nom, oppose_a, ouverte)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${COLONNES}`,
+         resultat, force_de, etat, pour_id, pour_nom, oppose_a, ouverte, combat)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${COLONNES}`,
     )
     .get(
       jet.partieId,
@@ -112,6 +131,7 @@ export function enregistrerJet(jet: NouveauJet): EntreeJournal {
       jet.pourNom ?? null,
       jet.opposeA ?? null,
       jet.ouverte ? 1 : 0,
+      combatDuJet(jet),
     ) as unknown as LigneJet;
   return versEntree(ligne);
 }

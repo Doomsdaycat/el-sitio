@@ -3,6 +3,7 @@
 
 import { lireVueRetenue, retenirVue } from "./vueScene.ts";
 import { useImageScene } from "./imageScene.ts";
+import { basculerPleinEcran, usePleinEcran } from "./pleinEcran.ts";
 import { lireMolette } from "./molette.ts";
 import { usePincement } from "./doigt.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -126,7 +127,7 @@ export function Affichage(props: {
   /** Gomme au doigt : trait touché, effacé au lever du doigt (pas si un deuxième doigt se pose). */
   const aGommer = useRef<string | null>(null);
   const calque = useRef<HTMLCanvasElement>(null);
-  const [pleinEcran, setPleinEcran] = useState(false);
+  const pleinEcran = usePleinEcran();
   const [vue, setVue] = useState<Vue>(VUE_ENTIERE);
   const glisse = useRef<{ x: number; y: number } | null>(null);
   // Version allégée à l'écran ; dessins et brouillard restent en pixels de l'image d'origine.
@@ -150,15 +151,13 @@ export function Affichage(props: {
   const [erreur, setErreur] = useState<string | null>(null);
   const outilBrouillard = estMj && brouillardActif && outil === "brouillard";
 
-  // Suit l'entrée et la sortie du plein écran (bouton, ou touche Échap).
+  // Entrée ou sortie du plein écran : la taille du cadre change, on repart de l'image entière.
+  const pleinEcranAvant = useRef(pleinEcran);
   useEffect(() => {
-    const suivre = () => {
-      setPleinEcran(document.fullscreenElement === cadre.current);
-      setVue(VUE_ENTIERE); // la taille du cadre change : on repart de l'image entière
-    };
-    document.addEventListener("fullscreenchange", suivre);
-    return () => document.removeEventListener("fullscreenchange", suivre);
-  }, []);
+    if (pleinEcranAvant.current === pleinEcran) return;
+    pleinEcranAvant.current = pleinEcran;
+    setVue(VUE_ENTIERE);
+  }, [pleinEcran]);
 
   // Nouvelle image : on revient à l'image entière.
   // Vue retenue par le navigateur pour cette scène (zoom et décalage en part du cadre), reprise
@@ -408,10 +407,7 @@ export function Affichage(props: {
             <button
               type="button"
               className="secondaire"
-              onClick={() => {
-                if (document.fullscreenElement) void document.exitFullscreen();
-                else void cadre.current?.requestFullscreen();
-              }}
+              onClick={basculerPleinEcran}
             >
               {pleinEcran ? "⛶ Quitter le plein écran" : "⛶ Plein écran"}
             </button>

@@ -194,7 +194,7 @@ export interface MessagesClient {
     reponse: (r: Reponse) => void,
   ) => void;
   "jet:libre": (
-    demande: { libelle: string; formule: string; secret: boolean; pourId?: number | null },
+    demande: { libelle: string; formule: string; secret: boolean; pourId?: number | null; faveurs?: number; fleaux?: number },
     reponse: (r: Reponse) => void,
   ) => void;
   /** Forcer la chance sur un de ses jets ratés, en choisissant un état. */

@@ -18,6 +18,14 @@ export const tirageSur: Tirage = (faces) => randomInt(1, faces + 1);
 
 export class ErreurJet extends Error {}
 
+function verifierBonus(faveurs: number, fleaux: number): void {
+  for (const n of [faveurs, fleaux]) {
+    if (!Number.isInteger(n) || n < 0 || n > BONUS_MAX) {
+      throw new ErreurJet(`Faveurs et fléaux : de 0 à ${BONUS_MAX}.`);
+    }
+  }
+}
+
 /**
  * Jet de compétence ou de caractéristique.
  * - On lance 1D20, plus 1D20 par faveur ou fléau restant après compensation.
@@ -33,11 +41,7 @@ export function jetCompetence(
   if (!Number.isInteger(valeur) || valeur < VALEUR_MIN || valeur > VALEUR_MAX) {
     throw new ErreurJet(`La valeur doit être un nombre entier de ${VALEUR_MIN} à ${VALEUR_MAX}.`);
   }
-  for (const n of [faveurs, fleaux]) {
-    if (!Number.isInteger(n) || n < 0 || n > BONUS_MAX) {
-      throw new ErreurJet(`Faveurs et fléaux : de 0 à ${BONUS_MAX}.`);
-    }
-  }
+  verifierBonus(faveurs, fleaux);
 
   // Chaque faveur annule un fléau, et inversement.
   const net = faveurs - fleaux;
@@ -75,8 +79,20 @@ const FIXE_MAX = 100;
  * Jet libre : « 2D6+3 », « 1D8+1D4 », « 1d10-1 », « D3 »…
  * La formule renvoyée écrit toujours le nombre de dés : « D4 » devient « 1D4 ».
  * Un D3 est un D6 divisé par deux, arrondi au supérieur (règle du livre).
+ * Faveur : la formule est lancée deux fois et on garde le plus grand total ; fléau : le plus petit.
  */
-export function jetLibre(formuleBrute: string, tirage: Tirage = tirageSur): ResultatLibre {
+export function jetLibre(formuleBrute: string, tirage: Tirage = tirageSur, bonus: { faveurs: number; fleaux: number } = { faveurs: 0, fleaux: 0 }): ResultatLibre {
+  const { faveurs, fleaux } = bonus;
+  verifierBonus(faveurs, fleaux);
+  // Chaque faveur annule un fléau ; la formule entière est relancée une fois par bonus restant.
+  const net = faveurs - fleaux;
+  const essais = Array.from({ length: 1 + Math.abs(net) }, () => lancerFormule(formuleBrute, tirage));
+  const garde = essais.reduce((a, b) => ((net > 0 ? b.total > a.total : b.total < a.total) ? b : a));
+  if (faveurs === 0 && fleaux === 0) return garde;
+  return { ...garde, faveurs, fleaux, ecartes: essais.filter((e) => e !== garde).map(({ termes, total }) => ({ termes, total })) };
+}
+
+function lancerFormule(formuleBrute: string, tirage: Tirage): ResultatLibre {
   if (typeof formuleBrute !== "string") throw new ErreurJet("Formule manquante.");
   const formule = formuleBrute.replace(/\s+/g, "").toUpperCase();
   if (formule === "") throw new ErreurJet("Écris une formule, par exemple 2D6+3.");

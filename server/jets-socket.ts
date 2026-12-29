@@ -438,7 +438,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       if (refus) return { ok: false, erreur: refus };
       const pour = lirePour(d?.pourId);
       if (typeof pour === "string") return { ok: false, erreur: pour };
-      const resultat = jetLibre(d?.formule);
+      const resultat = jetLibre(d?.formule, undefined, { faveurs: Number(d?.faveurs ?? 0), fleaux: Number(d?.fleaux ?? 0) });
       enregistrerEtDiffuser(d?.libelle, d?.secret === true, resultat, pour);
       return { ok: true };
     }),
