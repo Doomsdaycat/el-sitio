@@ -9,6 +9,7 @@ import {
   aDesPv,
   CATEGORIES_PNJ,
   fichePnjVide,
+  ILLUSTRATION_MAX,
   NOM_PNJ_MAX,
   TAILLES_PNJ,
   toutesEtiquettes,
@@ -28,7 +29,9 @@ import { avecEtiquettes, FiltresEtiquettes, SaisieEtiquettes } from "./Etiquette
 import { initiales } from "./CarteDessins.tsx";
 import { jeton, socket } from "./connexion.ts";
 import { editerPnj, recadrer, useEtat } from "./etat.ts";
-import { ImageCadree, VignettePortrait } from "./ImageCadree.tsx";
+import { GrillePortraits } from "./GrillePortraits.tsx";
+import { IllustrationsPnj } from "./IllustrationsPnj.tsx";
+import { ImageCadree } from "./ImageCadree.tsx";
 import { ZoneTexte } from "./ZoneTexte.tsx";
 
 /**
@@ -79,10 +82,11 @@ function lireCompetences(texte: string): SaisiePnj["competences"] | string {
   return liste;
 }
 
-async function deposerPortrait(fichier: File): Promise<Reponse> {
+/** Dépose un portrait ; `lot` : image d'un dossier, pas rangée en double si elle y est déjà. */
+export async function deposerPortrait(fichier: File, lot = false): Promise<Reponse> {
   if (fichier.size > AVATAR_TAILLE_MAX) return { ok: false, erreur: `Image trop lourde : ${AVATAR_TAILLE_MAX / 1024 / 1024} Mo au plus.` };
   try {
-    const r = await fetch("/api/portraits", {
+    const r = await fetch(lot ? "/api/portraits?lot=1" : "/api/portraits", {
       method: "POST",
       headers: { "X-Brumeland-Jeton": jeton ?? "", "X-Nom-Fichier": encodeURIComponent(fichier.name) },
       body: fichier,
@@ -111,6 +115,8 @@ interface Brouillon {
   attaques: string;
   notes: string;
   etiquettes: string[];
+  illustration?: string;
+  cadrageIllustration?: SaisiePnj["cadrageIllustration"];
 }
 
 function versBrouillon(f: SaisiePnj): Brouillon {
@@ -165,7 +171,6 @@ function versSaisie(b: Brouillon): SaisiePnj | string {
  * déposer un nouveau (aussi dans l'onglet PNJ, au clic sur le médaillon).
  */
 export function ChoixPortrait(props: { valeur: string | null; changer: (image: string | null) => void; surErreur: (e: string) => void }) {
-  const portraits = useEtat("portraits");
   const [envoi, setEnvoi] = useState(false);
   const choixFichier = useRef<HTMLInputElement>(null);
   async function ajouter(f: File) {
@@ -180,29 +185,7 @@ export function ChoixPortrait(props: { valeur: string | null; changer: (image: s
   }
   return (
     <>
-      <div className="vignettes-pion defile">
-        <button
-          type="button"
-          className={props.valeur === null ? "vignette-pion sans actif" : "vignette-pion sans"}
-          title="Sans portrait (pastille de couleur)"
-          onClick={() => props.changer(null)}
-        >
-          <span style={{ background: COULEUR_PNJ }} />
-        </button>
-        {portraits.map((i) => (
-          <VignettePortrait key={i.id} id={i.id} nom={i.nom} actif={props.valeur === i.id} choisir={() => props.changer(i.id)} />
-        ))}
-        <button
-          type="button"
-          className="vignette-pion ajouter"
-          title={`Ajouter un portrait (${FORMATS_IMAGE}, ${AVATAR_TAILLE_MAX / 1024 / 1024} Mo au plus)`}
-          aria-label="Ajouter un portrait"
-          disabled={envoi}
-          onClick={() => choixFichier.current?.click()}
-        >
-          {envoi ? "…" : "＋"}
-        </button>
-      </div>
+      <GrillePortraits valeur={props.valeur} couleur={COULEUR_PNJ} choisir={props.changer} envoi={envoi} ajouter={() => choixFichier.current?.click()} />
       {props.valeur && (
         <button type="button" className="lien petit recadrer-portrait" onClick={() => recadrer(props.valeur)}>
           ✂️ Recadrer ce portrait
@@ -347,6 +330,16 @@ function EditeurPnj(props: { id: string | null; depart: SaisiePnj; surFin: (id: 
       <div className="bloc-pnj">
         <span className="discret petit">Portrait (repris par ses pions)</span>
         <ChoixPortrait valeur={b.image} changer={(image) => maj({ image })} surErreur={setErreur} />
+        <label className="illustration-attendue">
+          <span className="discret petit">Illustration attendue</span>
+          <input
+            value={b.illustration ?? ""}
+            maxLength={ILLUSTRATION_MAX}
+            placeholder="nom du fichier (facultatif)"
+            title="Sans portrait, la fiche prend l'image de ce nom dès que tu la déposes"
+            onChange={(e) => maj({ illustration: e.target.value, cadrageIllustration: undefined })}
+          />
+        </label>
       </div>
 
       <Champ libelle="Compétences (nom et niveau, séparés par des virgules ; une compétence non notée vaut 5)" large>
@@ -481,6 +474,7 @@ export function GestionPnj() {
   const pnj = useEtat("pnj");
   const edite = useEtat("pnjEdite");
   const [nouveau, setNouveau] = useState<CategoriePnj | null>(null);
+  const [illustrations, setIllustrations] = useState(false);
   const [recherche, setRecherche] = useState("");
   const [filtresEtiquettes, setFiltresEtiquettes] = useState<string[]>([]);
   const [message, setMessage] = useState<{ ok: boolean; texte: string } | null>(null);
@@ -568,6 +562,11 @@ export function GestionPnj() {
         <button type="button" className="secondaire" onClick={() => fichier.current?.click()}>
           📥 Importer un bestiaire
         </button>
+        {pnj.length > 0 && (
+          <button type="button" className={illustrations ? "secondaire actif" : "secondaire"} aria-expanded={illustrations} onClick={() => setIllustrations((o) => !o)}>
+            🖼️ Illustrations
+          </button>
+        )}
         <input
           ref={fichier}
           type="file"
@@ -581,6 +580,8 @@ export function GestionPnj() {
         />
       </div>
       {message && <p className={message.ok ? "discret petit" : "erreur"}>{message.texte}</p>}
+
+      {illustrations && <IllustrationsPnj />}
 
       {nouveau && (
         <div className="encadre accent">

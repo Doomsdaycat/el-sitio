@@ -5,10 +5,10 @@ Idées d'évolution, rangées par thème. Claude lit ce fichier au début de cha
 
 Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontairement). Une idée terminée est retirée du fichier (elle reste notée dans CLAUDE.md et l'historique git).
 
-## Ordre proposé (28 décembre 2026, proposition de Claude après les premiers tests avec des joueurs ; lot 2 présenté le 29 décembre, attendre le feu vert d'Antoine)
+## Ordre proposé (28 décembre 2026, proposition de Claude après les premiers tests avec des joueurs ; lot 2 : étapes 2.1 et 2.2 faites le 29 décembre, l'étape 2.3 attend le feu vert d'Antoine)
 
 1. **Gênes vues en jeu** : fait le 29 décembre 2026 (voir CLAUDE.md) ; reste à vérifier l'allègement des images sur le petit PC.
-2. **Images du jeu de base** : portraits des PNJ, cartes d'initiative, icônes.
+2. **Images du jeu de base** : portraits des PNJ (2.1) et plans (2.2) faits le 29 décembre 2026 (voir CLAUDE.md) ; reste 2.3, les icônes, après un essai d'Antoine. Cartes d'initiative : passées au lot 3.
 3. **Combat** : statut libre, PS temporaires, affaiblir un adversaire, animation du tirage d'initiative.
 4. **Fiche et accueil** : onglets cachés, export de la fiche.
 5. Ensuite : armes improvisées, création de personnage, GIF animés sur les pions. Notes de séance par un bot Discord : projet à part, mis de côté.
@@ -20,7 +20,7 @@ Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne
 | Idée | Statut | Notes |
 |---|---|---|
 | Notes de séance par un bot Discord | plus tard (cadrage à finir par Antoine) | Piste « en direct » étudiée le 10 décembre : bot Discord maison (son de chaque joueur), Whisper en continu sur le PC, API Claude (compte Console à part de Claude Pro, moins de 1 $ par séance) pour les notes à la fin et un résumé en cours de partie ; risque à vérifier d'abord : chiffrement des salons vocaux de Discord pour les bots. Journal général et journal par joueur, consigne personnalisable. Étude du 10 décembre 2026 : joueurs d'accord ; carte graphique GTX 1650 Ti (4 Go), suffisante pour Whisper. V1 recommandée : Craig enregistre (une piste par joueur), un script transcrit sur le PC (faster-whisper) en un fichier minuté « [hh:mm:ss] Nom : … », puis Antoine le dépose dans un projet Claude Pro avec sa consigne (pas d'API). Dossier à part `~/workspace/notes-seance`. Bonus : y joindre le journal des jets de Brumeland. |
-| Images du module Dragonbane (jeu de base) | à faire | 572 images déposées par Antoine dans `regles/assets_dragonbane_2` (28 décembre 2026) : usage personnel, **jamais dans le dépôt**, qui est public ; elles entrent dans l'outil par un import du MJ, comme les armes et les sorts. Contenu : environ 100 illustrations de personnages et monstres et autant de jetons ronds, 28 cartes, 20 cartes d'initiative, 40 trésors, 18 armes de fortune, 11 rumeurs, icônes (équipement, trésors, professions, familles). Textes des cartes et des plans en anglais : garder nos cartes en français, ne prendre que les dessins. Proposition : 1. portraits rattachés aux fiches de PNJ ; 2. dos et face des cartes d'initiative pour l'animation du tirage ; 3. plans de batailles dans la bibliothèque, à la demande ; 4. icônes d'équipement et de trésors. |
+| Images du module Dragonbane (jeu de base) | en cours | 572 images déposées par Antoine dans `regles/assets_dragonbane_2` (28 décembre 2026) : usage personnel, **jamais dans le dépôt**, qui est public ; elles entrent dans l'outil par un import du MJ, comme les armes et les sorts. Contenu : environ 100 illustrations de personnages et monstres et autant de jetons ronds, 28 cartes, 20 cartes d'initiative, 40 trésors, 18 armes de fortune, 11 rumeurs, icônes (équipement, trésors, professions, familles). Textes des cartes et des plans en anglais : garder nos cartes en français, ne prendre que les dessins. Fait : portraits des PNJ, dépôt des plans par dossier. Reste : 1. icônes d'équipement et de trésors (étape 2.3) ; 2. cartes d'initiative pour l'animation du tirage (lot 3 : le dos se reprend, les faces sont à redessiner en français). |
 | Fiches d'aide (repos, survie…) pour Notion | à faire | Hors de l'outil. Claude les rédige en markdown, Antoine les colle dans Notion. |
 
 ## Tester et accueillir
@@ -64,7 +64,6 @@ Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne
 
 | Idée | Statut | Notes |
 |---|---|---|
-| Illustrations liées aux PNJ | à faire | Demande d'Antoine : le MJ importe la table des PNJ à la main ; chaque fiche y porte le lien vers son illustration (nom du fichier) et prend la bonne image si elle est disponible, sinon elle reste sans portrait. Proposition de Claude : le lien reste sur la fiche, pour que l'image se pose aussi si elle est déposée plus tard ; un portrait choisi à la main n'est jamais remplacé ; Claude prépare la correspondance avec les images du jeu de base (« goblin » → Gobelin), à relire par Antoine. |
 | Bustes illustrés pour PNJ et joueurs | à faire | Générés avec un outil externe (Claude ne génère pas d'images), puis déposés comme avatars. |
 | Lecteur de musique synchronisé | plus tard | Antoine utilise Kenku FM pour l'instant. |
 | Présentation d'un PNJ, V2 | plus tard | La V1 est faite (8 décembre). Idées gardées, pas de V2 pour l'instant (choix d'Antoine) : son de présentation (avec le lecteur de musique), illustration à part du portrait (buste, en pied), phrase d'accroche préparée sur la fiche. |

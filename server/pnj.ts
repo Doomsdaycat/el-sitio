@@ -4,7 +4,7 @@
 
 import { randomBytes, randomInt } from "node:crypto";
 import type { Reponse } from "../shared/messages.ts";
-import { ajouterEtiquette, ErreurPnj, ETIQUETTE_MODELE, ficheDuPion, fichePnjVide, lireFichePnj, PNJ_MAX, type FichePnj } from "../shared/pnj.ts";
+import { cleIllustration, lireLiensIllustrations, ajouterEtiquette, ErreurPnj, ETIQUETTE_MODELE, ficheDuPion, fichePnjVide, lireFichePnj, PNJ_MAX, type FichePnj } from "../shared/pnj.ts";
 import { ligneDuDe, type CleTable } from "../shared/tables.ts";
 import { base } from "./base.ts";
 import { salleMj } from "./salles.ts";
@@ -13,6 +13,7 @@ import { lireUneTable } from "./tables.ts";
 // (Import croisé avec scenes.ts : les fonctions ne servent qu'après le chargement.)
 import { diffuserScenes } from "./scenes.ts";
 import { diffuserCombat, rattacherDansCombat } from "./combat.ts";
+import { lireCadrages } from "./cadrages.ts";
 
 /** Fiche telle qu'elle est rangée dans la base (« etiquettes » ajouté après coup : peut manquer). */
 type Enregistree = Omit<FichePnj, "id" | "etiquettes"> & { etiquettes?: string[] };
@@ -85,6 +86,44 @@ export function envoyerPnjPartie(socket: SocketBrumeland, partieId: number): voi
   if (socket.data.participant.role === "mj") socket.emit("pnj:partie", pnjDeLaPartie(partieId));
 }
 
+/**
+ * Donne leur illustration aux fiches sans portrait dont l'image attendue est déposée : seulement les
+ * fiches nommées par `ids`, ou celles qui attendent l'image `cle` (elle vient d'arriver). Leurs pions
+ * sans image la prennent aussi. Un portrait déjà choisi n'est jamais remplacé.
+ */
+export function relierIllustrations(io: Io, cible: { ids: Set<string> } | { cle: string }): void {
+  const attendent = listerPnj().filter(
+    (f) => f.illustration && f.image === null && ("ids" in cible ? cible.ids.has(f.id) : cleIllustration(f.illustration) === cible.cle),
+  );
+  if (attendent.length === 0) return;
+  const portraits = base.prepare("SELECT id, nom, cadrage FROM image WHERE avatar = 2 ORDER BY cree_le, id").all() as {
+    id: string;
+    nom: string;
+    cadrage: string | null;
+  }[];
+  const parCle = new Map(portraits.map((p) => [cleIllustration(p.nom), p]));
+  const parties = new Set<number>();
+  let relie = false;
+  let recadre = false;
+  for (const { id, ...fiche } of attendent) {
+    const portrait = parCle.get(cleIllustration(fiche.illustration!));
+    if (!portrait) continue;
+    relie = true;
+    ecrire(id, { ...fiche, image: portrait.id });
+    if (portrait.cadrage === null && fiche.cadrageIllustration) {
+      portrait.cadrage = JSON.stringify(fiche.cadrageIllustration);
+      base.prepare("UPDATE image SET cadrage = ? WHERE id = ?").run(portrait.cadrage, portrait.id);
+      recadre = true;
+    }
+    for (const p of base.prepare("SELECT DISTINCT partie_id AS id FROM pion WHERE pnj_id = ? AND image IS NULL").all(id) as { id: number }[]) parties.add(p.id);
+    base.prepare("UPDATE pion SET image = ? WHERE pnj_id = ? AND image IS NULL").run(portrait.id, id);
+  }
+  if (!relie) return;
+  if (recadre) io.emit("cadrages", lireCadrages());
+  diffuserPnj(io);
+  for (const id of parties) diffuserScenes(io, id);
+}
+
 /** Tables de « PNJ au hasard », dans l'ordre où on les lance. */
 const TABLES_PNJ: CleTable[] = ["pnj-attitude", "pnj-famille", "pnj-motivation", "pnj-profession", "pnj-trait", "pnj-nom"];
 
@@ -122,7 +161,8 @@ export function brancherPnj(io: Io, socket: SocketBrumeland, partieId: number): 
         verifierPlace(1);
         id = nouvelId();
       }
-      const avant = lirePnj(id)?.image;
+      const ancienne = lirePnj(id);
+      const avant = ancienne?.image;
       ecrire(id, fiche);
       diffuserPnj(io);
       // Nouveau portrait : les pions qui avaient l'ancien (ou aucun) le prennent ; ceux qui ont
@@ -134,6 +174,8 @@ export function brancherPnj(io: Io, socket: SocketBrumeland, partieId: number): 
         base.prepare("UPDATE pion SET image = ? WHERE pnj_id = ? AND image IS ?").run(fiche.image, id, avant);
         for (const p of parties) diffuserScenes(io, p.id);
       }
+      // Autre illustration notée : prise tout de suite si elle est déjà déposée.
+      if (fiche.illustration && fiche.illustration !== ancienne?.illustration) relierIllustrations(io, { ids: new Set([id]) });
       return { ok: true, id };
     }),
   );
@@ -250,7 +292,8 @@ export function brancherPnj(io: Io, socket: SocketBrumeland, partieId: number): 
           // Un portrait et des étiquettes déjà choisis sont gardés si le fichier n'en a pas ; une
           // fiche importée est un modèle (étiquette « modèle » d'office).
           const etiquettes = f.etiquettes.length > 0 ? f.etiquettes : (existant?.etiquettes ?? []);
-          ecrire(id, { ...f, image: f.image ?? existant?.image ?? null, etiquettes: ajouterEtiquette(etiquettes, ETIQUETTE_MODELE) });
+          const lien = f.illustration ? {} : { illustration: existant?.illustration, cadrageIllustration: existant?.cadrageIllustration };
+          ecrire(id, { ...f, ...lien, image: f.image ?? existant?.image ?? null, etiquettes: ajouterEtiquette(etiquettes, ETIQUETTE_MODELE) });
           ids.push(id);
         }
         base.exec("COMMIT");
@@ -259,6 +302,34 @@ export function brancherPnj(io: Io, socket: SocketBrumeland, partieId: number): 
         throw e;
       }
       diffuserPnj(io);
+      relierIllustrations(io, { ids: new Set(ids) });
+      return { ok: true, ids };
+    }),
+  );
+
+  // Table des illustrations : note sur chaque fiche nommée le fichier de son image, sans rien
+  // changer d'autre. Les noms sans fiche sont ignorés.
+  socket.on(
+    "mj:pnj:illustrations",
+    proteger((d: { contenu: string }) => {
+      const liens = new Map(lireLiensIllustrations(d?.contenu).map((l) => [cleIllustration(l.nom), l]));
+      const ids: string[] = [];
+      base.exec("BEGIN");
+      try {
+        for (const { id, ...fiche } of listerPnj()) {
+          const lien = liens.get(cleIllustration(fiche.nom));
+          if (!lien) continue;
+          ecrire(id, { ...fiche, illustration: lien.illustration, cadrageIllustration: lien.cadrageIllustration });
+          ids.push(id);
+        }
+        base.exec("COMMIT");
+      } catch (e) {
+        base.exec("ROLLBACK");
+        throw e;
+      }
+      if (ids.length === 0) throw new ErreurPnj("Aucun de tes PNJ ne porte un nom de cette table : importe d'abord le bestiaire.");
+      diffuserPnj(io);
+      relierIllustrations(io, { ids: new Set(ids) });
       return { ok: true, ids };
     }),
   );

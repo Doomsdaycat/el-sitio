@@ -4,17 +4,18 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { toutesEtiquettes } from "../../shared/pnj.ts";
 import { avecEtiquettes, FiltresEtiquettes, SaisieEtiquettes } from "./Etiquettes.tsx";
+import { DossierImages } from "./DossierImages.tsx";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import type { Reponse } from "../../shared/messages.ts";
 import { FORMATS_IMAGE, IMAGE_NOM_MAX, IMAGE_TAILLE_MAX, urlImage, type ImageBibliotheque } from "../../shared/scenes.ts";
 import { jeton, socket } from "./connexion.ts";
 import { fermerGestion, ouvrirPresentation, useEtat } from "./etat.ts";
 
-function mega(octets: number): string {
+export function mega(octets: number): string {
   return `${(octets / 1024 / 1024).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`;
 }
 
-function deposer(fichier: File, progression: (pourcent: number) => void): Promise<Reponse> {
+export function deposer(fichier: File, progression: (pourcent: number) => void): Promise<Reponse> {
   return new Promise((resoudre) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/api/images");
@@ -211,6 +212,7 @@ export function Bibliotheque(props: { surNouvelleScene: (b: { imageId: string; n
           }}
         />
       </div>
+      <DossierImages etiquettesConnues={etiquettesConnues} />
       {envois.map((e) => (
         <div key={e.nom} className="envoi">
           <span>{e.nom}</span>

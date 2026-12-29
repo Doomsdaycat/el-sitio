@@ -10,6 +10,7 @@
 // - Taille : Grande bloque 4 m × 4 m (2 × 2 cases), Énorme 8 m × 8 m (4 × 4 cases).
 // - Une compétence qu'un PNJ n'a pas notée vaut 5.
 
+import { ErreurCadrage, lireCadrage, type Cadrage } from "./cadrage.ts";
 import { lireTable, ErreurTable, type LigneTable } from "./tables.ts";
 
 export type CategoriePnj = "suppot" | "champion" | "protagoniste" | "monstre";
@@ -65,6 +66,13 @@ export interface FichePnj {
   categorie: CategoriePnj;
   /** Portrait (image de genre « portrait »), repris par ses pions. */
   image: string | null;
+  /**
+   * Illustration attendue : nom de son fichier, sans extension (« goblin »). La fiche sans portrait
+   * prend l'image de ce nom dès qu'elle est déposée ; un portrait déjà choisi n'est jamais remplacé.
+   */
+  illustration?: string;
+  /** Cadrage à donner à cette illustration si elle n'en a pas encore (visage des images en pied). */
+  cadrageIllustration?: Cadrage;
   /** PS maximum : chaque pion placé en a autant. */
   ps: number;
   /** PV (champions). */
@@ -105,6 +113,7 @@ export const ESQUIVE_MONSTRE = 15;
 /** Nombre de pions placés d'un coup. */
 export const PLACER_MAX = 12;
 export const FEROCITE_MAX = 5;
+export const ILLUSTRATION_MAX = 60;
 
 export class ErreurPnj extends Error {}
 
@@ -171,6 +180,55 @@ function lireAttaques(brut: unknown): LigneTable[] {
   }
 }
 
+/** Nom d'illustration ou de fichier ramené à l'essentiel : sans extension, casse, accents ni signes. */
+export function cleIllustration(nom: string): string {
+  return nom
+    .replace(/\.(webp|png|jpe?g|gif)$/i, "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function lireIllustration(d: Record<string, unknown>): Pick<FichePnj, "illustration" | "cadrageIllustration"> {
+  const illustration = ligne(d.illustration, ILLUSTRATION_MAX);
+  if (cleIllustration(illustration) === "") return {};
+  if (d.cadrageIllustration === undefined || d.cadrageIllustration === null) return { illustration };
+  try {
+    return { illustration, cadrageIllustration: lireCadrage(d.cadrageIllustration) };
+  } catch (e) {
+    if (e instanceof ErreurCadrage) throw new ErreurPnj(`Illustration « ${illustration} » : cadrage illisible.`);
+    throw e;
+  }
+}
+
+/** Table des illustrations (JSON) : à quel PNJ (par son nom) va quelle image (par son fichier). */
+export interface LienIllustration {
+  nom: string;
+  illustration: string;
+  cadrageIllustration?: Cadrage;
+}
+
+export function lireLiensIllustrations(contenu: unknown): LienIllustration[] {
+  if (typeof contenu !== "string" || contenu.length > 1_000_000) throw new ErreurPnj("Fichier illisible ou trop gros.");
+  let donnees: unknown;
+  try {
+    donnees = JSON.parse(contenu);
+  } catch {
+    throw new ErreurPnj("Ce fichier n'est pas une table d'illustrations (JSON attendu).");
+  }
+  const liste = Array.isArray(donnees) ? donnees : (donnees as { illustrations?: unknown } | null)?.illustrations;
+  if (!Array.isArray(liste) || liste.length === 0) throw new ErreurPnj("Aucune illustration dans ce fichier.");
+  return liste.map((brut, i) => {
+    const d = (brut ?? {}) as Record<string, unknown>;
+    const nom = ligne(d.nom, NOM_PNJ_MAX);
+    const lien = lireIllustration({ illustration: d.illustration, cadrageIllustration: d.cadrage });
+    if (nom === "" || !lien.illustration) throw new ErreurPnj(`Ligne ${i + 1} : il faut le nom du PNJ et celui de l'image.`);
+    return { nom, ...lien, illustration: lien.illustration };
+  });
+}
+
 /**
  * Vérifie et nettoie une fiche venue de l'interface ou d'un fichier importé. Les champs qui ne
  * servent pas à sa catégorie sont vidés (PV hors champion, attaques hors monstre…).
@@ -202,6 +260,7 @@ export function lireFichePnj(brut: unknown): Omit<FichePnj, "id"> {
       nom,
       categorie,
       image: typeof d.image === "string" && /^[0-9a-f]{32}$/.test(d.image) ? d.image : null,
+      ...lireIllustration(d),
       ps: entier(d.ps, "PS", 1, 999),
       pv: aDesPv(categorie) && d.pv !== null && d.pv !== undefined && d.pv !== "" ? entier(d.pv, "PV", 0, 999) : null,
       armure: d.armure === undefined || d.armure === null || d.armure === "" ? 0 : entier(d.armure, "Armure", 0, 20),

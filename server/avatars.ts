@@ -15,6 +15,8 @@ import { diffuserFiche, peutGererFiche } from "./fiches-socket.ts";
 import { enregistrerFiche, lireFiche } from "./fiches.ts";
 import { nomDepuisFichier, reconnaitreImage } from "./images-format.ts";
 import { diffuserImages, GENRE_PORTRAIT } from "./images.ts";
+import { relierIllustrations } from "./pnj.ts";
+import { cleIllustration } from "../shared/pnj.ts";
 import { diffuserScenes } from "./scenes.ts";
 import { participantParJeton } from "./partie.ts";
 import { mettreALaCorbeille } from "./sauvegardes.ts";
@@ -133,15 +135,29 @@ export function brancherRoutesAvatars(app: Express, io: Io): void {
       } catch {
         // Nom illisible : on garde « Image ».
       }
+      const nom = nomDepuisFichier(nomFichier);
+      const cle = cleIllustration(nom);
+      // Dossier d'illustrations déposé une nouvelle fois : la même image n'est pas rangée en double.
+      if (req.query.lot === "1") {
+        const deja = (
+          base.prepare("SELECT id, nom FROM image WHERE avatar = ? AND taille = ?").all(GENRE_PORTRAIT, octets.length) as { id: string; nom: string }[]
+        ).find((i) => cleIllustration(i.nom) === cle);
+        if (deja) {
+          relierIllustrations(io, { cle });
+          res.json({ ok: true, id: deja.id });
+          return;
+        }
+      }
       const id = randomBytes(16).toString("hex");
       const fichier = `${id}.${format.extension}`;
       writeFileSync(join(DOSSIER_MEDIAS, fichier), octets);
       base
         .prepare("INSERT INTO image (id, nom, fichier, type, taille, cree_le, avatar) VALUES (?, ?, ?, ?, ?, ?, ?)")
-        .run(id, nomDepuisFichier(nomFichier), fichier, format.type, octets.length, new Date().toISOString(), GENRE_PORTRAIT);
+        .run(id, nom, fichier, format.type, octets.length, new Date().toISOString(), GENRE_PORTRAIT);
       const pion = res.locals.pion as string | null;
       const partieId = res.locals.partieId as number;
       if (pion !== null) base.prepare("UPDATE pion SET image = ? WHERE id = ? AND partie_id = ?").run(id, pion, partieId);
+      relierIllustrations(io, { cle });
       diffuserImages(io);
       if (pion !== null) diffuserScenes(io, partieId);
       res.json({ ok: true, id });

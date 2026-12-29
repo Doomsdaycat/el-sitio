@@ -431,6 +431,8 @@ export interface MessagesClient {
   "mj:pnj:auHasard": (d: Record<string, never>, reponse: (r: Reponse) => void) => void;
   /** Importe un bestiaire (JSON : liste de fiches) ; une fiche du même nom est remplacée. */
   "mj:pnj:importer": (d: { contenu: string }, reponse: (r: Reponse) => void) => void;
+  /** Table des illustrations (JSON) : rattache à chaque PNJ nommé le nom de son image. */
+  "mj:pnj:illustrations": (d: { contenu: string }, reponse: (r: Reponse) => void) => void;
   /** Place des pions d'un PNJ de la bibliothèque dans une scène immersive (numérotés s'ils sont plusieurs). */
   "mj:pnj:placer": (
     d: { sceneId: string; pnjId: string; nombre: number; cache?: boolean; col: number; lig: number },

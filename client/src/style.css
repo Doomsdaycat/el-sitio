@@ -2626,6 +2626,30 @@ textarea {
   background: var(--fond);
 }
 
+.dossier-images {
+  display: grid;
+  gap: var(--esp-4);
+  margin-bottom: var(--esp-5);
+}
+
+.dossier-images p,
+.depot-dossier {
+  margin: 0 0 var(--esp-3);
+}
+
+.choix-dossier,
+.actions-dossier,
+.cases-dossier {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+.cases-dossier input {
+  width: 6rem;
+}
+
 .envoi {
   display: flex;
   align-items: center;
@@ -4732,6 +4756,26 @@ button.marqueur.actif {
 
 .choix-image-pion p {
   margin: 0;
+}
+
+.illustration-attendue {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-4);
+}
+
+.illustrations-pnj {
+  display: grid;
+  gap: var(--esp-4);
+  margin-bottom: var(--esp-5);
+}
+
+.illustrations-pnj p {
+  margin: 0;
+}
+
+.illustrations-pnj .barre-pnj {
+  align-items: center;
 }
 
 .vignettes-pion {

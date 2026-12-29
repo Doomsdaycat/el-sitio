@@ -11,6 +11,7 @@ import { FORMATS_IMAGE, urlImage } from "../../shared/scenes.ts";
 import { AVATAR_TAILLE_MAX, estFeminin } from "../../shared/fiche.ts";
 import { jeton, socket } from "./connexion.ts";
 import { ouvrirFichePion, recadrer, useEtat } from "./etat.ts";
+import { GrillePortraits } from "./GrillePortraits.tsx";
 import { ImageCadree, VignettePortrait } from "./ImageCadree.tsx";
 
 /** Ce qui est déplié sous les boutons d'un pion. */
@@ -238,29 +239,7 @@ export function DetailActionsPion({ pion: p, extension, repondre }: { pion: Pion
   return (
     <div className="choix-image-pion">
       <p className="discret petit">Portrait de « {p.nom} » (les portraits sont à part de la bibliothèque des cartes) :</p>
-      <div className="vignettes-pion defile">
-        <button
-          type="button"
-          className={p.image === null ? "vignette-pion sans actif" : "vignette-pion sans"}
-          title="Sans portrait (pastille de couleur)"
-          onClick={() => modifierPion(p.id, { image: null }, repondre)}
-        >
-          <span style={{ background: p.couleur }} />
-        </button>
-        {portraits.map((i) => (
-          <VignettePortrait key={i.id} id={i.id} nom={i.nom} actif={p.image === i.id} choisir={() => modifierPion(p.id, { image: i.id }, repondre)} />
-        ))}
-        <button
-          type="button"
-          className="vignette-pion ajouter"
-          title={`Ajouter un portrait (${FORMATS_IMAGE}, ${AVATAR_TAILLE_MAX / 1024 / 1024} Mo au plus)`}
-          aria-label="Ajouter un portrait"
-          disabled={envoi}
-          onClick={() => choixFichier.current?.click()}
-        >
-          {envoi ? "…" : "＋"}
-        </button>
-      </div>
+      <GrillePortraits valeur={p.image} couleur={p.couleur} choisir={(image) => modifierPion(p.id, { image }, repondre)} envoi={envoi} ajouter={() => choixFichier.current?.click()} />
       <input
         ref={choixFichier}
         type="file"

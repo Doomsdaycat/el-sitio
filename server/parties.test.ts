@@ -626,7 +626,7 @@ describe("plusieurs parties sur un même serveur", () => {
     // Comme l'écran : la fiche entière est renvoyée avec le seul changement.
     const ficheGarde = () => {
       const { id: _id, attaques: _a, ...f } = (mj.recu.filter((x) => x.evenement === "pnj").at(-1)!.donnees as ({ id: string; attaques: unknown } & Record<string, unknown>)[]).find((x) => x.id === creee.id)!;
-      return { ...f, attaques: "" };
+      return { ...f, attaques: "" } as Record<string, unknown>;
     };
     const garde3 = pions.find((p) => p.nom === "Garde 3")!;
     assert.deepEqual(await demander(mj.socket, "mj:modifierPion", { id: garde3.id, image: imagePropre }), { ok: true });
@@ -638,6 +638,31 @@ describe("plusieurs parties sur un même serveur", () => {
     assert.deepEqual(await demander(mj.socket, "mj:pnj:enregistrer", { id: creee.id, fiche: { ...ficheGarde(), image: null } }), { ok: true, id: creee.id });
     await attendre(100);
     assert.deepEqual(images(), [null, null, imagePropre]);
+    // Table des illustrations : la fiche attend son image, la prend au dépôt (avec son cadrage), ses pions aussi.
+    const illustrations = (liste: unknown) => demander<R>(mj.socket, "mj:pnj:illustrations", { contenu: JSON.stringify(liste) });
+    assert.equal((await demander<R>(j1.socket, "mj:pnj:illustrations", { contenu: "[]" })).ok, false);
+    assert.equal((await illustrations([{ nom: "Inconnu", illustration: "x" }])).ok, false);
+    const table = [{ nom: "GARDE", illustration: "town_guard", cadrage: { zoom: 2, x: 0.5, y: 0.2 } }, { nom: "Inconnu", illustration: "x" }];
+    assert.deepEqual((await illustrations(table)).ids, [creee.id]);
+    const deposerLot = async (nom: string) =>
+      ((await (
+        await fetch(`http://localhost:${port}/api/portraits?lot=1`, { method: "POST", headers: { "X-Brumeland-Jeton": jetons.mj1, "X-Nom-Fichier": nom }, body: png })
+      ).json()) as { id: string }).id;
+    const illustration = await deposerLot("Town-Guard.png");
+    assert.equal(await deposerLot("Town-Guard.png"), illustration, "la même image est rangée en double");
+    await attendre(100);
+    assert.equal(ficheGarde().image, illustration);
+    assert.deepEqual(images(), [illustration, illustration, imagePropre]);
+    const cadragesRecus = j1.recu.filter((x) => x.evenement === "cadrages").at(-1)!.donnees as Record<string, unknown>;
+    assert.deepEqual(cadragesRecus[illustration], { zoom: 2, x: 0.5, y: 0.2 });
+    // Un portrait choisi n'est pas remplacé ; retiré à la main, il ne revient pas tout seul.
+    assert.deepEqual(await demander(mj.socket, "mj:pnj:enregistrer", { id: creee.id, fiche: { ...ficheGarde(), image: portraitGarde } }), { ok: true, id: creee.id });
+    assert.equal((await illustrations(table)).ok, true);
+    await attendre(100);
+    assert.equal(ficheGarde().image, portraitGarde);
+    assert.deepEqual(await demander(mj.socket, "mj:pnj:enregistrer", { id: creee.id, fiche: { ...ficheGarde(), image: null } }), { ok: true, id: creee.id });
+    await attendre(100);
+    assert.equal(ficheGarde().image, null);
     // La partie retient ses PNJ (onglet PNJ du MJ), dans l'ordre où ils sont arrivés ; les joueurs n'en savent rien.
     const pnjPartie = () => mj.recu.filter((x) => x.evenement === "pnj:partie").at(-1)!.donnees as string[];
     assert.deepEqual(pnjPartie(), [creee.id, bete.ids![0]]);
