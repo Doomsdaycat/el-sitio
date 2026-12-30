@@ -4,6 +4,9 @@
 // Choix validé avec Antoine : une diagonale compte 2 m, comme un pas tout droit
 // (le livre compte une case diagonale comme « à moins de deux mètres » pour le corps à corps).
 
+import type { Affaiblissement } from "./affaibli.ts";
+import { premierCaractere } from "./emoji.ts";
+
 export const METRES_PAR_CASE = 2;
 
 /** Grille posée sur l'image, en pixels de l'image d'origine. */
@@ -59,6 +62,39 @@ export function lireMarqueurs(brut: unknown): IdMarqueur[] {
   return MARQUEURS.map((m) => m.id).filter((id) => liste.includes(id));
 }
 
+/**
+ * Statut libre d'un pion (« perché », « caché derrière le bar »…) : un emoji et un texte court
+ * écrits par le MJ. Il décrit la situation dans cette scène : il reste sur ce pion, même pour un
+ * personnage joueur (les marqueurs, eux, le suivent partout).
+ */
+export interface StatutLibre {
+  icone: string;
+  texte: string;
+}
+
+export const STATUTS_MAX = 3;
+export const STATUT_TEXTE_MAX = 24;
+export const ICONE_STATUT = "📌";
+
+/** Garde les statuts qui ont un texte, nettoyés, sans doublon de texte. */
+export function lireStatuts(brut: unknown): StatutLibre[] {
+  const statuts: StatutLibre[] = [];
+  for (const s of Array.isArray(brut) ? brut : []) {
+    const texte = typeof s?.texte === "string" ? s.texte.replace(/\s+/g, " ").trim().slice(0, STATUT_TEXTE_MAX).trim() : "";
+    if (texte === "" || statuts.some((x) => x.texte === texte)) continue;
+    statuts.push({ icone: premierCaractere(s.icone) || ICONE_STATUT, texte });
+  }
+  return statuts.slice(0, STATUTS_MAX);
+}
+
+/** Ce que montre un pion : ses statuts libres d'abord, puis ses marqueurs. */
+export function rappelsPion(pion: Pick<Pion, "statuts" | "marqueurs">, feminin: boolean): { icone: string; nom: string }[] {
+  return [
+    ...pion.statuts.map((s) => ({ icone: s.icone, nom: s.texte })),
+    ...MARQUEURS.filter((m) => pion.marqueurs.includes(m.id)).map((m) => ({ icone: m.icone, nom: nomMarqueur(m, feminin) })),
+  ];
+}
+
 /** États possibles selon le type de pion. */
 export const ETATS_PION: Record<TypePion, EtatPion[]> = {
   pnj: ["normal", "mort", "a-terre"],
@@ -85,6 +121,10 @@ export interface Pion {
   image: string | null;
   /** Marqueurs de situation (Empoisonné, Endormi…), posés par le MJ. */
   marqueurs: IdMarqueur[];
+  /** Statuts libres écrits par le MJ, propres à ce pion (à cette scène). */
+  statuts: StatutLibre[];
+  /** Dégâts affaiblis d'un PNJ (MJ seulement ; absent ou null : normaux). */
+  affaibli?: Affaiblissement | null;
   /** PNJ placé depuis la bibliothèque : sa fiche (MJ seulement). */
   pnjId: string | null;
   /** PS d'un PNJ placé depuis la bibliothèque, portés par le pion (MJ seulement). */
@@ -151,3 +191,4 @@ export function coinCase(c: Case, g: Grille): { x: number; y: number } {
 export function normaliserDecalage(decalage: number, taille: number): number {
   return ((decalage % taille) + taille) % taille;
 }
+

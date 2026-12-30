@@ -104,12 +104,13 @@ function miseEnScene(entree: EntreeJournal): Mise {
     const plaques = r.termes.filter((t) => t.nombre === 0).map((t) => signe(t.signe * t.fixe, false));
     const morceaux = r.termes.flatMap((t, i) => (t.nombre === 0 ? [signe(t.signe * t.fixe, i === 0)] : t.des.map((v, j) => signe(t.signe * v, i === 0 && j === 0))));
     const detail = morceaux.length > 1 ? morceaux.join(" ").replace(/ \+/g, " + ").replace(/ -/g, " − ") : null;
+    const moitie = r.avantMoitie !== undefined ? `moitié de ${detail ? `${detail} = ` : ""}${r.avantMoitie}` : null;
     return {
       des: tous.slice(0, DES_MAX),
       plaques,
       caches: Math.max(0, tous.length - DES_MAX),
       sousTitre: [r.formule, ...texteBonus(r.faveurs ?? 0, r.fleaux ?? 0)].join(" · "),
-      verdict: { genre: "total", texte: `= ${r.total}`, detail },
+      verdict: { genre: "total", texte: `= ${r.total}`, detail: moitie ?? detail },
     };
   }
   return { des: [], plaques: [], caches: 0, sousTitre: null, verdict: { genre: "secret" } };
@@ -161,7 +162,7 @@ function BoutonsDegats({ entree, moi }: { entree: EntreeJournal; moi: Moi }) {
     });
   };
   return (
-    <div className="degats-lancer" onClick={(e) => e.stopPropagation()}>
+    <div className={r.dragon && r.arme?.action !== "parade" ? "degats-lancer critique" : "degats-lancer"} onClick={(e) => e.stopPropagation()}>
       <span className="boutons-degats">
         {sort?.formule ? (
           <>

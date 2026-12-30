@@ -34,7 +34,7 @@ import {
   type EtatVoyage,
   type ResultatVoyage,
 } from "../shared/voyage.ts";
-import { ErreurFiche } from "../shared/fiche.ts";
+import { changerPs, ErreurFiche } from "../shared/fiche.ts";
 import { base } from "./base.ts";
 import { tirageSur } from "./des.ts";
 import { diffuserFiche } from "./fiches-socket.ts";
@@ -65,12 +65,12 @@ apresChanceForcee.push((io, partieId, auteur, origine, tentative) => {
   if (avant.voyage === "froid" && avant.perteVoyage && joueurId !== null) {
     const f = lireFiche(partieId, joueurId);
     if (f) {
-      const rendu = { ...f, psActuels: f.psActuels + avant.perteVoyage.ps, pvActuels: f.pvActuels + avant.perteVoyage.pv };
+      const rendu = { ...f, psActuels: f.psActuels + avant.perteVoyage.ps, psTemporaires: f.psTemporaires + (avant.perteVoyage.temporaires ?? 0), pvActuels: f.pvActuels + avant.perteVoyage.pv };
       enregistrerFiche(partieId, rendu);
       diffuserFiche(io, partieId, rendu);
       etatSelonPs(io, partieId, { joueurId }, f.psActuels, rendu.psActuels);
     }
-    texte = `${nom} résiste finalement au froid : +${avant.perteVoyage.ps} PS, +${avant.perteVoyage.pv} PV rendus.`;
+    texte = `${nom} résiste finalement au froid : +${avant.perteVoyage.ps + (avant.perteVoyage.temporaires ?? 0)} PS, +${avant.perteVoyage.pv} PV rendus.`;
   } else if (avant.voyage === "camp") {
     texte = `${nom} trouve finalement où dormir : l'intervalle compte comme du sommeil.`;
     if (joueurId !== null) enregistrerVoyage(partieId, endormir(lireVoyage(partieId), [joueurId]));
@@ -303,13 +303,14 @@ export function brancherVoyage(io: Io, socket: SocketBrumeland, partieId: number
         if (!f) continue;
         const ps = tirageSur(6);
         const pv = tirageSur(6);
-        const apres = { ...f, psActuels: Math.max(0, f.psActuels - ps), pvActuels: Math.max(0, f.pvActuels - pv) };
+        const apres = { ...f, ...changerPs(f, Math.max(0, f.psActuels + f.psTemporaires - ps)), pvActuels: Math.max(0, f.pvActuels - pv) };
         enregistrerFiche(partieId, apres);
         diffuserFiche(io, partieId, apres);
         etatSelonPs(io, partieId, { joueurId: p.id }, f.psActuels, apres.psActuels);
         const perte = { ps: f.psActuels - apres.psActuels, pv: f.pvActuels - apres.pvActuels };
-        majResultat(partieId, id, { ...r, perteVoyage: perte }); // rendue si la chance forcée réussit
-        pertes.push({ nom: p.nom, ...perte });
+        const temporaires = f.psTemporaires - apres.psTemporaires;
+        majResultat(partieId, id, { ...r, perteVoyage: { ...perte, temporaires } }); // rendue si la chance forcée réussit
+        pertes.push({ nom: p.nom, ps: perte.ps + temporaires, pv: perte.pv });
       }
       ligne({ type: "voyage", sorte: "froid", resistent, pertes }, "Froid");
       return { ok: true };

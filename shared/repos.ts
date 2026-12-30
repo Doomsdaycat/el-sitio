@@ -42,6 +42,8 @@ export interface ResultatRepos {
   meditation: boolean;
   /** Le MJ a passé outre la limite d'une fois par intervalle. */
   horsLimite: boolean;
+  /** Intervalle : PS temporaires qui prennent fin. */
+  temporaires?: number;
 }
 
 export class ErreurRepos extends Error {}
@@ -89,6 +91,7 @@ export function prendreRepos(
   let ps: GainRepos | null = null;
   let pv: GainRepos | null = null;
   let etats: IdEtat[] = [];
+  let temporaires = 0;
   const soigne = sorte === "periode" && options.soigne === true;
   const meditation = sorte === "periode" && options.meditation === true;
 
@@ -112,9 +115,11 @@ export function prendreRepos(
     ps = { des: [], avant: f.psActuels, apres: psMax(f) };
     pv = { des: [], avant: f.pvActuels, apres: pvMax(f) };
     etats = [...f.etats];
+    temporaires = f.psTemporaires;
+    f.psTemporaires = 0;
   }
   if (ps) f.psActuels = ps.apres;
   if (pv) f.pvActuels = pv.apres;
   f.etats = f.etats.filter((e) => !etats.includes(e));
-  return { fiche: f, resultat: { type: "repos", sorte, ps, pv, etats, soigne, meditation, horsLimite } };
+  return { fiche: f, resultat: { type: "repos", sorte, ps, pv, etats, soigne, meditation, horsLimite, ...(temporaires > 0 ? { temporaires } : {}) } };
 }

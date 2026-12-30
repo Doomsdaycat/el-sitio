@@ -1,6 +1,7 @@
 // Jets de dés : définitions partagées entre le serveur et l'interface.
 // Les tirages eux-mêmes sont toujours faits par le serveur.
 
+import type { Affaiblissement } from "./affaibli.ts";
 import type { Cadrage } from "./cadrage.ts";
 import type { Destinataire, PolicePresentation } from "./presentations.ts";
 import type { ResultatFortune } from "./objets.ts";
@@ -100,7 +101,7 @@ export interface ResultatCompetence {
   /** Jet lancé par le gestionnaire de voyage (éclaireur, camp, froid, chasse…). */
   voyage?: ActionVoyage | null;
   /** Froid raté : PS et PV perdus (rendus si la chance forcée réussit). */
-  perteVoyage?: { ps: number; pv: number } | null;
+  perteVoyage?: { ps: number; pv: number; temporaires?: number } | null;
   /** Pêche, glanage : rations à lancer sur une réussite (aussi après la chance forcée). */
   rationsVoyage?: string | null;
 }
@@ -132,6 +133,8 @@ export interface ArmeDuJet {
   critique?: ChoixCritique | null;
   /** Le MJ a posé sur les pions l'effet de l'attaque spéciale (à terre, agrippé). */
   effetApplique?: boolean;
+  /** PNJ affaibli : ses dégâts sont réduits (rappel pour le MJ, jamais envoyé aux joueurs). */
+  affaibli?: Affaiblissement;
 }
 
 /**
@@ -171,6 +174,8 @@ export interface ResultatLibre {
   ecartes?: { termes: TermeFormule[]; total: number }[];
   /** Rations trouvées en voyage : à ajouter à la fiche de ce personnage d'un clic. */
   rations?: { joueurId: number; ajoutees: boolean };
+  /** Dégâts divisés par deux (PNJ affaibli) : le total avant division. */
+  avantMoitie?: number;
 }
 
 /**

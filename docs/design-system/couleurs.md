@@ -15,9 +15,11 @@ vert mousse (choix d'Antoine du 19 novembre 2026).
 | `--discret` | `#97a399` | Texte secondaire, aides, onglets inactifs |
 | `--accent` | `#a4b866` | Action principale, onglet actif, tour en cours, badge MJ |
 | `--accent-texte` | `#191e1b` | Texte posé sur l'accent (bouton plein) |
+| `--accent-fonce` | `#4e6b36` | Vert foncé : cadre de la fenêtre des dés, fond du bouton « Round suivant » |
 | `--ok` | `#6fbf73` | Réussite, connecté, « déjà venu » |
 | `--attente` | `#e0b04f` | Avertissement, en préparation, connexion perdue |
 | `--erreur` | `#d9645a` | Échec, erreur, danger, à terre, mort |
+| `--temporaire` | `#c3a6e8` | PS temporaires (jauge PS, barre de vie du pion, réglage du combat), lilas |
 | `--mana` | `#7cc4e8` | Points de volonté (jauge PV de la fiche), bleu clair façon mana |
 | `--or-clair` | `#f3d58f` | Éveil des marqueurs de progression ✨ (même or clair que la carte) |
 

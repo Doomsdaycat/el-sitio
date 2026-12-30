@@ -38,6 +38,7 @@ import { sansMarkdown } from "../../shared/presentations.ts";
 import { urlImage } from "../../shared/scenes.ts";
 import { AIDE_REPOUSSER, choixCritiques, CRITIQUES, effetManoeuvre, issueManoeuvre, manoeuvre, peutRepousser, texteEffet, type ChoixCritique } from "../../shared/manoeuvres.ts";
 import type { GainRepos as Gain, ResultatRepos } from "../../shared/repos.ts";
+import { rappelAffaibli } from "../../shared/affaibli.ts";
 import { ACTIONS_VOYAGE, type ResultatVoyage } from "../../shared/voyage.ts";
 import { estFeminin } from "../../shared/fiche.ts";
 import { nomAuteur, nomCampAffiche, nomPour } from "./noms.ts";
@@ -245,6 +246,7 @@ function DesLibre({ r }: { r: ResultatLibre }) {
           <TermesLibre termes={r.termes} />
         </span>
       </div>
+      {r.avantMoitie !== undefined && <p className="discret petit note-jet">Moitié de {r.avantMoitie}</p>}
       {r.ecartes && r.ecartes.length > 0 && (
         <p className="discret petit note-jet">
           {r.ecartes.length > 1 ? "Totaux écartés" : "Total écarté"} : <s>{r.ecartes.map((e) => e.total).join(", ")}</s>
@@ -431,6 +433,7 @@ function ApercuRepos({ r, feminin }: { r: ResultatRepos; feminin: boolean }) {
   const mentions = [
     r.soigne ? `${feminin ? "soignée" : "soigné"} par un autre (Soins réussis)` : null,
     r.meditation ? "méditation" : null,
+    r.temporaires ? `fin des PS temporaires (${r.temporaires})` : null,
     r.horsLimite ? "déjà pris pendant cet intervalle (MJ)" : null,
   ].filter(Boolean);
   return (
@@ -592,6 +595,10 @@ export function Entree(props: {
   if (armeDuJet?.critique && armeDuJet.critique !== "double") {
     contexte.push(<span title={CRITIQUES[armeDuJet.critique].aide}>{CRITIQUES[armeDuJet.critique].icone} coup critique : {CRITIQUES[armeDuJet.critique].nom.toLowerCase()}</span>);
   }
+
+  // PNJ affaibli par le MJ (les joueurs ne reçoivent pas cette mention).
+  const affaibli = rappelAffaibli(armeDuJet?.affaibli ?? (r?.type === "table" ? r.affaibli : null));
+  if (affaibli) contexte.push(<>🪶 affaibli : {affaibli}</>);
 
   const actions = (
     <>

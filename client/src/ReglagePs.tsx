@@ -3,6 +3,7 @@
 // qu'affichée ; elle est envoyée au serveur au relâchement (une seule demande).
 
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as EvenementPointeur, type ReactNode } from "react";
+import { repartirPs } from "../../shared/fiche.ts";
 
 const PREMIER_DELAI = 400;
 const DELAI_DEPART = 150;
@@ -99,14 +100,22 @@ export function useReglageAppuye(props: { actuels: number; min?: number; max: nu
   return { affiche: enCours ?? actuels, bouton };
 }
 
-export function ReglagePs(props: { actuels: number; max: number; changer: (n: number) => void; suffixe?: ReactNode }) {
-  const { actuels, max, changer, suffixe } = props;
-  const { affiche, bouton } = useReglageAppuye({ actuels, max, changer, unite: "PS" });
+/** `temporaires` : PS temporaires, perdus en premier ; `changer` reçoit alors le total (PS + temporaires). */
+export function ReglagePs(props: { actuels: number; max: number; temporaires?: number; changer: (n: number) => void; suffixe?: ReactNode }) {
+  const { actuels, max, temporaires = 0, changer, suffixe } = props;
+  const { affiche: total, bouton } = useReglageAppuye({ actuels: actuels + temporaires, max: max + temporaires, changer, unite: "PS" });
+  const { ps: affiche, temporaires: restants } = repartirPs(actuels, temporaires, max, total);
   return (
     <span className="ps-pnj">
       <button {...bouton(-1)}>−</button>
       <span className={affiche === 0 ? "ps-combat zero" : "ps-combat"} title="Points de santé">
-        {affiche}/{max}
+        {affiche}
+        {restants > 0 && (
+          <span className="ps-temporaires" title="PS temporaires, perdus en premier">
+            +{restants}
+          </span>
+        )}
+        /{max}
         {suffixe}
       </span>
       <button {...bouton(1)}>+</button>

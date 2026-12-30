@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { caseSous, coinCase, distanceCases, distanceMetres, normaliserDecalage } from "../shared/carte.ts";
+import { caseSous, coinCase, distanceCases, distanceMetres, lireStatuts, normaliserDecalage, rappelsPion, STATUTS_MAX } from "../shared/carte.ts";
 
 describe("Distances sur la grille (1 case = 2 m, diagonale = 2 m)", () => {
   it("tout droit", () => {
@@ -36,5 +36,25 @@ describe("Grille posée sur l'image", () => {
   it("décalage ramené entre 0 et la taille d'une case", () => {
     assert.equal(normaliserDecalage(75, 50), 25);
     assert.equal(normaliserDecalage(-10, 50), 40);
+  });
+});
+
+describe("Statuts libres d'un pion", () => {
+  it("texte nettoyé et coupé à 24 caractères, un seul emoji, 📌 par défaut", () => {
+    assert.deepEqual(lireStatuts([{ icone: "🧗🏽‍♀️ x", texte: "  perchée   sur le toit " }, { texte: "caché derrière le bar de la taverne" }]), [
+      { icone: "🧗🏽‍♀️", texte: "perchée sur le toit" },
+      { icone: "📌", texte: "caché derrière le bar de" },
+    ]);
+  });
+  it("vides, doublons et valeurs abîmées ignorés, trois au plus", () => {
+    assert.deepEqual(lireStatuts("x"), []);
+    assert.deepEqual(lireStatuts([null, { texte: " " }, { texte: "a" }, { texte: "a", icone: "🍺" }]), [{ icone: "📌", texte: "a" }]);
+    assert.equal(lireStatuts(["a", "b", "c", "d"].map((texte) => ({ texte }))).length, STATUTS_MAX);
+  });
+  it("montrés avant les marqueurs, accordés au personnage", () => {
+    assert.deepEqual(rappelsPion({ statuts: [{ icone: "📌", texte: "perchée" }], marqueurs: ["endormi"] }, true), [
+      { icone: "📌", nom: "perchée" },
+      { icone: "💤", nom: "Endormie" },
+    ]);
   });
 });

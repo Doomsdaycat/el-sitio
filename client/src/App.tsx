@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ERREUR_LIEN_INCONNU, type Identite } from "../../shared/messages.ts";
 import { jeton, oublierJeton, socket } from "./connexion.ts";
 import { ChoixNom } from "./ChoixNom.tsx";
@@ -10,6 +10,7 @@ import { Gestion } from "./Gestion.tsx";
 import { EditeurCadrage } from "./ImageCadree.tsx";
 import { Presentation } from "./Presentation.tsx";
 import { TitreAuDoigt } from "./TitreAuDoigt.tsx";
+import { TirageInitiative } from "./TirageInitiative.tsx";
 import { AnimationDes } from "./AnimationDes.tsx";
 import { Installation } from "./Import.tsx";
 
@@ -136,9 +137,20 @@ export function App() {
           {estMj && gestion && <Gestion />}
           <EditeurCadrage />
       <Presentation estMj={estMj} moiId={identite.moi.id} />
-          <AnimationDes moi={{ id: identite.moi.id, role: identite.moi.role }} />
+          <Animations moi={{ id: identite.moi.id, role: identite.moi.role }} />
         </>
       )}
     </main>
   );
+}
+
+/** Dés et tirage d'initiative se partagent le centre de l'écran : le premier arrivé finit, l'autre attend. */
+function Animations({ moi }: { moi: { id: number; role: "mj" | "joueur" } }) {
+  const lancer = useEtat("lancer") !== null;
+  const tirage = useEtat("tirage") !== null;
+  const enCours = useRef<"des" | "tirage" | null>(null);
+  if ((enCours.current === "des" && !lancer) || (enCours.current === "tirage" && !tirage)) enCours.current = null;
+  enCours.current ??= lancer ? "des" : tirage ? "tirage" : null;
+  if (enCours.current === "tirage") return <TirageInitiative moi={moi} />;
+  return enCours.current === "des" ? <AnimationDes moi={moi} /> : null;
 }

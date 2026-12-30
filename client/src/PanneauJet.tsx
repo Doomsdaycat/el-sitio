@@ -281,7 +281,7 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
                 🥷 Jet secret
               </Bascule>
             )}
-            <Bascule actif={animationDes} aide="Montrer les dés qui roulent au milieu de l'écran (réglage de ce navigateur)" surChangement={changerAnimationDes}>
+            <Bascule actif={animationDes} aide="Montrer les dés qui roulent et les cartes d'initiative au milieu de l'écran (réglage de ce navigateur)" surChangement={changerAnimationDes}>
               🎲 Animation des dés
             </Bascule>
           </div>

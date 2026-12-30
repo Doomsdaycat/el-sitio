@@ -5,7 +5,8 @@ import { carreVisible, type Cadrage } from "../../shared/cadrage.ts";
 import Konva from "konva";
 import { useEffect, useRef, useState } from "react";
 import { Circle, Group, Line, Rect, Shape, Text } from "react-konva";
-import { caseSous, coinCase, distanceCases, MARQUEURS, METRES_PAR_CASE, nomMarqueur, type Case, type Grille, type Pion } from "../../shared/carte.ts";
+import { rappelAffaibli } from "../../shared/affaibli.ts";
+import { caseSous, coinCase, distanceCases, METRES_PAR_CASE, rappelsPion, type Case, type Grille, type Pion } from "../../shared/carte.ts";
 import { decouperTrace, type EtapeTrace } from "../../shared/combat.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { peutModifierTrait, type TraitDessin } from "../../shared/dessin.ts";
@@ -34,6 +35,7 @@ import {
   VIE_FOND_OPAQUE,
   VIE_HAUTE,
   VIE_MOYENNE,
+  VIE_TEMPORAIRE,
   TRACE_NEUTRE,
   VERT_SELECTION,
   VERT_SELECTION_VOILE,
@@ -332,7 +334,7 @@ export function PionCarte(props: {
   /** Cadrage de l'image dans le disque (zoom et centre). */
   cadrage: Cadrage;
   /** Points de santé (barre sous le pion), s'ils sont connus de celui qui regarde. */
-  vie: { actuels: number; max: number } | null;
+  vie: { actuels: number; max: number; temporaires?: number } | null;
   /** États du personnage (Épuisé, Malade…), montrés au survol. */
   etats: string[];
   /** Personnage au féminin : marqueurs accordés (« Affamée »). */
@@ -392,19 +394,22 @@ export function PionCarte(props: {
   const r = cote * 0.42;
   // Barre de vie : sous le disque, à cheval sur son bord bas.
   const vie = props.vie && props.vie.max > 0 ? Math.max(0, Math.min(1, props.vie.actuels / props.vie.max)) : null;
+  const temporaires = props.vie?.temporaires ?? 0;
+  const echelleVie = props.vie ? Math.max(props.vie.max, props.vie.actuels + temporaires) : 1;
   const barre = { l: r * 1.6, h: Math.max(3 / echelle, cote * 0.09) };
   const contourBarre = Math.max(0.8 / echelle, cote * 0.012);
   const couleurVie = vie === null ? VIE_HAUTE : vie > 0.5 ? VIE_HAUTE : vie > 0.25 ? VIE_MOYENNE : VIE_BASSE;
   // Au survol : PS et états sur une seconde étiquette, sous le nom.
-  const marqueurs = MARQUEURS.filter((m) => pion.marqueurs.includes(m.id));
+  const marqueurs = rappelsPion(pion, props.feminin);
   // Info-bulle au survol, sous le nom : les PS sur une ligne, puis les états (trois par ligne),
-  // puis les marqueurs (trois par ligne).
+  // puis les statuts libres et les marqueurs (trois par ligne).
   const parTrois = (liste: string[]) =>
     Array.from({ length: Math.ceil(liste.length / 3) }, (_, i) => liste.slice(i * 3, i * 3 + 3).join(" · "));
   const lignesDetail: { texte: string; couleur?: string }[] = [
-    ...(props.vie ? [{ texte: `PS ${props.vie.actuels} / ${props.vie.max}` }] : []),
+    ...(props.vie ? [{ texte: `PS ${props.vie.actuels} / ${props.vie.max}${temporaires > 0 ? ` · +${temporaires} temporaires` : ""}` }] : []),
+    ...(pion.affaibli ? [{ texte: `Affaibli : ${rappelAffaibli(pion.affaibli)}` }] : []),
     ...parTrois(props.etats).map((texte) => ({ texte, couleur: VIE_MOYENNE })),
-    ...parTrois(marqueurs.map((m) => `${m.icone} ${nomMarqueur(m, props.feminin)}`)).map((texte) => ({ texte })),
+    ...parTrois(marqueurs.map((m) => `${m.icone} ${m.nom}`)).map((texte) => ({ texte })),
   ];
   // Icônes des marqueurs en haut à gauche du pion (trois au plus, puis « +N »).
   const icones = marqueurs.length > 3 ? `${marqueurs.slice(0, 3).map((m) => m.icone).join("")}+${marqueurs.length - 3}` : marqueurs.map((m) => m.icone).join("");
@@ -561,13 +566,15 @@ export function PionCarte(props: {
               cornerRadius={barre.h / 2 + contourBarre}
             />
             <Rect width={barre.l} height={barre.h} fill={VIE_FOND_OPAQUE} cornerRadius={barre.h / 2} />
-            {vie > 0 && <Rect width={barre.l * vie} height={barre.h} fill={couleurVie} cornerRadius={barre.h / 2} />}
+            {/* PS temporaires : dessous, ils dépassent au bout des PS. */}
+            {temporaires > 0 && <Rect width={barre.l * ((props.vie!.actuels + temporaires) / echelleVie)} height={barre.h} fill={VIE_TEMPORAIRE} cornerRadius={barre.h / 2} />}
+            {vie > 0 && <Rect width={barre.l * (props.vie!.actuels / echelleVie)} height={barre.h} fill={couleurVie} cornerRadius={barre.h / 2} />}
           </Group>
         )}
         {icones !== "" && (
           <Group x={cote / 2 - r * 1.1} y={cote / 2 - r * 1.25} listening={false}>
             <Rect
-              width={(Math.min(3, marqueurs.length) + (marqueurs.length > 3 ? 1 : 0)) * cote * 0.28 + cote * 0.07}
+              width={(Math.min(3, marqueurs.length) + (marqueurs.length > 3 ? 1 : 0)) * cote * 0.28 + cote * (marqueurs.length > 3 ? 0.14 : 0.07)}
               height={cote * 0.32}
               fill={FOND_ETIQUETTE}
               cornerRadius={cote * 0.09}

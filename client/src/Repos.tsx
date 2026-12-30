@@ -78,7 +78,7 @@ export function Repos({ fiche, estMj }: { fiche: Fiche; estMj: boolean }) {
     !deja(sorte)
       ? "Possible maintenant, une fois par intervalle de 6 h."
       : `Déjà pris. De nouveau possible au prochain intervalle (${retour})${estMj ? ", mais le MJ peut passer outre." : "."}`;
-  const complet = fiche.psActuels >= psMax(fiche) && fiche.pvActuels >= pvMax(fiche) && fiche.etats.length === 0;
+  const complet = fiche.psActuels >= psMax(fiche) && fiche.pvActuels >= pvMax(fiche) && fiche.etats.length === 0 && fiche.psTemporaires === 0;
 
   const reposer = (sorte: SorteRepos, options: { soigne?: boolean; meditation?: boolean; etats?: IdEtat[] } = {}) => {
     setErreur(null);
@@ -133,7 +133,7 @@ export function Repos({ fiche, estMj }: { fiche: Fiche; estMj: boolean }) {
             }
           >
             <button type="button" className={classe("round")} disabled={bloque("round")} onClick={() => reposer("round")}>
-              Round <span className="repos-duree">10 s</span>
+              Round
             </button>
           </Infobulle>
           <Infobulle
@@ -157,7 +157,7 @@ export function Repos({ fiche, estMj }: { fiche: Fiche; estMj: boolean }) {
               aria-expanded={periodeOuverte}
               onClick={() => setPeriodeOuverte((o) => !o)}
             >
-              Période <span className="repos-duree">15 min</span>
+              Période
             </button>
           </Infobulle>
           <Infobulle
@@ -168,13 +168,13 @@ export function Repos({ fiche, estMj }: { fiche: Fiche; estMj: boolean }) {
                 titre="Intervalle de repos"
                 duree="6 heures"
                 gains={["Tous les PS", "Tous les PV", "Plus aucun état"]}
-                conditions="Dans un lieu sûr, sans ennemi. Aucun effet si un combat ou un travail ardu l'interrompt."
+                conditions="Dans un lieu sûr, sans ennemi. Aucun effet si un combat ou un travail ardu l'interrompt. Les PS temporaires prennent fin."
                 etat={complet ? "Rien à récupérer : PS et PV au maximum, aucun état." : "Possible à tout moment, en deux clics."}
               />
             }
           >
             <BoutonConfirmer confirmation="Confirmer" surConfirmer={() => reposer("intervalle")}>
-              Intervalle <span className="repos-duree">6 h</span>
+              Intervalle
             </BoutonConfirmer>
           </Infobulle>
         </div>

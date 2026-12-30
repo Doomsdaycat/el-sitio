@@ -16,11 +16,13 @@ import {
   type Case,
   ETATS_PION,
   lireMarqueurs,
+  lireStatuts,
   type EtatPion,
   type Grille,
   type Pion,
   TAILLES_PION,
   type TaillePion,
+  type StatutLibre,
 } from "../shared/carte.ts";
 import { aDesPv, casesDuPnj, nomDuPionPnj, PLACER_MAX } from "../shared/pnj.ts";
 import { diffuserPnjPartie, lirePnj, noterPnjDansPartie } from "./pnj.ts";
@@ -36,6 +38,7 @@ import {
   type TraitBrouillard,
   type Brouillard,
 } from "../shared/brouillard.ts";
+import { lireAffaiblissement, type Affaiblissement } from "../shared/affaibli.ts";
 import { invisiblePourJoueurs, SCENE_NOM_MAX, vuePourJoueurs, type Scene, type TypeScene } from "../shared/scenes.ts";
 import { base } from "./base.ts";
 import {
@@ -135,14 +138,15 @@ function lireGrille(brute: string | null): Grille {
 function pionsDe(sceneId: string): Pion[] {
   const lignes = base
     .prepare(
-      `SELECT id, type, joueur_id AS joueurId, nom, couleur, taille, col, lig, etat, cache, image, marqueurs,
+      `SELECT id, type, joueur_id AS joueurId, nom, couleur, taille, col, lig, etat, cache, image, marqueurs, statuts, affaibli,
               pnj_id AS pnjId, ps, ps_max AS psMax FROM pion
        WHERE scene_id = ? AND absent = 0 ORDER BY type, rowid`,
     )
-    .all(sceneId) as unknown as (Omit<Pion, "taille" | "cache" | "marqueurs" | "ps"> & {
+    .all(sceneId) as unknown as (Omit<Pion, "taille" | "cache" | "marqueurs" | "statuts" | "ps"> & {
     taille: number;
     cache: number;
     marqueurs: string | null;
+    statuts: string | null;
     ps: number | null;
     psMax: number | null;
   })[];
@@ -151,6 +155,7 @@ function pionsDe(sceneId: string): Pion[] {
     taille: l.taille as TaillePion,
     cache: l.cache === 1,
     marqueurs: lireMarqueurs(l.marqueurs ? JSON.parse(l.marqueurs) : []),
+    statuts: lireStatuts(l.statuts ? JSON.parse(l.statuts) : []),
     ps: ps !== null && psMax !== null ? { actuels: ps, max: psMax } : null,
   }));
 }
@@ -627,7 +632,7 @@ export function brancherScenes(io: Io, socket: SocketBrumeland, partieId: number
   // État d'un pion (mort / à terre) et pion caché : réservé au MJ.
   socket.on(
     "mj:modifierPion",
-    proteger((d: { id: string; nom?: string; etat?: EtatPion; cache?: boolean; image?: string | null; marqueurs?: string[] }) => {
+    proteger((d: { id: string; nom?: string; etat?: EtatPion; cache?: boolean; image?: string | null; marqueurs?: string[]; statuts?: StatutLibre[]; affaibli?: Affaiblissement | null }) => {
       const pion = base
         .prepare("SELECT type, cache, scene_id AS sceneId, joueur_id AS joueurId FROM pion WHERE partie_id = ? AND id = ?")
         .get(partieId, String(d?.id)) as { type: "pj" | "pnj"; cache: number; sceneId: string; joueurId: number | null } | undefined;
@@ -670,6 +675,14 @@ export function brancherScenes(io: Io, socket: SocketBrumeland, partieId: number
         } else {
           base.prepare("UPDATE pion SET marqueurs = ? WHERE id = ?").run(marqueurs, String(d.id));
         }
+      }
+      if (d.affaibli !== undefined) {
+        if (pion.type !== "pnj") return { ok: false, erreur: "Seuls les dégâts d'un PNJ se règlent ainsi." };
+        base.prepare("UPDATE pion SET affaibli = ? WHERE id = ?").run(lireAffaiblissement(d.affaibli), String(d.id));
+      }
+      if (d.statuts !== undefined) {
+        // Un statut libre reste dans sa scène, même sur le pion d'un personnage joueur.
+        base.prepare("UPDATE pion SET statuts = ? WHERE id = ?").run(JSON.stringify(lireStatuts(d.statuts)), String(d.id));
       }
       diffuserScenes(io, partieId);
       if (d.cache !== undefined || renommeEnCombat) diffuserCombat(io, partieId); // nom « ??? » ou révélé dans l'ordre du combat

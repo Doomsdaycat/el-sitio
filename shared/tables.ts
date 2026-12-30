@@ -4,6 +4,7 @@
 // ou l'importe dans l'onglet « Tables » de Gestion, et il est rangé dans la base. Ce fichier ne
 // contient que la mécanique : liste des tables connues, lecture du texte saisi, tirage.
 
+import type { Affaiblissement } from "./affaibli.ts";
 import { COMPETENCES_DISTANCE } from "./fiche.ts";
 
 /** Groupes de tables, dans l'ordre d'affichage. */
@@ -66,6 +67,8 @@ export interface ResultatTable {
   /** Attaque monstrueuse : le dé donnait la même attaque que la précédente, on a pris la suivante. */
   repetee?: boolean;
   /** Attaque monstrueuse choisie par le MJ dans la liste : aucun dé lancé (`de` = son numéro). */
+  /** Attaque d'un monstre affaibli : rappel pour le MJ, jamais envoyé aux joueurs. */
+  affaibli?: Affaiblissement;
   choisie?: boolean;
 }
 

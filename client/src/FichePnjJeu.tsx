@@ -2,7 +2,7 @@
 // depuis le combat. PS du pion, jets de compétence, attaques et parades avec ses armes, attaques
 // monstrueuses (D6, jamais deux fois de suite la même). La fiche se modifie dans Gestion › PNJ.
 
-import { ActionsPion, DetailActionsPion, IconesMarqueurs, type ExtensionPion } from "./ActionsPion.tsx";
+import { ActionsPion, DetailActionsPion, IconesMarqueurs, ReglageDegats, type ExtensionPion } from "./ActionsPion.tsx";
 import { nomPersonnage } from "./noms.ts";
 import { useState } from "react";
 import { NOM_PION_MAX } from "../../shared/carte.ts";
@@ -14,7 +14,7 @@ import { Bascule } from "./Bascule.tsx";
 import { socket } from "./connexion.ts";
 import { ChoixDestinataires } from "./Destinataires.tsx";
 import { apresJet, changerReglages, editerPnj, ouvrirFichePion, ouvrirGestion, useEtat } from "./etat.ts";
-import { manoeuvresPossibles, type IdManoeuvre } from "../../shared/manoeuvres.ts";
+import { manoeuvresPossibles, tireADistance, type IdManoeuvre } from "../../shared/manoeuvres.ts";
 import { BoutonAttaque, SituationAttaque } from "./Manoeuvres.tsx";
 import { MedaillonPnj } from "./GestionPnj.tsx";
 import { Infobulle } from "./Infobulle.tsx";
@@ -163,7 +163,7 @@ export function ActionsPnj({
           <span key={i} className="arme-pnj-jeu">
             <BoutonAttaque
               titre={`Attaque : ${a.niveau}, dégâts ${a.degats}${bonusEnDes(fiche) ? `+${bonusEnDes(fiche)}` : ""}`}
-              possibles={compact ? [] : manoeuvresPossibles(a, false)}
+              possibles={compact ? [] : manoeuvresPossibles(a, tireADistance(a.portee))}
               traits={a.traits}
               surAttaque={(m) => jet({ type: "attaque", index: i, manoeuvre: m })}
             >
@@ -425,7 +425,7 @@ export function PanneauFichePion() {
       {/* Actions sur le pion lui-même (comme dans la liste des réglages de la scène). */}
       <div className="actions-pion-panneau">
         <ActionsPion pion={pion} nom={nom} sceneId={scene.id} extension={extension} changerExtension={setExtension} repondre={repondre} />
-        {(pion.etat !== "normal" || pion.cache || pion.marqueurs.length > 0) && (
+        {(pion.etat !== "normal" || pion.cache || pion.marqueurs.length + pion.statuts.length > 0) && (
           <span className="etat-pion-panneau">
             {pion.etat === "mort" && <span className="etiquette danger plein">mort</span>}
             {pion.etat === "a-terre" && <span className="etiquette danger plein">à terre</span>}
@@ -441,7 +441,10 @@ export function PanneauFichePion() {
       {pion.type === "pj" ? null : !fiche ? (
         <p className="discret petit">{pion.pnjId ? "Ce pion n'a plus de fiche dans la bibliothèque." : "Pion simple, sans fiche."}</p>
       ) : (
-        <DetailFichePnj key={fiche.id} fiche={fiche} pionId={pion.id} />
+        <>
+          <ReglageDegats pion={pion} />
+          <DetailFichePnj key={fiche.id} fiche={fiche} pionId={pion.id} />
+        </>
       )}
     </aside>
   );

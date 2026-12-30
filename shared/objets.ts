@@ -5,6 +5,7 @@
 // Objet libre : nom, description et emoji choisis par le MJ, sans action ; tout le monde lit sa
 // description au survol.
 
+import { premierCaractere } from "./emoji.ts";
 import { iconeJeuDe } from "./icones.ts";
 import { visibleDansBrouillard, type Brouillard } from "./brouillard.ts";
 
@@ -45,7 +46,7 @@ export const TITRE_LIBRE = "Objet";
 export function lireIconeLibre(brut: unknown): string {
   const texte = typeof brut === "string" ? brut.trim() : "";
   if (iconeJeuDe(texte)) return texte;
-  const premier = [...new Intl.Segmenter("fr", { granularity: "grapheme" }).segment(texte)][0]?.segment ?? "";
+  const premier = premierCaractere(texte);
   return premier && premier !== "@" ? premier : ICONES_OBJETS.libre;
 }
 

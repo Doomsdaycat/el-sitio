@@ -15,7 +15,7 @@ import type { ModeleSort } from "../../shared/sorts.ts";
 import type { FichePnj } from "../../shared/pnj.ts";
 import { useSyncExternalStore } from "react";
 import type { Case } from "../../shared/carte.ts";
-import type { Combat } from "../../shared/combat.ts";
+import { idCombat, type Combat } from "../../shared/combat.ts";
 import type { Fiche } from "../../shared/fiche.ts";
 import type { EntreeJournal } from "../../shared/jets.ts";
 import type { Invitation, PartieMj, Present } from "../../shared/messages.ts";
@@ -98,7 +98,21 @@ function lireAnimationDes(): boolean {
   }
 }
 
+/** Tirage d'initiative montré au centre : le combat n'est mis à jour qu'une fois les cartes retournées. */
+export interface TirageAnime {
+  combat: Combat;
+  /** Participants qui ont gardé leur carte (Vétéran) : elle est déjà face visible. */
+  gardes: string[];
+  /** Cartes retournées par le MJ (leur valeur) ; `toutes` : il les a toutes montrées. */
+  vues: number[];
+  toutes: boolean;
+  /** Le MJ a envoyé les cartes vers l'ordre du combat (« lecture » : après un instant). */
+  depart: "maintenant" | "lecture" | null;
+  publie: boolean;
+}
+
 interface Etat {
+  tirage: TirageAnime | null;
   /** Jet dont les dés roulent à l'écran (null : aucun). */
   lancer: LancerAnime | null;
   /** Jets arrivés pendant qu'un autre roule : ils attendent leur tour (pas encore au journal). */
@@ -206,6 +220,7 @@ let etat: Etat = {
   pnjEdite: null,
   pionFiche: null,
   presentation: null,
+  tirage: null,
   lancer: null,
   fileLancers: [],
   animationDes: lireAnimationDes(),
@@ -232,7 +247,53 @@ socket.on("parties", (parties) => modifier({ parties }));
 socket.on("journal", (journal) => modifier({ journal, lancer: null, fileLancers: [] }));
 socket.on("fiches", (fiches) => modifier({ fiches }));
 socket.on("scene", (scene) => modifier({ scene }));
-socket.on("combat", (combat) => modifier({ combat }));
+socket.on("combat", (combat) => {
+  const attendu = etat.tirage && !etat.tirage.publie ? etat.tirage : null;
+  const avant = attendu?.combat ?? etat.combat;
+  const meme = combat !== null && avant !== null && idCombat(combat) === idCombat(avant);
+  const nouveauTirage = meme && combat.phase === "round" && combat.round > avant.round;
+  // MJ sans animation : personne ne retournerait les cartes chez les joueurs, elles se montrent toutes seules.
+  if (nouveauTirage && !etat.animationDes && etat.parties) envoyerCartesTirage(true);
+  // Nouveau tirage : les cartes se retournent d'abord au centre, l'ordre du combat suit.
+  if (nouveauTirage && etat.animationDes) {
+    modifier({ tirage: { combat, gardes: avant.gardes ?? [], vues: [], toutes: false, depart: null, publie: false } });
+  } else if (meme && attendu && combat.round === avant.round) {
+    modifier({ tirage: { ...attendu, combat } });
+  } else {
+    modifier(meme ? { combat } : { combat, tirage: null });
+  }
+});
+
+socket.on("tirage:retourner", ({ valeur }) => {
+  const t = etat.tirage;
+  if (!t) return;
+  modifier({ tirage: valeur === null ? { ...t, toutes: true } : { ...t, vues: [...t.vues, valeur] } });
+});
+
+socket.on("tirage:partir", ({ lecture }) => {
+  if (etat.tirage) modifier({ tirage: { ...etat.tirage, toutes: true, depart: lecture ? "lecture" : "maintenant" } });
+});
+
+/** MJ : les cartes rejoignent l'ordre du combat chez tous (`lecture` : montrées d'abord un instant). */
+export function envoyerCartesTirage(lecture: boolean): void {
+  socket.emit("mj:tirage:partir", { lecture }, () => {});
+}
+
+/** MJ : montre une carte du tirage chez tous (null : toutes). */
+export function retournerCarteTirage(valeur: number | null): void {
+  socket.emit("mj:tirage:retourner", { valeur }, () => {});
+}
+
+/** Les cartes sont retournées : le nouvel ordre s'affiche dans le combat. */
+export function publierTirage(): void {
+  const t = etat.tirage;
+  if (t && !t.publie) modifier({ combat: t.combat, tirage: { ...t, publie: true } });
+}
+
+export function fermerTirage(): void {
+  publierTirage();
+  modifier({ tirage: null });
+}
 socket.on("carte:annulables", (annulables) => modifier({ annulables }));
 socket.on("presentation", (presentation) => modifier({ presentation }));
 socket.on("presentation:fermer", () => modifier({ presentation: null }));
@@ -423,6 +484,8 @@ export function changerAnimationDes(actif: boolean): void {
     publierLancer();
     etat.fileLancers.forEach(verserAuJournal);
     modifier({ lancer: null, fileLancers: [] });
+    if (etat.tirage && etat.parties) envoyerCartesTirage(true);
+    fermerTirage();
   }
   modifier({ animationDes: actif });
 }

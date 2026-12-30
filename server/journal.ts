@@ -59,9 +59,17 @@ function versEntree(ligne: LigneJet): EntreeJournal {
   };
 }
 
+/** Les joueurs ne savent pas qu'un PNJ est affaibli (réglage du MJ). */
+function sansAffaibli(entree: EntreeJournal): EntreeJournal {
+  const r = entree.resultat;
+  if (r?.type === "table" && r.affaibli) return { ...entree, resultat: { ...r, affaibli: undefined } };
+  if (r?.type === "competence" && r.arme?.affaibli) return { ...entree, resultat: { ...r, arme: { ...r.arme, affaibli: undefined } } };
+  return entree;
+}
+
 /** Version vue par un joueur : un jet secret non révélé ne montre ni libellé ni résultat. */
 export function vuePourJoueur(entree: EntreeJournal): EntreeJournal {
-  if (!entree.secret || entree.revele) return entree;
+  if (!entree.secret || entree.revele) return sansAffaibli(entree);
   const r = entree.resultat;
   const indice =
     r?.type === "fortune"

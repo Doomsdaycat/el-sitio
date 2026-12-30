@@ -41,7 +41,8 @@ import { estCleTable, ligneDuDe, tableProposee, type ResultatTable } from "../sh
 import { lireUneTable } from "./tables.ts";
 import { lirePnj } from "./pnj.ts";
 import { base } from "./base.ts";
-import { aLeTrait, choixCritiques, CRITIQUES, effetManoeuvre, effetsAttaque, lireModificateurs, manoeuvre, manoeuvresPossibles, type ChoixCritique } from "../shared/manoeuvres.ts";
+import { aLeTrait, choixCritiques, CRITIQUES, effetManoeuvre, effetsAttaque, lireModificateurs, manoeuvre, manoeuvresPossibles, tireADistance, type ChoixCritique } from "../shared/manoeuvres.ts";
+import { lireAffaiblissement, unDeDeMoins, type Affaiblissement } from "../shared/affaibli.ts";
 import { attaqueMonstre, bonusEnDes, ErreurPnj, ESQUIVE_MONSTRE, NIVEAU_PAR_DEFAUT, type FichePnj } from "../shared/pnj.ts";
 import {
   derniersJets,
@@ -559,6 +560,10 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       const double = critique === "double";
 
       const resultat = jetLibre(formuleDegats(r.arme, double));
+      if (r.arme.affaibli === "moitie") {
+        resultat.avantMoitie = resultat.total;
+        resultat.total = Math.ceil(resultat.total / 2);
+      }
       majResultat(partieId, id, { ...r, arme: { ...r.arme, degatsLances: true, ...(critique ? { critique } : {}) } });
       const maj = trouverJet(partieId, id);
       if (maj) diffuserEntree(io, partieId, maj);
@@ -770,20 +775,20 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
   /**
    * PNJ d'un jet du MJ : le pion (son nom, sa fiche) ou directement la fiche de la bibliothèque.
    */
-  function lirePnjDuJet(d: { pionId?: unknown; pnjId?: unknown }): { fiche: FichePnj; nom: string; pionId: string | null; derniere: number | null } {
+  function lirePnjDuJet(d: { pionId?: unknown; pnjId?: unknown }): { fiche: FichePnj; nom: string; pionId: string | null; derniere: number | null; affaibli: Affaiblissement | null } {
     if (!estMj()) throw new ErreurPnj("Seul le Meneur de jeu lance pour un PNJ.");
     if (typeof d?.pionId === "string") {
       const pion = base
-        .prepare("SELECT nom, pnj_id AS pnjId, derniere_attaque AS derniere FROM pion WHERE partie_id = ? AND id = ? AND type = 'pnj'")
-        .get(partieId, d.pionId) as { nom: string; pnjId: string | null; derniere: number | null } | undefined;
+        .prepare("SELECT nom, pnj_id AS pnjId, derniere_attaque AS derniere, affaibli FROM pion WHERE partie_id = ? AND id = ? AND type = 'pnj'")
+        .get(partieId, d.pionId) as { nom: string; pnjId: string | null; derniere: number | null; affaibli: string | null } | undefined;
       if (!pion) throw new ErreurPnj("Ce pion n'existe plus.");
       const fiche = lirePnj(pion.pnjId);
       if (!fiche) throw new ErreurPnj(`« ${pion.nom} » n'a pas de fiche dans la bibliothèque.`);
-      return { fiche, nom: pion.nom, pionId: d.pionId, derniere: pion.derniere };
+      return { fiche, nom: pion.nom, pionId: d.pionId, derniere: pion.derniere, affaibli: lireAffaiblissement(pion.affaibli) };
     }
     const fiche = lirePnj(d?.pnjId);
     if (!fiche) throw new ErreurPnj("Ce PNJ n'est plus dans la bibliothèque.");
-    return { fiche, nom: fiche.nom, pionId: null, derniere: dernieresAttaques.get(fiche.id) ?? null };
+    return { fiche, nom: fiche.nom, pionId: null, derniere: dernieresAttaques.get(fiche.id) ?? null, affaibli: null };
   }
 
   // Jet d'un PNJ : compétence, attaque ou parade avec une arme, esquive d'un monstre. Comme un jet
@@ -791,7 +796,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
   socket.on(
     "jet:pnj",
     proteger((d: Parameters<MessagesClient["jet:pnj"]>[0]) => {
-      const { fiche, nom, pionId: pionDuJet } = lirePnjDuJet(d);
+      const { fiche, nom, pionId: pionDuJet, affaibli } = lirePnjDuJet(d);
       const cible = d?.cible;
       let libelle: string;
       let valeur: number;
@@ -827,12 +832,12 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
           faveursAuto = effets.faveurs;
           fleauxAuto = effets.fleaux;
           arme = { action: cible.type, nom: a.nom, competence: "", degats: effets.degats, bonus: bonusEnDes(fiche), degatsLances: false };
-          if (mods?.manoeuvre && !manoeuvresPossibles(a, false).includes(mods.manoeuvre)) {
+          if (mods?.manoeuvre && !manoeuvresPossibles(a, tireADistance(a.portee)).includes(mods.manoeuvre)) {
             throw new ErreurPnj(`${manoeuvre(mods.manoeuvre)?.nom} : impossible avec ${a.nom}.`);
           }
           if (aLeTrait(a.traits, "perforant")) arme.perforante = true;
           if (mods?.manoeuvre) arme.manoeuvre = mods.manoeuvre;
-          if (mods?.manoeuvre === "lancer") arme.distance = true;
+          if (mods?.manoeuvre === "lancer" || tireADistance(a.portee)) arme.distance = true;
           if (effets.supplement) arme.supplement = effets.supplement;
           if (mods?.cibleATerre) arme.cibleATerre = true;
           if (mods?.surprise) arme.surprise = true;
@@ -848,6 +853,10 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
         fleaux: Math.min(BONUS_MAX, Number(d?.fleaux ?? 0) + fleauxAuto.length),
       });
       if (fleauxAuto.length > 0) resultat.fleauxEquipement = fleauxAuto;
+      if (arme && affaibli && arme.degats) {
+        arme.affaibli = affaibli;
+        if (affaibli === "moins-un") arme.degats = unDeDeMoins(arme.degats);
+      }
       if (arme) resultat.arme = arme;
       if (pionDuJet) resultat.pionId = pionDuJet;
       resultat.pnjNom = nom;
@@ -866,7 +875,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
   socket.on(
     "jet:attaqueMonstre",
     proteger((d: Parameters<MessagesClient["jet:attaqueMonstre"]>[0]) => {
-      const { fiche, nom, pionId, derniere } = lirePnjDuJet(d);
+      const { fiche, nom, pionId, derniere, affaibli } = lirePnjDuJet(d);
       if (fiche.categorie !== "monstre") throw new ErreurPnj(`« ${fiche.nom} » n'est pas un monstre.`);
       if (fiche.attaques.length === 0) throw new ErreurPnj(`Remplis d'abord les attaques de « ${fiche.nom} » (Gestion › PNJ).`);
       // Attaque choisie dans la liste par le MJ : pas de dé, et il peut reprendre la même.
@@ -887,6 +896,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
         texte: ligne.texte,
         ...(repetee ? { repetee: true } : {}),
         ...(choisie ? { choisie: true } : {}),
+        ...(affaibli ? { affaibli } : {}),
       };
       enregistrerEtDiffuser(`${nom} : attaque`, d?.secret === true, resultat, null);
       return { ok: true };

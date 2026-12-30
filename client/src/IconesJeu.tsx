@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { cleIcone, iconeJeuDe, ICONES_JEU, urlIconeJeu } from "../../shared/icones.ts";
+import { cleIcone, DOS_INITIATIVE, iconeJeuDe, ICONES_JEU, urlIconeJeu } from "../../shared/icones.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import { jeton, socket } from "./connexion.ts";
@@ -31,13 +31,15 @@ export function GestionIcones() {
   const presentes = ICONES_JEU.filter((i) => icones[i.cle]);
 
   async function envoyer(liste: File[]) {
-    // Une même icône peut être rangée dans plusieurs dossiers : la plus lourde est la plus nette.
+    // Un même nom peut servir dans plusieurs dossiers : celle du dossier « icons » d'abord, puis la
+    // plus lourde (la plus nette).
+    const rang = (f: File | undefined) => (f ? f.size + (/(^|\/)icons\//i.test(f.webkitRelativePath) ? 1e9 : 0) : 0);
     const retenues = new Map<string, File>();
     for (const f of liste) {
       const cle = /\.(webp|png|jpe?g|gif)$/i.test(f.name) ? cleIcone(f.name) : null;
-      if (cle && f.size > (retenues.get(cle)?.size ?? 0)) retenues.set(cle, f);
+      if (cle && rang(f) > rang(retenues.get(cle))) retenues.set(cle, f);
     }
-    if (retenues.size === 0) return setMessage({ ok: false, texte: "Aucune icône connue dans ce dossier : choisis le dossier « icons »." });
+    if (retenues.size === 0) return setMessage({ ok: false, texte: "Aucune icône connue dans ce dossier : choisis le dossier « assets » ou « icons »." });
     setMessage(null);
     const erreurs: string[] = [];
     let fait = 0;
@@ -61,7 +63,7 @@ export function GestionIcones() {
       </h3>
       <p className="discret petit">
         Elles remplacent les emojis des armes et protections de la fiche, des coffres de la carte et des trésors. Choisis le
-        dossier « icons » : l'outil prend celles qu'il connaît. Les retirer remet les emojis.
+        dossier « assets » : l'outil y prend les icônes qu'il connaît et le dos des cartes d'initiative. Les retirer remet les emojis.
       </p>
       <div className="import-tables">
         <button type="button" className="secondaire" disabled={avance !== null} onClick={() => dossier.current?.click()}>
@@ -82,7 +84,7 @@ export function GestionIcones() {
             void envoyer(liste);
           }}
         />
-        {presentes.length > 0 && (
+        {Object.keys(icones).length > 0 && (
           <BoutonConfirmer
             variante="lien"
             confirmation="Confirmer : remettre les emojis"
@@ -98,8 +100,9 @@ export function GestionIcones() {
         )}
         {message && <span className={message.ok ? "discret" : "erreur"}>{message.texte}</span>}
       </div>
-      {presentes.length > 0 && (
+      {Object.keys(icones).length > 0 && (
         <div className="grille-icones">
+          {icones[DOS_INITIATIVE] && <img src={urlIconeJeu(DOS_INITIATIVE, icones[DOS_INITIATIVE])} alt="Dos des cartes d'initiative" title="Dos des cartes d'initiative" loading="lazy" />}
           {presentes.map((i) => (
             <img key={i.cle} src={urlIconeJeu(i.cle, icones[i.cle])} alt={i.nom} title={i.nom} loading="lazy" />
           ))}

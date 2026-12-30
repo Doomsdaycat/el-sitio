@@ -4,7 +4,8 @@
 
 import { useRef, useState } from "react";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
-import { MARQUEURS, nomMarqueur, type EtatPion, type Pion } from "../../shared/carte.ts";
+import { AFFAIBLISSEMENTS, type Affaiblissement } from "../../shared/affaibli.ts";
+import { ICONE_STATUT, MARQUEURS, nomMarqueur, rappelsPion, STATUT_TEXTE_MAX, STATUTS_MAX, type EtatPion, type Pion, type StatutLibre } from "../../shared/carte.ts";
 import { pionsDuCombattant } from "../../shared/combat.ts";
 import type { Reponse } from "../../shared/messages.ts";
 import { FORMATS_IMAGE, urlImage } from "../../shared/scenes.ts";
@@ -12,6 +13,7 @@ import { AVATAR_TAILLE_MAX, estFeminin } from "../../shared/fiche.ts";
 import { jeton, socket } from "./connexion.ts";
 import { ouvrirFichePion, recadrer, useEtat } from "./etat.ts";
 import { GrillePortraits } from "./GrillePortraits.tsx";
+import { ChampEmoji } from "./ObjetLibre.tsx";
 import { ImageCadree, VignettePortrait } from "./ImageCadree.tsx";
 
 /** Ce qui est déplié sous les boutons d'un pion. */
@@ -34,7 +36,11 @@ async function deposerPortrait(pionId: string, fichier: File): Promise<Reponse> 
   }
 }
 
-function modifierPion(id: string, changement: { etat?: EtatPion; cache?: boolean; image?: string | null; marqueurs?: string[] }, repondre: (r: Reponse) => void) {
+function modifierPion(
+  id: string,
+  changement: { etat?: EtatPion; cache?: boolean; image?: string | null; marqueurs?: string[]; statuts?: StatutLibre[]; affaibli?: Affaiblissement | null },
+  repondre: (r: Reponse) => void,
+) {
   socket.emit("mj:modifierPion", { id, ...changement }, repondre);
 }
 
@@ -45,12 +51,12 @@ function useFeminin(pion: Pion): boolean {
   return fiche ? estFeminin(fiche) : false;
 }
 
-/** Icônes des marqueurs posés, avec leurs noms au survol. */
+/** Icônes des statuts libres et des marqueurs posés, avec leurs noms au survol. */
 export function IconesMarqueurs({ pion }: { pion: Pion }) {
   const feminin = useFeminin(pion);
-  const poses = MARQUEURS.filter((m) => pion.marqueurs.includes(m.id));
+  const poses = rappelsPion(pion, feminin);
   if (poses.length === 0) return null;
-  return <span title={poses.map((m) => nomMarqueur(m, feminin)).join(", ")}>{poses.map((m) => m.icone).join("")}</span>;
+  return <span title={poses.map((m) => m.nom).join(", ")}>{poses.map((m) => m.icone).join("")}</span>;
 }
 
 /** Pastille (ou portrait) d'un pion de PNJ : un clic ouvre le choix du portrait. */
@@ -121,8 +127,8 @@ export function ActionsPion(props: {
   const marqueurs = (
     <button
       type="button"
-      className={extension === "marqueurs" || p.marqueurs.length > 0 ? "secondaire actif" : "secondaire"}
-      title="Marqueurs de situation (empoisonné, endormi…)"
+      className={extension === "marqueurs" || p.marqueurs.length + p.statuts.length > 0 ? "secondaire actif" : "secondaire"}
+      title="Marqueurs (empoisonné, endormi…) et statut libre"
       aria-label={`Marqueurs de ${nom}`}
       aria-expanded={extension === "marqueurs"}
       onClick={() => basculer("marqueurs")}
@@ -203,6 +209,89 @@ export function ActionsPion(props: {
   );
 }
 
+/** Dégâts d'un PNJ : normaux, un dé de moins ou moitié (vu du MJ seul). */
+export function ReglageDegats({ pion: p }: { pion: Pion }) {
+  const [erreur, setErreur] = useState<string | null>(null);
+  return (
+    <div className="reglage-degats">
+      <span className="discret petit">Dégâts :</span>
+      {AFFAIBLISSEMENTS.map((a) => {
+        const actif = (p.affaibli ?? null) === a.id;
+        return (
+          <button
+            key={a.nom}
+            type="button"
+            className={actif ? "marqueur actif" : "marqueur"}
+            title={`${a.aide} Les joueurs ne voient pas ce réglage.`}
+            aria-pressed={actif}
+            onClick={() => modifierPion(p.id, { affaibli: a.id }, (r) => setErreur(r.ok ? null : r.erreur))}
+          >
+            {a.nom}
+          </button>
+        );
+      })}
+      {erreur && <p className="erreur">{erreur}</p>}
+    </div>
+  );
+}
+
+/**
+ * Statuts libres d'un pion : ceux déjà posés (un clic les retire), puis de quoi en écrire un autre
+ * (emoji et texte court). Tous ceux qui voient le pion les lisent au survol.
+ */
+function StatutsLibres({ pion: p, repondre }: { pion: Pion; repondre: (r: Reponse) => void }) {
+  const [icone, setIcone] = useState("");
+  const [texte, setTexte] = useState("");
+  const plein = p.statuts.length >= STATUTS_MAX;
+  return (
+    <>
+      {p.statuts.length > 0 && (
+        <div className="marqueurs-pion">
+          {p.statuts.map((s) => (
+            <button
+              key={s.texte}
+              type="button"
+              className="marqueur actif"
+              title="Retirer ce statut"
+              aria-label={`Retirer le statut ${s.texte}`}
+              onClick={() => modifierPion(p.id, { statuts: p.statuts.filter((x) => x.texte !== s.texte) }, repondre)}
+            >
+              {s.icone} {s.texte} ✕
+            </button>
+          ))}
+        </div>
+      )}
+      {!plein && (
+        <form
+          className="statut-libre"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (texte.trim() === "") return;
+            modifierPion(p.id, { statuts: [...p.statuts, { icone, texte }] }, (r) => {
+              repondre(r);
+              if (!r.ok) return;
+              setIcone("");
+              setTexte("");
+            });
+          }}
+        >
+          <ChampEmoji valeur={icone} defaut={ICONE_STATUT} nom="Emoji du statut" surChangement={setIcone} />
+          <input
+            value={texte}
+            placeholder="Statut libre : perché…"
+            maxLength={STATUT_TEXTE_MAX}
+            aria-label="Texte du statut libre"
+            onChange={(e) => setTexte(e.target.value)}
+          />
+          <button type="submit" className="secondaire" disabled={texte.trim() === ""}>
+            Ajouter
+          </button>
+        </form>
+      )}
+    </>
+  );
+}
+
 /** Ce qui se déplie sous les boutons : la liste des marqueurs ou le choix du portrait. */
 export function DetailActionsPion({ pion: p, extension, repondre }: { pion: Pion; extension: ExtensionPion; repondre: (r: Reponse) => void }) {
   const portraits = useEtat("portraits");
@@ -213,7 +302,7 @@ export function DetailActionsPion({ pion: p, extension, repondre }: { pion: Pion
   if (extension === "marqueurs") {
     return (
       <div className="choix-marqueurs">
-        {p.type === "pj" && <p className="discret petit">Ils suivent le personnage dans toutes les scènes.</p>}
+        {p.type === "pj" && <p className="discret petit">Les marqueurs suivent le personnage dans toutes les scènes ; un statut libre reste dans celle-ci.</p>}
         <div className="marqueurs-pion">
           {MARQUEURS.map((m) => {
             const actif = p.marqueurs.includes(m.id);
@@ -231,6 +320,7 @@ export function DetailActionsPion({ pion: p, extension, repondre }: { pion: Pion
             );
           })}
         </div>
+        <StatutsLibres pion={p} repondre={repondre} />
       </div>
     );
   }

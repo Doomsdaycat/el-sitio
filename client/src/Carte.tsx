@@ -291,10 +291,10 @@ export function Carte(props: {
   };
   // Points de santé d'un pion : la fiche pour un personnage joueur (tout le monde la voit) ; le
   // combat pour un PNJ (PS suivis par le MJ, jamais envoyés aux joueurs : pas de barre chez eux).
-  const vieDuPion = (p: Pion): { actuels: number; max: number } | null => {
+  const vieDuPion = (p: Pion): { actuels: number; max: number; temporaires?: number } | null => {
     if (p.type === "pj") {
       const f = fiches?.find((x) => x.joueurId === p.joueurId);
-      return f ? { actuels: f.psActuels, max: psMax(f) } : null;
+      return f ? { actuels: f.psActuels, max: psMax(f), temporaires: f.psTemporaires } : null;
     }
     // PNJ de la bibliothèque : PS portés par le pion ; sinon, PS suivis dans le combat.
     return p.ps ?? combat?.combattants.find((x) => x.type === "pnj" && x.pionId === p.id)?.ps ?? null;

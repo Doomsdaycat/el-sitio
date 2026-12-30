@@ -531,3 +531,25 @@ describe("Armes de jet", () => {
     assert.throws(() => appliquerModification(g, { champ: "armeLancee", id: g.armes[1].id, actif: true }), ErreurFiche);
   });
 });
+
+describe("PS temporaires", () => {
+  const avec = (n: number) => modifier(ficheVide(1), { champ: "psTemporaires", valeur: n });
+  it("perdus en premier, puis les PS ; jamais soignés", () => {
+    const f = avec(3);
+    const a = modifier(f, { champ: "psTotal", valeur: 11 }); // 10 + 3, deux dégâts
+    assert.deepEqual([a.psActuels, a.psTemporaires], [10, 1]);
+    const b = modifier(a, { champ: "psTotal", valeur: 6 });
+    assert.deepEqual([b.psActuels, b.psTemporaires], [6, 0]);
+    const c = modifier(modifier(b, { champ: "psTemporaires", valeur: 4 }), { champ: "psTotal", valeur: 12 });
+    assert.deepEqual([c.psActuels, c.psTemporaires], [8, 4]);
+    assert.throws(() => modifier(c, { champ: "psTotal", valeur: 15 }));
+  });
+  it("non cumulables : le plus grand est gardé ; 0 les retire ; rien à 0 PS", () => {
+    assert.throws(() => modifier(avec(5), { champ: "psTemporaires", valeur: 3 }));
+    assert.equal(modifier(avec(5), { champ: "psTemporaires", valeur: 8 }).psTemporaires, 8);
+    assert.equal(modifier(avec(5), { champ: "psTemporaires", valeur: 0 }).psTemporaires, 0);
+    const mourant = modifier(avec(5), { champ: "psTotal", valeur: 0 });
+    assert.deepEqual([mourant.psActuels, mourant.psTemporaires], [0, 0]);
+    assert.throws(() => modifier(mourant, { champ: "psTemporaires", valeur: 2 }));
+  });
+});

@@ -14,14 +14,14 @@ export interface ObjetLibre {
 }
 
 /** Champ de l'emoji : étroit, on y tape (ou colle) l'emoji de son choix. */
-function ChampEmoji(props: { valeur: string; surChangement: (v: string) => void; surFin?: () => void }) {
+export function ChampEmoji(props: { valeur: string; defaut?: string; nom?: string; surChangement: (v: string) => void; surFin?: () => void }) {
   return (
     <input
       className="emoji-objet"
       value={props.valeur.startsWith("@") ? "" : props.valeur}
-      placeholder={ICONES_OBJETS.libre}
+      placeholder={props.defaut ?? ICONES_OBJETS.libre}
       maxLength={16}
-      aria-label="Emoji de l'objet"
+      aria-label={props.nom ?? "Emoji de l'objet"}
       title="Tape ou colle l'emoji de ton choix (Windows + . ouvre le choix des emojis)"
       onChange={(e) => props.surChangement(e.target.value)}
       onBlur={props.surFin}

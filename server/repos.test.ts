@@ -64,3 +64,13 @@ describe("repos", () => {
     assert.throws(() => prendreRepos(blesse({ decede: true }), "intervalle", {}, 0, de(1), true), ErreurRepos);
   });
 });
+
+describe("repos et PS temporaires", () => {
+  it("gardés après une période, terminés par un intervalle", () => {
+    const f = blesse({ psTemporaires: 4 });
+    assert.equal(prendreRepos(f, "periode", {}, 0, de(2), false).fiche.psTemporaires, 4);
+    const r = prendreRepos(f, "intervalle", {}, 0, de(2), false);
+    assert.equal(r.fiche.psTemporaires, 0);
+    assert.equal(r.resultat.temporaires, 4);
+  });
+});

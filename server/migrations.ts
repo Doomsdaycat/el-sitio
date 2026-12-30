@@ -329,6 +329,10 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
     donnees BLOB NOT NULL
   );
   `,
+  // Statuts libres d'un pion (« perché »…) : liste en JSON d'emojis et de textes courts.
+  "ALTER TABLE pion ADD COLUMN statuts TEXT",
+  // Dégâts affaiblis d'un pion de PNJ : « moins-un », « moitie », ou rien (voir shared/affaibli.ts).
+  "ALTER TABLE pion ADD COLUMN affaibli TEXT",
 ];
 
 /** Nombre de migrations : la version du schéma d'une base à jour. */

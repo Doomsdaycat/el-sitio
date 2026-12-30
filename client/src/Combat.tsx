@@ -53,7 +53,7 @@ function usePnjDuCombat() {
 
 type Emettre = (evenement: string, donnees?: object) => void;
 
-function useNoms() {
+export function useNoms() {
   const fiches = useEtat("fiches");
   const presents = useEtat("presents");
   const nom = (x: Combattant): string => {
@@ -346,6 +346,7 @@ function Ordre(props: { combat: DonneesCombat; moiId: number; estMj: boolean; em
               {carte ? <button
                 type="button"
                 className="carte-initiative"
+                data-carte-initiative={carte.valeur}
                 disabled={!estMj}
                 title={estMj ? (carte.jouee ? "Remettre la carte face visible" : "Retourner la carte (tour joué ou réaction)") : `Carte ${carte.valeur}`}
                 onClick={() => emettre("mj:combat:retourner", { valeur: carte.valeur, jouee: !carte.jouee })}
@@ -381,8 +382,9 @@ function Ordre(props: { combat: DonneesCombat; moiId: number; estMj: boolean; em
                   <ReglagePs
                     actuels={f.psActuels}
                     max={psMax(f)}
+                    temporaires={f.psTemporaires}
                     suffixe=" PS"
-                    changer={(n) => emettre("fiche:modifier", { joueurId: f.joueurId, modification: { champ: "ps", valeur: n } })}
+                    changer={(n) => emettre("fiche:modifier", { joueurId: f.joueurId, modification: { champ: "psTotal", valeur: n } })}
                   />
                 )}
                 {estMj && x.ps && (
@@ -735,7 +737,7 @@ export function Combat({ moiId, estMj }: { moiId: number; estMj: boolean }) {
             <>
               <button
                 type="button"
-                className={carteCourante(combat) !== null ? "secondaire" : undefined}
+                className={carteCourante(combat) !== null ? "secondaire" : "bouton-round"}
                 disabled={carteCourante(combat) !== null}
                 title={
                   carteCourante(combat) !== null

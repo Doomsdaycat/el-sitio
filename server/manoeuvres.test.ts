@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ficheVide, niveauCompetence, preparerJetFiche, type Arme } from "../shared/fiche.ts";
 import { formuleDegats, peutLancerDegats, type EntreeJournal, type ResultatCompetence } from "../shared/jets.ts";
-import { choixCritiques, effetManoeuvre, effetsAttaque, issueManoeuvre, peutRepousser, lireModificateurs, manoeuvresPossibles, unDeDePlus } from "../shared/manoeuvres.ts";
+import { choixCritiques, effetManoeuvre, effetsAttaque, issueManoeuvre, peutRepousser, lireModificateurs, manoeuvresPossibles, tireADistance, unDeDePlus } from "../shared/manoeuvres.ts";
 
 const arme = (x: Partial<Arme>): Arme => ({
   id: "e", nom: "Épée large", competence: "epees", degats: "2D6", portee: "2", solidite: 15,
@@ -72,6 +72,9 @@ describe("attaques spéciales V2", () => {
   });
   it("coup critique : armure ignorée avec une arme perforante, attaque de plus au corps à corps", () => {
     assert.deepEqual(choixCritiques({}), ["double", "attaque"]);
+    // Arme d'un PNJ : à distance d'après sa portée.
+    assert.deepEqual(["30", "20 m", "100"].map(tireADistance), [true, true, true]);
+    assert.deepEqual(["2", "4 m", "FOR", "FORx2", "", null].map(tireADistance), [false, false, false, false, false, false]);
     assert.deepEqual(choixCritiques({ perforante: true }), ["double", "armure", "attaque"]);
     assert.deepEqual(choixCritiques({ perforante: true, distance: true }), ["double", "armure"]);
     const epee = preparerJetFiche({ ...ficheVide(1), armes: [arme({ traits: "Perforante, tranchante" })] }, { type: "attaque", armeId: "e" });

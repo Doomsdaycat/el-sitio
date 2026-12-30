@@ -3,7 +3,7 @@
 
 import { iconeArme } from "../../shared/icones.ts";
 import { IconeJeu } from "./iconesObjets.tsx";
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import {
   AGES,
   bonusDegats,
@@ -487,43 +487,140 @@ function Jauge(p: {
   maxParDefaut: number;
   maxFixe: number | null;
   modifiable: boolean;
+  /** PS temporaires : à droite de la barre, perdus en premier ; `surActuel` reçoit le total. */
+  temporaires?: number;
+  /** Habille le champ du maximum (PS temporaires du MJ). */
+  autourDuMax?: (champ: ReactNode) => ReactNode;
   surActuel: (n: number) => void;
   surMax: (n: number | null) => void;
 }) {
-  const part = p.max > 0 ? Math.min(100, (p.actuel / p.max) * 100) : 0;
+  const temporaires = p.temporaires ?? 0;
+  const total = p.actuel + temporaires;
+  // Avec des PS temporaires au-delà du maximum, toute la barre représente le total.
+  const echelle = Math.max(p.max, total, 1);
+  const champMax = (
+    <ChampNombre
+      label={`${p.nom} maximum (vide : ${p.maxParDefaut}, la valeur de ${p.sigle === "PS" ? "CON" : "VOL"})`}
+      valeur={p.maxFixe}
+      placeholder={String(p.maxParDefaut)}
+      min={MAX_FIXE_MIN}
+      max={MAX_FIXE_MAX}
+      videAutorise
+      desactive={!p.modifiable}
+      classe={p.maxFixe === null ? "max base" : "max"}
+      surValider={p.surMax}
+    />
+  );
   return (
     <div className={p.sigle === "PS" ? "jauge ps" : "jauge pv"}>
       <span className="jauge-sigle" title={p.nom}>
         {p.sigle}
       </span>
       {p.modifiable && (
-        <button type="button" className="secondaire" disabled={p.actuel <= 0} aria-label={`${p.nom} : moins 1`} onClick={() => p.surActuel(p.actuel - 1)}>
+        <button type="button" className="secondaire" disabled={p.actuel <= 0} aria-label={`${p.nom} : moins 1`} onClick={() => p.surActuel(total - 1)}>
           −
         </button>
       )}
       <span className="jauge-barre" aria-hidden="true">
-        <span style={{ width: `${part}%` }} />
+        <span style={{ width: `${(p.actuel / echelle) * 100}%` }} />
+        {temporaires > 0 && <span className="temporaires" style={{ width: `${(temporaires / echelle) * 100}%` }} />}
       </span>
       {p.modifiable && (
-        <button type="button" className="secondaire" disabled={p.actuel >= p.max} aria-label={`${p.nom} : plus 1`} onClick={() => p.surActuel(p.actuel + 1)}>
+        <button type="button" className="secondaire" disabled={p.actuel >= p.max} aria-label={`${p.nom} : plus 1`} onClick={() => p.surActuel(total + 1)}>
           +
         </button>
       )}
       <span className={p.actuel === 0 ? "jauge-chiffre vide" : "jauge-chiffre"}>
-        {p.actuel} /{" "}
-        <ChampNombre
-          label={`${p.nom} maximum (vide : ${p.maxParDefaut}, la valeur de ${p.sigle === "PS" ? "CON" : "VOL"})`}
-          valeur={p.maxFixe}
-          placeholder={String(p.maxParDefaut)}
-          min={MAX_FIXE_MIN}
-          max={MAX_FIXE_MAX}
-          videAutorise
-          desactive={!p.modifiable}
-          classe={p.maxFixe === null ? "max base" : "max"}
-          surValider={p.surMax}
-        />
+        {p.actuel}
+        {temporaires > 0 && (
+          <span className="ps-temporaires" title="PS temporaires, perdus en premier">
+            +{temporaires}
+          </span>
+        )}{" "}
+        /{" "}
+        {p.autourDuMax ? p.autourDuMax(champMax) : champMax}
       </span>
     </div>
+  );
+}
+
+/** Autour du maximum de PS (MJ) : y entrer ouvre un petit panneau pour donner ou retirer des PS temporaires. */
+function PsTemporaires({ fiche, modifier, children }: { fiche: Fiche; modifier: (m: ModificationFiche) => void; children: ReactNode }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [saisie, setSaisie] = useState("");
+  const zone = useRef<HTMLSpanElement>(null);
+  const panneau = useRef<HTMLFormElement>(null);
+  // Fermé par un clic à côté ou Échap.
+  useEffect(() => {
+    if (!ouvert) return;
+    const dehors = (e: Event) => {
+      if (!zone.current?.contains(e.target as Node)) setOuvert(false);
+    };
+    const echap = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") setOuvert(false);
+    };
+    document.addEventListener("pointerdown", dehors);
+    document.addEventListener("keydown", echap);
+    return () => {
+      document.removeEventListener("pointerdown", dehors);
+      document.removeEventListener("keydown", echap);
+    };
+  }, [ouvert]);
+  const regler = (valeur: number) => {
+    modifier({ champ: "psTemporaires", valeur });
+    setOuvert(false);
+  };
+  return (
+    <span
+      ref={zone}
+      className="max-avec-options"
+      onFocus={() => {
+        if (ouvert || fiche.psActuels === 0) return;
+        setSaisie("");
+        setOuvert(true);
+      }}
+      onBlur={(e) => {
+        // Au clavier : sortir du champ et du panneau ferme le panneau.
+        if (e.relatedTarget && !zone.current?.contains(e.relatedTarget)) setOuvert(false);
+      }}
+      onKeyDown={(e) => {
+        // Entrée dans le maximum : il est validé, on a fini.
+        if (e.key === "Enter" && !panneau.current?.contains(e.target as Node)) setOuvert(false);
+      }}
+    >
+      {children}
+      {ouvert && (
+        <form
+          ref={panneau}
+          className="panneau-temporaires"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (Number(saisie) > 0) regler(Number(saisie));
+          }}
+        >
+          <strong className="petit ps-temporaires">PS temporaires</strong>
+          <div className="repos-options">
+            <input
+              className="champ-nombre"
+              inputMode="numeric"
+              value={saisie}
+              maxLength={2}
+              aria-label="Nombre de PS temporaires"
+              onChange={(e) => setSaisie(e.target.value.replace(/\D/g, ""))}
+            />
+            <button type="submit" disabled={Number(saisie) === 0}>
+              Donner
+            </button>
+            {fiche.psTemporaires > 0 && (
+              <button type="button" className="lien" onClick={() => regler(0)}>
+                Retirer les {fiche.psTemporaires}
+              </button>
+            )}
+          </div>
+          <span className="discret petit">Perdus en premier, jamais soignés, non cumulables.</span>
+        </form>
+      )}
+    </span>
   );
 }
 
@@ -1590,7 +1687,17 @@ function FicheVue(props: {
             maxParDefaut={fiche.caracs.CON}
             maxFixe={fiche.psMaxFixe}
             modifiable={modifiable}
-            surActuel={(n) => modifier({ champ: "ps", valeur: n })}
+            temporaires={fiche.psTemporaires}
+            autourDuMax={
+              estMjFiche
+                ? (champ) => (
+                    <PsTemporaires fiche={fiche} modifier={modifier}>
+                      {champ}
+                    </PsTemporaires>
+                  )
+                : undefined
+            }
+            surActuel={(n) => modifier({ champ: "psTotal", valeur: n })}
             surMax={(n) => modifier({ champ: "psMax", valeur: n })}
           />
           <Jauge

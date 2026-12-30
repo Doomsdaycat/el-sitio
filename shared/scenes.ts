@@ -78,7 +78,7 @@ export function vuePourJoueurs(scene: Scene | null): Scene | null {
   return (
     scene && {
       ...scene,
-      pions: scene.pions.filter((p) => !invisiblePourJoueurs(p, scene)).map((p) => (p.type === "pnj" ? { ...p, pnjId: null, ps: null } : p)),
+      pions: scene.pions.filter((p) => !invisiblePourJoueurs(p, scene)).map((p) => (p.type === "pnj" ? { ...p, pnjId: null, ps: null, affaibli: null } : p)),
       objets: scene.objets.filter((o) => !objetInvisible(o, scene.brouillard)).map(objetPourJoueurs),
     }
   );

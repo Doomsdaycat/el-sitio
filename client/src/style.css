@@ -34,11 +34,14 @@
   /* Vert mousse, dans l'esprit des couvertures de Dragonbane (ancien accent : or #c9a25b). */
   --accent: #a4b866;
   --accent-texte: #191e1b;
+  --accent-fonce: #4e6b36;
   --ok: #6fbf73;
   --attente: #e0b04f;
   --erreur: #d9645a;
   /* Points de volonté : bleu clair, façon mana. */
   --mana: #7cc4e8;
+  /* PS temporaires : lilas (aussi VIE_TEMPORAIRE dans couleurs.ts). */
+  --temporaire: #c3a6e8;
   /* Or clair de la carte (couleurs.ts), pour l'éveil des marqueurs de progression. */
   --or-clair: #f3d58f;
   /* Couleurs complémentaires (voir docs/design-system/couleurs.md). */
@@ -1183,7 +1186,7 @@ select option {
   font-weight: 700;
 }
 
-.jauge button {
+.jauge > button {
   width: 1.8rem;
   padding: var(--esp-1) 0;
 }
@@ -1194,6 +1197,34 @@ select option {
   border-radius: var(--arrondi-pilule);
   background: var(--fond);
   overflow: hidden;
+  display: flex;
+}
+
+.jauge-barre > .temporaires.temporaires {
+  background: var(--temporaire);
+}
+
+.ps-temporaires {
+  color: var(--temporaire);
+}
+
+/* Maximum de PS du MJ : y entrer ouvre dessous le panneau des PS temporaires. */
+.max-avec-options {
+  position: relative;
+}
+
+.panneau-temporaires .repos-options .champ-nombre {
+  width: 3rem;
+  background: var(--fond);
+  border-color: var(--bordure);
+}
+
+.reglage-degats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+  margin: var(--esp-3) 0;
 }
 
 .jauge-barre > span {
@@ -1261,13 +1292,6 @@ select option {
   pointer-events: none;
 }
 
-.repos-duree {
-  display: block;
-  font-size: var(--texte-xs);
-  color: var(--discret);
-  font-weight: normal;
-}
-
 .repos-etat {
   color: var(--accent);
 }
@@ -1282,7 +1306,8 @@ select option {
   color: var(--discret);
 }
 
-.repos-periode {
+.repos-periode,
+.panneau-temporaires {
   position: absolute;
   top: 100%;
   right: 0;
@@ -1297,6 +1322,10 @@ select option {
   border: 1px solid var(--bordure);
   border-radius: var(--arrondi-l);
   box-shadow: var(--ombre-flottante);
+}
+
+.panneau-temporaires {
+  width: max-content;
 }
 
 .repos-options {
@@ -4191,6 +4220,12 @@ button.secondaire.fermer-gestion:hover {
 }
 
 /* Combat (MJ) : Round suivant, Participants, Fin du combat sur une seule ligne. */
+/* « Round suivant » : couleurs inversées, à ne pas confondre avec « Tour suivant ». */
+.bouton-round {
+  color: var(--texte);
+  background: var(--accent-fonce);
+}
+
 .actions-combat-mj {
   display: flex;
   flex-wrap: wrap;
@@ -4608,6 +4643,7 @@ h4.titre-bloc {
 /* Panneau d'un pion (clic sur le pion) : ses actions, puis sa fiche. */
 .actions-pion-panneau {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-3);
   margin: var(--esp-4) 0;
 }
@@ -4728,6 +4764,7 @@ h4.titre-bloc {
 .choix-image-pion,
 .choix-marqueurs {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-2);
 }
 
@@ -4739,6 +4776,21 @@ h4.titre-bloc {
   display: flex;
   flex-wrap: wrap;
   gap: var(--esp-2);
+}
+
+.statut-libre {
+  display: flex;
+  gap: var(--esp-2);
+}
+
+.statut-libre .emoji-objet {
+  flex: none;
+  padding-inline: var(--esp-1);
+}
+
+.statut-libre input:not(.emoji-objet) {
+  flex: 1;
+  min-width: 0;
 }
 
 button.marqueur {
@@ -6468,7 +6520,7 @@ input.titre-editeur-presentation {
 
 /* Cadre vert foncé : liserés emboîtés, filet intérieur et ornements de coin en pixels. */
 .fenetre-lancer {
-  --lancer-cadre: #4e6b36;
+  --lancer-cadre: var(--accent-fonce);
   --lancer-cadre-fonce: #2d4022;
   --lancer-ombre: #141a14;
   --lancer-filet: #34452a;
@@ -6662,6 +6714,203 @@ input.titre-editeur-presentation {
   }
 }
 
+/* Tirage d'initiative : cartes au centre, dos puis face, avant de rejoindre l'ordre du combat. */
+.fond-tirage {
+  position: fixed;
+  inset: 0;
+  z-index: var(--plan-bandeau);
+  display: grid;
+  place-content: center;
+  gap: var(--esp-6);
+  padding: var(--esp-6);
+  background: rgb(0 0 0 / 55%);
+  animation: apparition-fond 0.2s ease-out;
+  transition: background 0.4s;
+}
+
+.fond-tirage.part {
+  background: transparent;
+  pointer-events: none;
+}
+
+.fond-tirage h2 {
+  margin: 0;
+  text-align: center;
+  color: var(--accent);
+  font-family: "MedievalSharp", Georgia, serif;
+  font-size: 2rem;
+}
+
+.fond-tirage.part h2,
+.fond-tirage.part .cartes-tirage .nom-tirage.vu,
+.fond-tirage.part .aide-tirage {
+  opacity: 0;
+  transition-delay: 0s;
+}
+
+.cartes-tirage {
+  --largeur-carte: 9rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--esp-6);
+  max-width: calc(var(--par-ligne) * (var(--largeur-carte) + var(--esp-6)) - var(--esp-6));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cartes-tirage.nombreuses {
+  --largeur-carte: 7.5rem;
+}
+
+.cartes-tirage li {
+  width: var(--largeur-carte);
+  text-align: center;
+}
+
+.carte-tirage {
+  position: relative;
+  aspect-ratio: 357 / 498;
+  perspective: 50rem;
+  transition: transform 0.5s ease-in, opacity 0.5s ease-in;
+}
+
+.carte-tirage > * {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--arrondi-l);
+  box-shadow: var(--ombre-flottante);
+  backface-visibility: hidden;
+  transition: transform 0.45s;
+}
+
+/* MJ : toutes les cartes forment une seule zone ; au survol, la prochaine à retourner se soulève. */
+.zone-tirage {
+  justify-self: center;
+}
+
+.zone-tirage.active {
+  cursor: pointer;
+}
+
+.zone-tirage.active:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: var(--esp-4);
+  border-radius: var(--arrondi-l);
+}
+
+.zone-tirage.active .carte-tirage {
+  transition: transform 0.15s;
+}
+
+.zone-tirage.active:hover .prochaine,
+.zone-tirage.active:focus-visible .prochaine {
+  transform: translateY(-0.6rem);
+}
+
+@media (hover: none) {
+  .zone-tirage.active .prochaine {
+    transform: translateY(-0.6rem);
+  }
+}
+
+/* « Tout retourner » : l'une après l'autre. */
+.cartes-tirage.toutes .carte-tirage > *,
+.cartes-tirage.toutes .nom-tirage.vu {
+  transition-delay: calc(var(--rang) * 0.12s);
+}
+
+/* Dos du jeu : le papier de l'image est presque blanc ; teinté, il prend le beige de la face. */
+.carte-tirage .papier {
+  overflow: hidden;
+  background: radial-gradient(#ebdfc3 45%, #d6c59c);
+}
+
+.papier > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: multiply;
+}
+
+.carte-tirage .face {
+  transform: rotateY(180deg);
+}
+
+.carte-tirage.visible .dos {
+  transform: rotateY(-180deg);
+}
+
+.carte-tirage.visible .face {
+  transform: none;
+}
+
+/* Nom du combattant : une plaque sous sa carte, dans la police des titres. */
+.nom-tirage {
+  display: grid;
+  align-content: center;
+  min-height: 4.4rem;
+  margin: var(--esp-4) 0 0;
+  padding: var(--esp-2) var(--esp-3);
+  box-sizing: border-box;
+  background: var(--fond-carte);
+  border: 1px solid var(--accent);
+  border-radius: var(--arrondi-m);
+  box-shadow: var(--ombre-flottante);
+  overflow-wrap: anywhere;
+  opacity: 0;
+  transition: opacity 0.3s 0.2s;
+}
+
+.nom-tirage strong {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: var(--texte-xl);
+  line-height: 1.15;
+}
+
+.nombreuses .nom-tirage strong {
+  font-size: var(--texte-l);
+}
+
+.nom-tirage small {
+  color: var(--discret);
+  font-size: var(--texte-s);
+}
+
+.nom-tirage.vu {
+  opacity: 1;
+}
+
+.nom-tirage.moi {
+  background: var(--accent);
+  color: var(--fond);
+}
+
+.nom-tirage.moi small {
+  color: inherit;
+}
+
+.aide-tirage {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: var(--esp-5);
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fond-tirage,
+  .carte-tirage,
+  .carte-tirage > * {
+    animation: none;
+    transition: none;
+  }
+}
+
 /* Minuteur : posé sur la bande verte du bas du cadre (entre 3 et 6 px sous la fenêtre), il se vide des côtés vers le centre. */
 /* D'autres jets attendent leur tour : au-dessus de « qui lance », police des verdicts, en orangé ; ligne toujours réservée. */
 .en-attente-lancer {
@@ -6714,6 +6963,25 @@ input.titre-editeur-presentation {
 
 .degats-lancer .plus-tard {
   justify-self: start;
+}
+
+/* Dragon : jusqu'à quatre choix, deux par ligne (le dernier prend toute la ligne s'il est seul), « Plus tard » dessous. */
+.degats-lancer.critique {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.critique .boutons-degats {
+  grid-column: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.critique .boutons-degats > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.critique .plus-tard {
+  justify-self: center;
 }
 
 .degats-lancer .erreur {

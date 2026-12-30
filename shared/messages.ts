@@ -16,7 +16,8 @@ import type { Destinataire, PolicePresentation } from "./presentations.ts";
 import type { FichePnj, SaisiePnj } from "./pnj.ts";
 import type { TraitDessin } from "./dessin.ts";
 import type { TraitBrouillard } from "./brouillard.ts";
-import type { Case, EtatPion, Grille } from "./carte.ts";
+import type { Affaiblissement } from "./affaibli.ts";
+import type { Case, EtatPion, Grille, StatutLibre } from "./carte.ts";
 import type { Combat } from "./combat.ts";
 import type { CibleJetFiche, Fiche, ModeleArme, ModificationFiche } from "./fiche.ts";
 import type { EntreeJournal, IdEtat } from "./jets.ts";
@@ -156,6 +157,10 @@ export interface MessagesServeur {
   }) => void;
   /** Le MJ ferme la présentation chez tous. */
   "presentation:fermer": () => void;
+  /** Tirage d'initiative : le MJ retourne une carte chez tous (null : toutes). */
+  "tirage:retourner": (d: { valeur: number | null }) => void;
+  /** Le MJ envoie les cartes du tirage vers l'ordre du combat ; `lecture` : les montrer d'abord un instant. */
+  "tirage:partir": (d: { lecture: boolean }) => void;
   /** Combat en cours (null : pas de combat). Les joueurs reçoivent une version sans secrets. */
   combat: (combat: Combat | null) => void;
   /** Le lien de ce navigateur vient d'être supprimé par le MJ. */
@@ -268,7 +273,7 @@ export interface MessagesClient {
   ) => void;
   /** État d'un pion (mort, à terre), pion caché aux joueurs, image d'un pion de PNJ (null : aucune). */
   "mj:modifierPion": (
-    demande: { id: string; nom?: string; etat?: EtatPion; cache?: boolean; image?: string | null; marqueurs?: string[] },
+    demande: { id: string; nom?: string; etat?: EtatPion; cache?: boolean; image?: string | null; marqueurs?: string[]; statuts?: StatutLibre[]; affaibli?: Affaiblissement | null },
     reponse: (r: Reponse) => void,
   ) => void;
   "mj:retirerPion": (demande: { id: string }, reponse: (r: Reponse) => void) => void;
@@ -299,6 +304,10 @@ export interface MessagesClient {
   "carte:pointeur": (point: { sceneId: string; x: number; y: number }) => void;
   // --- Combat (MJ)
   "mj:combat:commencer": (d: Record<string, never>, reponse: (r: Reponse) => void) => void;
+  /** Tirage d'initiative : montrer la face d'une carte chez tous (null : de toutes). Rien n'est enregistré. */
+  "mj:tirage:retourner": (d: { valeur: number | null }, reponse: (r: Reponse) => void) => void;
+  /** Tirage d'initiative : les cartes rejoignent l'ordre du combat chez tous. */
+  "mj:tirage:partir": (d: { lecture?: boolean }, reponse: (r: Reponse) => void) => void;
   "mj:combat:finir": (d: Record<string, never>, reponse: (r: Reponse) => void) => void;
   "mj:combat:ajouterJoueurs": (d: Record<string, never>, reponse: (r: Reponse) => void) => void;
   "mj:combat:ajouterPnj": (

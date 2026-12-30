@@ -5,6 +5,7 @@
 | Variante | Classe | Apparence | Usage |
 |---|---|---|---|
 | Principal | `button` (par défaut) | Plein, accent | Une action principale par zone : Lancer, Montrer à tous, Créer |
+| Principal inversé | `button.bouton-round` | Plein `--accent-fonce`, texte parchemin, contour accent | « Round suivant » seulement, pour ne pas le confondre avec « Tour suivant » |
 | Secondaire | `button.secondaire` | Contour gris, texte parchemin | Actions courantes : Renommer, Réaction, − / + |
 | Danger | `button.danger` | Plein rouge | Confirmation d'une suppression (deuxième clic) |
 | Lien | `button.lien` | Texte souligné, discret | Actions rares ou de retour : Annuler, Fermer, Gérer… |

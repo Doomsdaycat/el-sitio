@@ -5,11 +5,11 @@ Idées d'évolution, rangées par thème. Claude lit ce fichier au début de cha
 
 Statuts : **à faire** · **en cours** · **plus tard** (mis de côté volontairement). Une idée terminée est retirée du fichier (elle reste notée dans CLAUDE.md et l'historique git).
 
-## Ordre proposé (28 décembre 2026, proposition de Claude après les premiers tests avec des joueurs ; lots 1 et 2 faits, lot 3 à présenter à Antoine)
+## Ordre proposé (28 décembre 2026, proposition de Claude après les premiers tests avec des joueurs ; lots 1, 2 et 3 faits, lot 4 à présenter à Antoine)
 
 1. **Gênes vues en jeu** : fait le 29 décembre 2026 (voir CLAUDE.md) ; reste à vérifier l'allègement des images sur le petit PC.
-2. **Images du jeu de base** : portraits des PNJ, plans et icônes faits les 29 et 30 décembre 2026 (voir CLAUDE.md). Cartes d'initiative : passées au lot 3.
-3. **Combat** : statut libre, PS temporaires, affaiblir un adversaire, animation du tirage d'initiative.
+2. **Images du jeu de base** : portraits des PNJ, plans et icônes faits les 29 et 30 décembre 2026 (voir CLAUDE.md). Dos des cartes d'initiative : fait avec le lot 3.
+3. **Combat** : statut libre, PS temporaires, PNJ affaibli et tirage d'initiative animé faits les 30 et 31 décembre 2026 (voir CLAUDE.md).
 4. **Fiche et accueil** : onglets cachés, export de la fiche.
 5. Ensuite : armes improvisées, création de personnage, GIF animés sur les pions. Notes de séance par un bot Discord : projet à part, mis de côté.
 
@@ -20,7 +20,7 @@ Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne
 | Idée | Statut | Notes |
 |---|---|---|
 | Notes de séance par un bot Discord | plus tard (cadrage à finir par Antoine) | Piste « en direct » étudiée le 10 décembre : bot Discord maison (son de chaque joueur), Whisper en continu sur le PC, API Claude (compte Console à part de Claude Pro, moins de 1 $ par séance) pour les notes à la fin et un résumé en cours de partie ; risque à vérifier d'abord : chiffrement des salons vocaux de Discord pour les bots. Journal général et journal par joueur, consigne personnalisable. Étude du 10 décembre 2026 : joueurs d'accord ; carte graphique GTX 1650 Ti (4 Go), suffisante pour Whisper. V1 recommandée : Craig enregistre (une piste par joueur), un script transcrit sur le PC (faster-whisper) en un fichier minuté « [hh:mm:ss] Nom : … », puis Antoine le dépose dans un projet Claude Pro avec sa consigne (pas d'API). Dossier à part `~/workspace/notes-seance`. Bonus : y joindre le journal des jets de Brumeland. |
-| Images du module Dragonbane (jeu de base) | en cours | 572 images déposées par Antoine dans `regles/assets_dragonbane_2` (28 décembre 2026) : usage personnel, **jamais dans le dépôt**, qui est public ; elles entrent dans l'outil par un import du MJ, comme les armes et les sorts. Contenu : environ 100 illustrations de personnages et monstres et autant de jetons ronds, 28 cartes, 20 cartes d'initiative, 40 trésors, 18 armes de fortune, 11 rumeurs, icônes (équipement, trésors, professions, familles). Textes des cartes et des plans en anglais : garder nos cartes en français, ne prendre que les dessins. Fait : portraits des PNJ, dépôt des plans par dossier, icônes d'équipement et de trésors. Reste : cartes d'initiative pour l'animation du tirage (lot 3 : le dos se reprend, les faces sont à redessiner en français). |
+| Images du module Dragonbane (jeu de base) | en cours | 572 images déposées par Antoine dans `regles/assets_dragonbane_2` (28 décembre 2026) : usage personnel, **jamais dans le dépôt**, qui est public ; elles entrent dans l'outil par un import du MJ, comme les armes et les sorts. Contenu : environ 100 illustrations de personnages et monstres et autant de jetons ronds, 28 cartes, 20 cartes d'initiative, 40 trésors, 18 armes de fortune, 11 rumeurs, icônes (équipement, trésors, professions, familles). Textes des cartes et des plans en anglais : garder nos cartes en français, ne prendre que les dessins. Fait : portraits des PNJ, dépôt des plans par dossier, icônes d'équipement et de trésors, dos des cartes d'initiative (faces redessinées par l'outil). Reste, sans demande précise : icônes de professions et de familles, rumeurs. |
 | Fiches d'aide (repos, survie…) pour Notion | à faire | Hors de l'outil. Claude les rédige en markdown, Antoine les colle dans Notion. |
 
 ## Tester et accueillir
@@ -37,9 +37,6 @@ Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne
 
 | Idée | Statut | Notes |
 |---|---|---|
-| PS temporaires | à faire | Ajouter des PS temporaires à un personnage. Règle maison validée par Antoine le 28 décembre 2026 : perdus en premier, jamais soignés, non cumulables (on garde le plus grand). Proposition : retirés à la main ou par un intervalle de repos ; barre d'une autre couleur sur la jauge et sous le pion. |
-| Affaiblir un adversaire | à faire | Baisser la force des attaques d'un PNJ en jeu. Proposition : réglage « Dégâts » sur le pion (normaux, −1 dé, moitié), visible du MJ seul, appliqué à ses jets et rappelé dans le journal du MJ ; la fiche du modèle ne change pas. |
-| Animation du tirage d'initiative | à faire | Comme les dés : les cartes se retournent au centre chez tous, puis rejoignent l'ordre du combat. Avec le dos et les faces des images du jeu de base ; suit la bascule « Animation des dés » (petits PC). |
 | Cacher des onglets de sa fiche | à faire | Œil discret sur chaque onglet, avec infobulle claire (« Visible de tous » / « Visible de toi et du MJ »). Validé par Antoine le 28 décembre 2026 : tout reste visible par défaut, et le MJ voit toujours tout. Le contenu caché ne doit pas être envoyé aux autres joueurs par le serveur, pas seulement masqué à l'écran. |
 | Exporter une fiche de personnage | à faire | Proposition : page mise en forme à imprimer ou à enregistrer en PDF depuis le navigateur. Un fichier réimportable dans une autre partie viendrait après. |
 | Plusieurs personnages par joueur, avec un personnage actif | à faire | Un joueur crée plusieurs fiches (remplaçant après une mort, compagnon d'armes, partie ponctuelle) et choisit lequel est actif : c'est lui qui a le pion dans les scènes, qui entre en combat et pour qui partent les jets en un clic. Les autres fiches restent visibles. Demande de revoir le lien « une fiche = un joueur » (pion, combat, jets « pour » un joueur). |
@@ -55,7 +52,7 @@ Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne
 
 | Idée | Statut | Notes |
 |---|---|---|
-| Statut libre sur un pion | à faire | « Perché », « caché derrière le bar »… : dans le menu 🌀, « ＋ Statut libre » avec un texte court (24 caractères) et un emoji au choix (📌 par défaut), affiché comme les autres marqueurs. |
+| Obstacles et décors de champ de bataille | à faire | Demande d'Antoine du 30 décembre 2026 : dans une scène immersive, un nouveau type d'objet, les obstacles : arbre, buisson, muret de terre, muret de pierre, terrain difficile, rivière. Une panoplie de décors à placer pour agrémenter un champ de bataille et affecter les lignes de vue et les déplacements. Proposition de Claude : V1, une palette « Décors » dans l'outil 🧰 Objets, posée d'un clic ou en glissant sur plusieurs cases (rivière, muret), dessinée sous les pions, avec l'effet lisible au survol ; V2, l'outil aide sans rien bloquer (entrer en terrain difficile propose le jet d'ACROBATIE prévu par les règles ; la règle 📏 signale un obstacle sur la ligne de tir : fléau si la cible est en partie masquée, tir impossible si elle est entièrement cachée). À trancher avant de coder : effet de chaque décor, et jusqu'où aller sur les lignes de vue (leur calcul automatique est hors périmètre dans CLAUDE.md). |
 | GIF animés sur les pions | à faire | Ils sont fixes sur la carte. Les animer, avec un bouton pause dans le détail du pion, quand on le sélectionne (demande d'Antoine). Coûteux pour un petit PC : pause d'office sur ces machines (proposition de Claude). |
 | Rumeurs d'aventure | plus tard (choix d'Antoine du 10 décembre 2026) | 11 cartes de rumeurs du jeu, résumées dans `regles/rumeurs.md` (hors dépôt). Piste : les tirer au hasard ou les montrer comme une présentation. |
 | Dés de lumière des torches | à faire | Après chaque période avancée sur l'horloge du jour, proposer le dé de la source de lumière (bougie D4, torche et lampe D6, lanterne D8 ; sur un 1 elle s'éteint). À faire avec ou après le repos. |

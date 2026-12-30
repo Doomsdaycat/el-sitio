@@ -204,6 +204,8 @@ export interface Fiche {
   age: string;
   caracs: Record<Carac, number>;
   psActuels: number;
+  /** PS temporaires (règle maison) : perdus en premier, jamais soignés, non cumulables. */
+  psTemporaires: number;
   pvActuels: number;
   etats: IdEtat[];
   /** Niveau de chaque compétence ; absente = chance de base. */
@@ -367,6 +369,7 @@ export function ficheVide(joueurId: number): Fiche {
     age: "",
     caracs: { FOR: 10, CON: 10, AGI: 10, INT: 10, VOL: 10, CHA: 10 },
     psActuels: 10,
+    psTemporaires: 0,
     pvActuels: 10,
     etats: [],
     competences: {},
@@ -400,6 +403,25 @@ export const possede = (f: Fiche | undefined, id: IdHeroique): boolean => !!f?.h
 
 // ---------------------------------------------------------------------------
 // Valeurs calculées (règles du livre, chapitre 2)
+
+export const PS_TEMPORAIRES_MAX = 99;
+
+/**
+ * Nouveau total de PS (PS + temporaires) : ce qui est perdu l'est d'abord sur les temporaires ;
+ * ce qui est regagné ne va qu'aux PS, jusqu'au maximum.
+ */
+export function repartirPs(ps: number, temporaires: number, max: number, total: number): { ps: number; temporaires: number } {
+  const perte = ps + temporaires - total;
+  if (perte < 0) return { ps: Math.max(ps, Math.min(max, total - temporaires)), temporaires };
+  const reste = Math.max(0, temporaires - perte);
+  return { ps: Math.max(0, total - reste), temporaires: reste };
+}
+
+/** Les PS d'une fiche après être passé à ce total (voir `repartirPs`). */
+export function changerPs(f: Fiche, total: number): Pick<Fiche, "psActuels" | "psTemporaires"> {
+  const r = repartirPs(f.psActuels, f.psTemporaires, psMax(f), total);
+  return { psActuels: r.ps, psTemporaires: r.temporaires };
+}
 
 export const psMax = (f: Fiche): number => f.psMaxFixe ?? f.caracs.CON;
 export const pvMax = (f: Fiche): number => f.pvMaxFixe ?? f.caracs.VOL;
@@ -597,6 +619,10 @@ export type ModificationFiche =
   | { champ: "nomPersonnage" | "famille" | "profession" | "age"; valeur: string }
   | { champ: "carac"; carac: Carac; valeur: number }
   | { champ: "ps" | "pv"; valeur: number }
+  /** PS et PS temporaires ensemble (boutons − / +) : une perte prend d'abord les temporaires. */
+  | { champ: "psTotal"; valeur: number }
+  /** Donner des PS temporaires (le plus grand nombre est gardé) ; 0 : les retirer. */
+  | { champ: "psTemporaires"; valeur: number }
   | { champ: "etat"; etat: IdEtat; actif: boolean }
   | { champ: "competence"; id: IdCompetence; valeur: number | null }
   | { champ: "ajouterEcole"; nom: string; niveau: number }
@@ -770,8 +796,23 @@ export function appliquerModification(
       f.pvActuels = Math.min(f.pvActuels, pvMax(f));
       break;
     }
+    case "psTemporaires": {
+      const n = entier(m.valeur, 0, PS_TEMPORAIRES_MAX, "PS temporaires");
+      if (n > 0 && f.psActuels === 0) throw new ErreurFiche("À 0 PS, il faut d'abord être sauvé.");
+      if (n > 0 && n <= f.psTemporaires) {
+        throw new ErreurFiche(`Déjà ${f.psTemporaires} PS temporaires : ils ne se cumulent pas, on garde le plus grand nombre.`);
+      }
+      f.psTemporaires = n;
+      break;
+    }
     case "ps":
-      f.psActuels = entier(m.valeur, 0, psMax(f), "Points de santé");
+    case "psTotal":
+      if (m.champ === "psTotal") {
+        const total = entier(m.valeur, 0, psMax(f) + f.psTemporaires, "Points de santé");
+        Object.assign(f, changerPs(f, total));
+      } else {
+        f.psActuels = entier(m.valeur, 0, psMax(f), "Points de santé");
+      }
       // PS qui remontent : fin des jets contre la mort (et le personnage n'est plus mort).
       if (f.psActuels > 0) {
         f.jetsMort = { reussites: 0, echecs: 0 };

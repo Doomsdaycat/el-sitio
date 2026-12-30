@@ -37,6 +37,7 @@ import { etatSelonPs, pionsInvisiblesPourJoueurs } from "./scenes.ts";
 import { lirePnj } from "./pnj.ts";
 import { ErreurPnj, FEROCITE_MAX } from "../shared/pnj.ts";
 import { salleJoueurs, salleMj } from "./salles.ts";
+import { sallePartie } from "./salles.ts";
 import { nettoyerTexte, proteger, type Io, type SocketBrumeland } from "./socket.ts";
 
 
@@ -557,6 +558,33 @@ export function brancherCombat(io: Io, socket: SocketBrumeland, partieId: number
       if (c.phase !== "round" || !m) throw new ErreurCombat("Aucun round en cours.");
       return { ...c, mouvements: { ...c.mouvements, [x.id]: { ...m, course: d.course === true } } };
     }),
+  );
+
+  // Animation du tirage : le MJ montre une carte (ou toutes) chez tout le monde ; le combat ne change pas.
+  socket.on(
+    "mj:tirage:retourner",
+    proteger(
+      socket,
+      (d: { valeur: number | null }): Reponse => {
+        const valeur = d?.valeur ?? null;
+        if (valeur !== null && !Number.isInteger(valeur)) return { ok: false, erreur: "Carte inconnue." };
+        io.to(sallePartie(partieId)).emit("tirage:retourner", { valeur });
+        return { ok: true };
+      },
+      { mj: true },
+    ),
+  );
+
+  socket.on(
+    "mj:tirage:partir",
+    proteger(
+      socket,
+      (d: { lecture?: boolean }): Reponse => {
+        io.to(sallePartie(partieId)).emit("tirage:partir", { lecture: d?.lecture === true });
+        return { ok: true };
+      },
+      { mj: true },
+    ),
   );
 
   // MJ : retourner ou remettre face visible n'importe quelle carte (monstre qui réagit, correction).

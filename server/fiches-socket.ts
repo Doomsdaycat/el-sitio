@@ -41,6 +41,10 @@ export function brancherFiches(io: Io, socket: SocketBrumeland, partieId: number
         if (demande.modification?.champ === "mortRemiseAZero" && socket.data.participant.role !== "mj") {
           return { ok: false, erreur: "Seul le Meneur de jeu peut annuler un décès." };
         }
+        // PS temporaires : donnés et retirés par le MJ (les dégâts les entament, qui que ce soit qui les note).
+        if (demande.modification?.champ === "psTemporaires" && socket.data.participant.role !== "mj") {
+          return { ok: false, erreur: "Seul le Meneur de jeu peut donner ou retirer des PS temporaires." };
+        }
         const nouvelle = appliquerModification(fiche, demande.modification as ModificationFiche);
         enregistrerFiche(partieId, nouvelle);
         diffuserFiche(io, partieId, nouvelle);

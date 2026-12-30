@@ -76,10 +76,13 @@ export const aLeTrait = (traits: string | null | undefined, trait: string): bool
 export const estArmeDeJet = (arme: { portee?: string | null; traits?: string | null }): boolean =>
   /^\s*FOR\b/i.test(arme.portee ?? "") || aLeTrait(arme.traits, "peut se lancer");
 
+/** Arme de tir d'après sa portée en mètres (« 30 », « 30 m ») : les armes de mêlée vont à 4 m au plus. */
+export const tireADistance = (portee: string | null | undefined): boolean => parseInt(portee ?? "", 10) >= 10;
+
 /**
  * Attaques spéciales possibles avec une arme : aucune à distance ; le point faible seulement
  * avec une arme perforante ; lancer seulement une arme de jet. (Pour un PNJ, la compétence est
- * inconnue : `distance` à false.)
+ * inconnue : `distance` vient de la portée, `tireADistance`.)
  */
 export function manoeuvresPossibles(arme: { traits?: string | null; portee?: string | null }, distance: boolean): IdManoeuvre[] {
   if (distance) return [];

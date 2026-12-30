@@ -59,7 +59,10 @@ export const ICONES_JEU: { cle: string; nom: string }[] = [
   { cle: "statue4", nom: "Statue" },
 ];
 
-const CLES = new Set(ICONES_JEU.map((i) => i.cle));
+/** Dos des cartes d'initiative (animation du tirage) : dossier « decks » du jeu, pas une icône à choisir. */
+export const DOS_INITIATIVE = "initiative-back";
+
+const CLES = new Set([...ICONES_JEU.map((i) => i.cle), DOS_INITIATIVE]);
 
 /** 200 Ko au plus par icône (celles du jeu font quelques Ko). */
 export const ICONE_TAILLE_MAX = 200 * 1024;

@@ -368,6 +368,13 @@ describe("plusieurs parties sur un même serveur", () => {
     );
     const mjDeces = await ouvrir(jetons.mj1);
     assert.deepEqual(await demander(mjDeces.socket, "fiche:modifier", { joueurId: moi, modification: { champ: "mortRemiseAZero" } }), { ok: true });
+    // PS temporaires : donnés par le MJ seulement ; le joueur note ses dégâts, qui les entament.
+    const temporaires = (s: typeof j1.socket, valeur: number) =>
+      demander<{ ok: boolean }>(s, "fiche:modifier", { joueurId: moi, modification: { champ: "psTemporaires", valeur } });
+    assert.equal((await temporaires(j1.socket, 3)).ok, false);
+    assert.equal((await temporaires(mjDeces.socket, 3)).ok, true);
+    assert.equal((await temporaires(j1.socket, 0)).ok, false);
+    assert.equal((await temporaires(mjDeces.socket, 0)).ok, true);
     // Attaque depuis la fiche (F4) : dégâts lancés une seule fois, par le joueur concerné ou le MJ.
     const fiche = (m: unknown) => demander(j1.socket, "fiche:modifier", { joueurId: moi, modification: m });
     await fiche({ champ: "competence", id: "epees", valeur: 18 });
@@ -574,6 +581,14 @@ describe("plusieurs parties sur un même serveur", () => {
     await attendre(100);
     const marques = (scenes().find((x) => x.id === crypte.id)!.pions.find((p) => p.id === gobelin.id) as unknown as { marqueurs: string[] }).marqueurs;
     assert.deepEqual(marques, ["empoisonne", "endormi"]);
+    // Statuts libres : nettoyés, refusés aux joueurs, lus par tous.
+    assert.equal((await demander<{ ok: boolean }>(j1.socket, "mj:modifierPion", { id: gobelin.id, statuts: [{ icone: "", texte: "perché" }] })).ok, false);
+    assert.deepEqual(await demander(mj.socket, "mj:modifierPion", { id: gobelin.id, statuts: [{ icone: "", texte: "  perché " }, { icone: "🍺🍺", texte: "au bar" }] }), { ok: true });
+    await attendre(100);
+    assert.deepEqual((scenes().find((x) => x.id === crypte.id)!.pions.find((p) => p.id === gobelin.id) as unknown as { statuts: unknown }).statuts, [
+      { icone: "📌", texte: "perché" },
+      { icone: "🍺", texte: "au bar" },
+    ]);
     // Supprimer le portrait : le pion reprend sa couleur.
     assert.deepEqual(await demander(mj.socket, "mj:supprimerImage", { id: depot.id }), { ok: true });
     await attendre(100);
@@ -733,6 +748,16 @@ describe("plusieurs parties sur un même serveur", () => {
     const suivi = () => mj.recu.filter((x) => x.evenement === "combat").at(-1)!.donnees as Suivi;
     const carteDe = (nom: string) => suivi().cartes.some((k) => k.combattantId === suivi().combattants.find((x) => x.nom === nom)?.id);
     assert.deepEqual(await demander(mj.socket, "mj:combat:tirer", {}), { ok: true });
+    // Animation du tirage : le MJ seul retourne les cartes, chez tous.
+    assert.equal((await demander<R>(j1.socket, "mj:tirage:retourner", { valeur: 1 })).ok, false);
+    assert.equal((await demander<R>(mj.socket, "mj:tirage:retourner", { valeur: "x" })).ok, false);
+    for (const valeur of [1, null]) assert.deepEqual(await demander(mj.socket, "mj:tirage:retourner", { valeur }), { ok: true });
+    await attendre(50);
+    assert.deepEqual(j1.recu.filter((x) => x.evenement === "tirage:retourner").map((x) => x.donnees), [{ valeur: 1 }, { valeur: null }]);
+    assert.equal((await demander<R>(j1.socket, "mj:tirage:partir", {})).ok, false);
+    assert.deepEqual(await demander(mj.socket, "mj:tirage:partir", {}), { ok: true });
+    await attendre(50);
+    assert.deepEqual(j1.recu.filter((x) => x.evenement === "tirage:partir").map((x) => x.donnees), [{ lecture: false }]);
     for (const i of [0, 1]) assert.deepEqual(await demander(mj.socket, "mj:combat:retirerPion", { id: pions[i].id }), { ok: true });
     assert.match((await demander<R>(mj.socket, "mj:combat:retirerPion", { id: pions[0].id })).erreur ?? "", /pas dans le combat/);
     assert.equal((await demander<R>(j1.socket, "mj:combat:ajouterPion", { id: pions[0].id })).ok, false);
@@ -880,7 +905,7 @@ describe("plusieurs parties sur un même serveur", () => {
     assert.equal((await demander<R>(j1.socket, "jet:pnj", { pionId: garde1.id, cible: { type: "attaque", index: 0 } })).ok, false);
     assert.deepEqual(await demander(mj.socket, "jet:pnj", { pionId: garde1.id, cible: { type: "attaque", index: 0 } }), { ok: true });
     await attendre(100);
-    type Entree = { libelle: string; resultat: { type: string; valeur?: number; arme?: { degats: string; bonus: string | null }; de?: number; titre?: string; repetee?: boolean } };
+    type Entree = { id: number; libelle: string; resultat: { type: string; valeur?: number; arme?: { degats: string; bonus: string | null }; de?: number; titre?: string; repetee?: boolean } };
     const journal = () => mj.recu.filter((x) => x.evenement === "journal:entree").map((x) => x.donnees as Entree);
     const attaque = journal().at(-1)!;
     assert.equal(attaque.libelle, "Garde 1 : Lance");
@@ -936,6 +961,27 @@ describe("plusieurs parties sur un même serveur", () => {
       else assert.notEqual(recuParJoueur().resultat, null);
     }
     assert.match((await demander<R>(mj.socket, "jet:attaqueMonstre", { pionId: pions[3].id, choix: 99 })).erreur ?? "", /plus dans la fiche/);
+
+    // PNJ affaibli : réglage et rappel pour le MJ seul, dégâts de son arme divisés par deux.
+    assert.equal((await demander<R>(j1.socket, "mj:modifierPion", { id: garde1.id, affaibli: "moitie" })).ok, false);
+    for (const id of [garde1.id, pions[3].id]) assert.deepEqual(await demander(mj.socket, "mj:modifierPion", { id, affaibli: "moitie" }), { ok: true });
+    await demander(mj.socket, "jet:attaqueMonstre", { pionId: pions[3].id, choix });
+    await attendre(50);
+    assert.equal((journal().at(-1)!.resultat as { affaibli?: string }).affaibli, "moitie");
+    assert.ok(!JSON.stringify(recuParJoueur().resultat).includes("affaibli"));
+    assert.ok(!JSON.stringify(temoin.recu.filter((x) => x.evenement === "scene").at(-1) ?? {}).includes("moitie"));
+    for (let k = 0; k < 60; k++) {
+      await demander(mj.socket, "jet:pnj", { pionId: garde1.id, cible: { type: "attaque", index: 0 }, faveurs: 3 });
+      await attendre(20);
+      const jet = journal().at(-1)!;
+      if (!(jet.resultat as { reussi?: boolean }).reussi) continue;
+      assert.deepEqual(await demander(mj.socket, "jet:degats", { id: jet.id }), { ok: true });
+      await attendre(50);
+      const d = journal().at(-1)!.resultat as { total?: number; avantMoitie?: number };
+      assert.equal(d.total, Math.ceil(d.avantMoitie! / 2));
+      break;
+    }
+    assert.ok((journal().at(-1)!.resultat as { avantMoitie?: number }).avantMoitie, "aucune attaque réussie en 60 essais");
 
     // PS du pion : à 0, il est mort ; s'ils remontent, il revient.
     assert.deepEqual(await demander(mj.socket, "mj:pion:ps", { id: garde1.id, actuels: 0 }), { ok: true });

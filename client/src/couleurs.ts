@@ -22,6 +22,8 @@ export const ROUGE_CLAIR = "#ff9a8f";
 export const VIE_HAUTE = "#8fc25a";
 export const VIE_MOYENNE = "#e0b84a";
 export const VIE_BASSE = "#ff6b5e";
+/** PS temporaires (--temporaire), au bout de la barre de vie. */
+export const VIE_TEMPORAIRE = "#c3a6e8";
 export const VIE_FOND_OPAQUE = "#2a2a2a";
 
 /** Sélection de dessins : cadre de la sélection (accent vert mousse) et cadre qu'on trace. */
