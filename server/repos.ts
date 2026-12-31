@@ -10,7 +10,7 @@ import { enregistrerFiche, lireFiche } from "./fiches.ts";
 import { lireHorloge } from "./horloge.ts";
 import { diffuserEntree } from "./jets-socket.ts";
 import { enregistrerJet } from "./journal.ts";
-import { listerParticipants } from "./partie.ts";
+import { tousLesPersonnages } from "./personnages.ts";
 import { proteger, type Io, type SocketBrumeland } from "./socket.ts";
 
 export interface DemandeRepos extends OptionsRepos {
@@ -39,7 +39,7 @@ export function brancherRepos(io: Io, socket: SocketBrumeland, partieId: number)
         enregistrerFiche(partieId, apres);
         diffuserFiche(io, partieId, apres);
         // Le MJ qui fait reposer un personnage : « pour » ce joueur, comme pour un jet.
-        const joueur = moi.id === joueurId ? null : listerParticipants(partieId).find((p) => p.id === joueurId);
+        const joueur = moi.id === joueurId ? null : tousLesPersonnages(partieId).find((p) => p.id === joueurId);
         const entree = enregistrerJet({
           partieId,
           auteurId: moi.id,
@@ -48,8 +48,8 @@ export function brancherRepos(io: Io, socket: SocketBrumeland, partieId: number)
           libelle: NOMS_REPOS[resultat.sorte],
           secret: false,
           resultat,
-          pourId: joueur?.nom ? joueur.id : null,
-          pourNom: joueur?.nom ?? null,
+          pourId: joueur?.id ?? null,
+          pourNom: joueur ? joueur.nom || joueur.joueur : null,
         });
         diffuserEntree(io, partieId, entree);
         return { ok: true };

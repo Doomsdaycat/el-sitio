@@ -4,15 +4,15 @@
 
 import type { CarteJeu } from "../../shared/cartes.ts";
 import { iconeTresor } from "../../shared/icones.ts";
-import { IconeJeu, IconeObjet } from "./iconesObjets.tsx";
+import { IconeObjet, IllustrationJeu } from "./iconesObjets.tsx";
 
 export function CarteJeuVue({ carte }: { carte: CarteJeu }) {
   const regles = carte.texte.split("\n").filter((l) => l.trim() !== "");
   return (
     <article className="carte-jeu">
       <header>
+        {carte.genre === "tresor" && <IllustrationJeu cle={iconeTresor(carte)} />}
         <h4>
-          {carte.genre === "tresor" && <IconeJeu cle={iconeTresor(carte)} />}
           {carte.icone && (
             <>
               <IconeObjet icone={carte.icone} />{" "}

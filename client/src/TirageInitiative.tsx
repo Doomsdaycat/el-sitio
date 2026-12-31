@@ -4,6 +4,7 @@
 // l'ordre du combat (rien ne part tout seul). Un joueur peut passer (chez lui seulement), par exemple si le MJ a perdu sa connexion. Suit la bascule « Animation des dés ». Le dos est celui du jeu
 // si le MJ l'a déposé (Gestion › Cartes), sinon il est dessiné ici ; la face l'est toujours.
 
+import { estASoi, type Acteur } from "../../shared/personnages.ts";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { cartesDe } from "../../shared/combat.ts";
 import { DOS_INITIATIVE, urlIconeJeu } from "../../shared/icones.ts";
@@ -74,7 +75,7 @@ const Face = ({ valeur, cachee }: { valeur: number; cachee: boolean }) => (
   </svg>
 );
 
-export function TirageInitiative({ moi }: { moi: { id: number; role: "mj" | "joueur" } }) {
+export function TirageInitiative({ moi }: { moi: Acteur }) {
   const tirage = useEtat("tirage");
   const { nom } = useNoms();
   // Les cartes de ce tirage, figées : un changement du combat pendant l'animation ne les bouge pas.
@@ -165,7 +166,7 @@ export function TirageInitiative({ moi }: { moi: { id: number; role: "mj" | "jou
             const vue = estVue(c);
             const siennes = cartesDe(depart.combat, x.id);
             const rang = siennes.length > 1 ? `carte ${siennes.findIndex((s) => s.valeur === c.valeur) + 1} sur ${siennes.length}` : null;
-            const aMoi = x.type === "pj" && x.joueurId === moi.id;
+            const aMoi = x.type === "pj" && estASoi(moi, x.joueurId);
             return (
               <li key={c.valeur} style={{ "--rang": i } as CSSProperties}>
                 <div

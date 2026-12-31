@@ -64,7 +64,7 @@ export function listerParties(): LignePartie[] {
     .prepare(
       `SELECT partie.id, partie.nom,
          (SELECT jeton FROM participant WHERE partie_id = partie.id AND role = 'mj' ORDER BY id LIMIT 1) AS jetonMj,
-         (SELECT count(*) FROM participant WHERE partie_id = partie.id AND role = 'joueur') AS joueurs
+         (SELECT count(*) FROM participant WHERE partie_id = partie.id AND role = 'joueur' AND proprietaire_id IS NULL) AS joueurs
        FROM partie ORDER BY partie.id`,
     )
     .all() as unknown as LignePartie[];
@@ -94,7 +94,7 @@ const COLONNES = "id, partie_id AS partieId, role, jeton, nom, etiquette";
 export function participantParJeton(jeton: string): Participant | undefined {
   const court = jeton.toLowerCase().replaceAll("-", "").replace(/^(.{4})(.{4})(.{4})$/, "$1-$2-$3");
   if (FORMAT_JETON.test(court)) {
-    return base.prepare(`SELECT ${COLONNES} FROM participant WHERE jeton = ?`).get(court) as
+    return base.prepare(`SELECT ${COLONNES} FROM participant WHERE jeton = ? AND proprietaire_id IS NULL`).get(court) as
       | Participant
       | undefined;
   }
@@ -131,7 +131,7 @@ export function listerInvitations(partieId: number): LigneInvitation[] {
   const lignes = base
     .prepare(
       `SELECT id, etiquette, nom, jeton, derniere_visite IS NOT NULL AS dejaVenu
-       FROM participant WHERE partie_id = ? AND role = 'joueur' ORDER BY ordre, id`,
+       FROM participant WHERE partie_id = ? AND role = 'joueur' AND proprietaire_id IS NULL ORDER BY ordre, id`,
     )
     .all(partieId) as unknown as (Omit<LigneInvitation, "dejaVenu"> & { dejaVenu: number })[];
   return lignes.map((l) => ({ ...l, dejaVenu: l.dejaVenu === 1 }));
@@ -151,7 +151,7 @@ export function creerInvitation(partieId: number, etiquette: string | null): num
 /** Nouvel ordre des invitations (tous les identifiants de joueurs, du haut vers le bas). Renvoie false si la liste ne correspond pas. */
 export function ordonnerInvitations(partieId: number, ids: number[]): boolean {
   const existants = (
-    base.prepare("SELECT id FROM participant WHERE partie_id = ? AND role = 'joueur'").all(partieId) as { id: number }[]
+    base.prepare("SELECT id FROM participant WHERE partie_id = ? AND role = 'joueur' AND proprietaire_id IS NULL").all(partieId) as { id: number }[]
   ).map((p) => p.id);
   const memeListe = ids.length === existants.length && new Set(ids).size === ids.length && ids.every((id) => existants.includes(id));
   if (!memeListe) return false;
@@ -170,7 +170,7 @@ export function ordonnerInvitations(partieId: number, ids: number[]): boolean {
 /** Supprime une invitation de joueur. Renvoie false si elle n'existe pas. Le MJ ne peut pas être supprimé. */
 export function supprimerInvitation(partieId: number, id: number): boolean {
   const resultat = base
-    .prepare("DELETE FROM participant WHERE id = ? AND partie_id = ? AND role = 'joueur'")
+    .prepare("DELETE FROM participant WHERE id = ? AND partie_id = ? AND role = 'joueur' AND proprietaire_id IS NULL")
     .run(id, partieId);
   return resultat.changes > 0;
 }
@@ -183,7 +183,7 @@ export function nomDejaPris(partieId: number, nom: string, saufId: number): bool
   // Comparaison faite ici plutôt qu'en SQL : lower() de SQLite ignore les lettres accentuées.
   const cle = (texte: string) => texte.toLocaleLowerCase("fr");
   const noms = base
-    .prepare("SELECT nom FROM participant WHERE partie_id = ? AND id <> ? AND nom IS NOT NULL")
+    .prepare("SELECT nom FROM participant WHERE partie_id = ? AND id <> ? AND nom IS NOT NULL AND proprietaire_id IS NULL")
     .all(partieId, saufId) as { nom: string }[];
   return noms.some((ligne) => cle(ligne.nom) === cle(nom));
 }
@@ -201,11 +201,11 @@ export interface LigneParticipant {
   nom: string | null;
 }
 
-/** Tous les participants de la partie : le MJ d'abord, puis les joueurs dans l'ordre d'invitation. */
+/** Toutes les personnes de la partie (pas leurs personnages, voir personnages.ts) : le MJ d'abord, puis les joueurs dans l'ordre d'invitation. */
 export function listerParticipants(partieId: number): LigneParticipant[] {
   return base
     .prepare(
-      `SELECT id, role, nom FROM participant WHERE partie_id = ?
+      `SELECT id, role, nom FROM participant WHERE partie_id = ? AND proprietaire_id IS NULL
        ORDER BY role = 'joueur', id`,
     )
     .all(partieId) as unknown as LigneParticipant[];

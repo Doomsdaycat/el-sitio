@@ -5,6 +5,7 @@ import type { Affaiblissement } from "./affaibli.ts";
 import type { Cadrage } from "./cadrage.ts";
 import type { Destinataire, PolicePresentation } from "./presentations.ts";
 import type { ResultatFortune } from "./objets.ts";
+import { estASoi, type Acteur } from "./personnages.ts";
 import type { ResultatTresor } from "./cartes.ts";
 import type { CleTable, ResultatTable } from "./tables.ts";
 import type { ResultatRepos } from "./repos.ts";
@@ -209,7 +210,7 @@ export interface ResultatHorloge {
   /** Valeur de l'horloge (périodes depuis le jour 1 à 6 h 00, voir shared/horloge.ts). */
   horloge: number;
   /** Météo à ce moment (absente : dégagé). */
-  meteo?: "degage" | "nuageux" | "pluvieux";
+  meteo?: "degage" | "nuageux" | "pluvieux" | "neigeux";
 }
 
 export type Resultat = ResultatCompetence | ResultatLibre | ResultatTable | ResultatTresor | ResultatFortune | ResultatPresentation | ResultatHorloge | ResultatRepos | ResultatTour | ResultatVoyage;
@@ -348,8 +349,8 @@ export function peutForcer(entree: EntreeJournal): boolean {
 }
 
 /** Vrai si cette personne a le droit de forcer la chance sur ce jet : le joueur concerné, ou le MJ. */
-export function peutForcerPar(entree: EntreeJournal, moi: { id: number; role: "mj" | "joueur" }): boolean {
-  return peutForcer(entree) && (moi.role === "mj" || joueurConcerne(entree) === moi.id);
+export function peutForcerPar(entree: EntreeJournal, moi: Acteur): boolean {
+  return peutForcer(entree) && (moi.role === "mj" || estASoi(moi, joueurConcerne(entree)));
 }
 
 /** Vrai si l'on peut lancer les dégâts de ce jet : une attaque réussie dont les dégâts n'ont pas été lancés. */
@@ -374,6 +375,6 @@ export const AIDE_CONTRE_ATTAQUE =
   "Parade sur un Dragon : contre-attaque qui touche d'office (ni esquive ni parade). Pas de contre-attaque si l'attaquant a aussi fait un Dragon, ni contre une attaque à distance.";
 
 /** Les dégâts se lancent par le joueur concerné ou par le MJ. */
-export function peutLancerDegatsPar(entree: EntreeJournal, moi: { id: number; role: "mj" | "joueur" }): boolean {
-  return peutLancerDegats(entree) && (moi.role === "mj" || joueurConcerne(entree) === moi.id);
+export function peutLancerDegatsPar(entree: EntreeJournal, moi: Acteur): boolean {
+  return peutLancerDegats(entree) && (moi.role === "mj" || estASoi(moi, joueurConcerne(entree)));
 }

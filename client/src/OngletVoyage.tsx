@@ -27,6 +27,7 @@ import {
 import { Bascule } from "./Bascule.tsx";
 import { socket } from "./connexion.ts";
 import { useEtat } from "./etat.ts";
+import { joueurDe } from "./noms.ts";
 
 type Nourrir = "chasser" | "pecher" | "glaner" | "cuisiner";
 
@@ -34,6 +35,7 @@ export function OngletVoyage() {
   const voyage = useEtat("voyage");
   const fiches = useEtat("fiches");
   const presents = useEtat("presents");
+  const personnages = useEtat("personnages");
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
   const [chasseur, setChasseur] = useState<number | null>(null);
@@ -47,7 +49,7 @@ export function OngletVoyage() {
   // Nom du personnage, sinon celui du joueur (comme dans le journal).
   const persos = (fiches ?? []).map((f) => ({
     id: f.joueurId,
-    nom: f.nomPersonnage.trim() || presents?.find((p) => p.id === f.joueurId)?.nom || "Sans nom",
+    nom: f.nomPersonnage.trim() || presents?.find((p) => p.id === joueurDe(personnages, f.joueurId))?.nom || "Sans nom",
   }));
   const repondre = (r: Reponse) => {
     setEnvoi(false);

@@ -36,7 +36,10 @@ import { brancherTables, envoyerTables } from "./tables.ts";
 import { brancherArmes, envoyerArmes } from "./armes.ts";
 import { brancherIcones, brancherRoutesIcones, envoyerIcones } from "./icones.ts";
 import { brancherCartes, envoyerCartes } from "./cartes.ts";
+import { brancherDecors } from "./decors.ts";
 import { brancherObjets } from "./objets.ts";
+import { brancherPersonnages, diffuserPersonnages, envoyerPersonnages } from "./personnages-socket.ts";
+import { numerosDe } from "./personnages.ts";
 import { brancherCadrages, envoyerCadrages } from "./cadrages.ts";
 import { brancherHorloge, envoyerHorloge } from "./horloge.ts";
 import { brancherVoyage, envoyerVoyage } from "./voyage.ts";
@@ -253,6 +256,8 @@ io.on("connection", (socket) => {
   // Tout le monde voit arriver cette personne, et elle reçoit la liste complète.
   diffuserPresents(partieId);
   envoyerJournal(socket, partieId);
+  // Avant les fiches et la scène : à qui est chaque personnage.
+  envoyerPersonnages(socket, partieId);
   envoyerFiches(socket, partieId);
   envoyerImages(socket, partieId);
   envoyerScenes(socket, partieId);
@@ -274,6 +279,7 @@ io.on("connection", (socket) => {
   brancherIcones(io, socket);
   brancherCartes(io, socket, partieId);
   brancherObjets(io, socket, partieId);
+  brancherDecors(io, socket, partieId);
   brancherSorts(io, socket);
   brancherCadrages(io, socket, partieId);
   brancherHorloge(io, socket, partieId);
@@ -282,6 +288,7 @@ io.on("connection", (socket) => {
   brancherPnj(io, socket, partieId);
   brancherPresentations(io, socket, partieId);
   brancherFiches(io, socket, partieId);
+  brancherPersonnages(io, socket, partieId);
   brancherImages(io, socket, partieId);
   brancherScenes(io, socket, partieId);
   brancherCombat(io, socket, partieId);
@@ -395,6 +402,8 @@ io.on("connection", (socket) => {
     "mj:supprimerInvitation",
     reserveMj(socket, async (demande: { id: number }) => {
       const id = Number(demande?.id);
+      // Tous les personnages de ce joueur partent avec son invitation.
+      const personnages = Number.isInteger(id) ? numerosDe(id) : [];
       if (!Number.isInteger(id) || !supprimerInvitation(partieId, id)) {
         return { ok: false, erreur: "Cette invitation n'existe plus." };
       }
@@ -404,7 +413,8 @@ io.on("connection", (socket) => {
       io.in(salle).disconnectSockets(true);
       diffuserInvitations(partieId);
       diffuserPresents(partieId);
-      io.to(sallePartie(partieId)).emit("fiche:supprimee", id);
+      for (const p of personnages) io.to(sallePartie(partieId)).emit("fiche:supprimee", p);
+      diffuserPersonnages(io, partieId);
       diffuserParties();
       diffuserScenes(io, partieId);
       diffuserCombat(io, partieId);
@@ -441,7 +451,9 @@ io.on("connection", (socket) => {
     diffuserInvitations(partieId);
     diffuserPresents(partieId);
     // Première fois que le joueur choisit son nom : sa fiche (vide) apparaît chez tout le monde.
-    diffuserFiche(io, partieId, ficheDuJoueur(partieId, participant.id));
+    const fiche = ficheDuJoueur(partieId, participant.id);
+    diffuserPersonnages(io, partieId);
+    diffuserFiche(io, partieId, fiche);
     apresNouveauJoueur(io, partieId);
     reponse({ ok: true });
   });

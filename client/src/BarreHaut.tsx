@@ -1,5 +1,5 @@
 // Barre fine en haut de l'écran : la partie (menu des parties pour le MJ), le rôle, le bouton
-// Gestion (MJ), et la pastille de connexion qui se déplie au survol (présents, serveur, version).
+// Gestion, et la pastille de connexion qui se déplie au survol (présents, serveur, version).
 
 import { useEffect } from "react";
 import type { Identite } from "../../shared/messages.ts";
@@ -60,13 +60,14 @@ export function BarreHaut({ identite, connecte, libelle, classeStatut, gestionOu
             </p>
           </div>
         </div>
-        {estMj && (
+        {/* Le joueur y gère ses personnages ; le MJ, toute la partie. */}
+        {identite && (estMj || identite.moi.nom !== null) && (
           <button
             type="button"
             className={gestionOuverte ? "bouton-gestion bouton-reglages secondaire actif" : "bouton-gestion bouton-reglages secondaire"}
             aria-expanded={gestionOuverte}
             aria-label="Gestion"
-            title="Gestion : invitations, parties, export et import"
+            title={estMj ? "Gestion : personnages, invitations, parties, export et import" : "Gestion : tes personnages"}
             onClick={surGestion}
           >
             ⚙️

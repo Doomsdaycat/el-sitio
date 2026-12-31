@@ -42,7 +42,7 @@ import { enregistrerFiche, lireFiche } from "./fiches.ts";
 import { apresHorloge, changerHorloge, lireHorloge } from "./horloge.ts";
 import { apresChanceForcee, diffuserEntree, jetDeVoyage, jetLibreDuMj } from "./jets-socket.ts";
 import { enregistrerJet, majResultat, trouverJet } from "./journal.ts";
-import { listerParticipants } from "./partie.ts";
+import { personnagesVisibles, proprietaireDe } from "./personnages.ts";
 import { salleMj } from "./salles.ts";
 import { diffuserScenes, etatSelonPs, marqueurPersonnage } from "./scenes.ts";
 import { RATIONS_MAX } from "../shared/fiche.ts";
@@ -155,12 +155,7 @@ export function envoyerVoyage(socket: SocketBrumeland, partieId: number): void {
 
 /** Personnages joueurs de la partie (avec une fiche), dans l'ordre des invitations. */
 function personnages(partieId: number): { id: number; nom: string }[] {
-  return listerParticipants(partieId)
-    .filter((p) => p.role === "joueur" && p.nom !== null)
-    .flatMap((p) => {
-      const f = lireFiche(partieId, p.id);
-      return f ? [{ id: p.id, nom: f.nomPersonnage.trim() || p.nom! }] : [];
-    });
+  return personnagesVisibles(partieId).flatMap((p) => (lireFiche(partieId, p.id) ? [{ id: p.id, nom: p.nom || p.joueur }] : []));
 }
 
 export function brancherVoyage(io: Io, socket: SocketBrumeland, partieId: number): void {
@@ -438,7 +433,7 @@ export function brancherVoyage(io: Io, socket: SocketBrumeland, partieId: number
         const r = jet?.resultat;
         if (!jet || r?.type !== "libre" || !r.rations) return { ok: false, erreur: "Ce jet n'existe plus." };
         if (r.rations.ajoutees) return { ok: false, erreur: "Ces rations sont déjà ajoutées." };
-        if (moi().role !== "mj" && moi().id !== r.rations.joueurId) return { ok: false, erreur: "Seul le joueur concerné ou le MJ peut les ajouter." };
+        if (moi().role !== "mj" && moi().id !== proprietaireDe(r.rations.joueurId)) return { ok: false, erreur: "Seul le joueur concerné ou le MJ peut les ajouter." };
         const f = lireFiche(partieId, r.rations.joueurId);
         if (!f) return { ok: false, erreur: "Fiche introuvable." };
         const apres = { ...f, rations: Math.min(RATIONS_MAX, f.rations + r.total) };

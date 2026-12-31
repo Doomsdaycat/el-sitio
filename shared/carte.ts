@@ -95,6 +95,16 @@ export function rappelsPion(pion: Pick<Pion, "statuts" | "marqueurs">, feminin: 
   ];
 }
 
+/**
+ * Ce que les pions d'un personnage joueur disent de lui, montré sur sa fiche : ses marqueurs (les
+ * mêmes dans toutes les scènes) ; à terre et statuts libres, d'après son pion de la scène montrée.
+ */
+export interface Situation {
+  marqueurs: IdMarqueur[];
+  aTerre: boolean;
+  statuts: StatutLibre[];
+}
+
 /** États possibles selon le type de pion. */
 export const ETATS_PION: Record<TypePion, EtatPion[]> = {
   pnj: ["normal", "mort", "a-terre"],

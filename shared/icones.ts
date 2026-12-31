@@ -1,9 +1,9 @@
 // Icônes du jeu (équipement, trésors) : petites images déposées par le MJ (Gestion › Cartes), jamais
-// dans le dépôt. Ici, seulement la correspondance : quels fichiers sont pris, et quelle icône va à
-// une arme, une protection ou un trésor. Sans image déposée, l'outil garde ses emojis.
+// dans le dépôt. Ici, seulement la correspondance : quels fichiers sont pris, et quelle image
+// illustre un trésor. Elles ne remplacent pas les icônes de l'interface (choix d'Antoine).
 // Dans un objet de la grille, une icône du jeu s'écrit « @jeu:potion ».
 
-import { lireValeur, type Piece } from "./cartes.ts";
+import { lireValeur, type Piece, type ResultatTresor } from "./cartes.ts";
 
 /** Fichiers reconnus (sans extension) et leur nom ; l'ordre est celui du choix d'une icône. */
 export const ICONES_JEU: { cle: string; nom: string }[] = [
@@ -84,13 +84,6 @@ export function iconeJeuDe(icone: string): string | null {
   return CLES.has(cle) ? cle : null;
 }
 
-/** Icône d'une arme de la fiche, d'après sa compétence ; null si aucune image ne lui va (lance, arbalète…). */
-export function iconeArme(arme: { nom: string; competence: string }): string | null {
-  if (/bouclier/i.test(arme.nom)) return "shield";
-  const par: Record<string, string> = { epees: "sword", haches: "axe", marteaux: "hammer", couteaux: "dagger-poison", arcs: "bow" };
-  return par[arme.competence] ?? null;
-}
-
 /** Mots reconnus dans le nom d'un trésor, du plus précis au plus général. */
 const MOTS: [RegExp, string][] = [
   [/bouclier/i, "shield"],
@@ -146,4 +139,14 @@ export function iconeTresor(t: { titre: string; valeur?: string | null; pieces?:
   }
   if (t.objet && /^(arme|armure|vêtement|instrument|marchandise)/i.test(t.titre)) return parMots(t.objet);
   return parMots(t.titre);
+}
+
+/** Illustration d'un trésor du journal ; un coffre dont le contenu ne dit rien montre un coffre. */
+export function illustrationTresor(r: ResultatTresor): string | null {
+  const cle = r.ecrit
+    ? r.pieces
+      ? tasDePieces(r.pieces.total, r.pieces.piece)
+      : parMots(r.texte)
+    : iconeTresor({ titre: r.titre, pieces: r.pieces, objet: r.sousTable?.ligne });
+  return cle ?? (r.coffre ? "copper-chest" : null);
 }

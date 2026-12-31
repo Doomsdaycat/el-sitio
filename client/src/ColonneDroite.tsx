@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { idCombat, estSonTour } from "../../shared/combat.ts";
 import { Combat } from "./Combat.tsx";
+import { useMiens } from "./noms.ts";
 import { useEtat } from "./etat.ts";
 import { Entree, Journal } from "./Journal.tsx";
 import { PanneauJet } from "./PanneauJet.tsx";
@@ -30,7 +31,8 @@ export function ColonneDroite({ moiId, estMj }: { moiId: number; estMj: boolean 
   if (onglet === "jets") vus.current = nombre;
   const nouveaux = Math.max(0, nombre - vus.current);
 
-  const monTour = estSonTour(combat, moiId);
+  const miens = useMiens(moiId);
+  const monTour = miens.some((id) => estSonTour(combat, id));
   // Pendant un combat : son dernier jet seulement (ni présentation, ni voyage, ni jet d'un absent).
   const dernier = (combat ? journal?.findLast((e) => e.combat === idCombat(combat)) : journal?.at(-1)) ?? null;
 
@@ -82,7 +84,7 @@ export function ColonneDroite({ moiId, estMj }: { moiId: number; estMj: boolean 
         )}
       </div>
 
-      <PanneauJet estMj={estMj} />
+      <PanneauJet estMj={estMj} moiId={moiId} />
     </section>
   );
 }

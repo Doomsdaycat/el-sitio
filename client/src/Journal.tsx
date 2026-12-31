@@ -1,7 +1,8 @@
 // Journal partagé des jets de dés, du plus récent au plus ancien.
 
-import { iconeTresor } from "../../shared/icones.ts";
-import { IconeJeu } from "./iconesObjets.tsx";
+import { estASoi } from "../../shared/personnages.ts";
+import { illustrationTresor } from "../../shared/icones.ts";
+import { IllustrationJeu } from "./iconesObjets.tsx";
 import { estPiege, gainTresor, type ResultatTresor } from "../../shared/cartes.ts";
 import { momentDe, plageIntervalle, texteHeure, type Meteo } from "../../shared/horloge.ts";
 import { CielPixels } from "./Horloge.tsx";
@@ -41,7 +42,7 @@ import type { GainRepos as Gain, ResultatRepos } from "../../shared/repos.ts";
 import { rappelAffaibli } from "../../shared/affaibli.ts";
 import { ACTIONS_VOYAGE, type ResultatVoyage } from "../../shared/voyage.ts";
 import { estFeminin } from "../../shared/fiche.ts";
-import { nomAuteur, nomCampAffiche, nomPour } from "./noms.ts";
+import { nomAuteur, nomCampAffiche, nomPour, useMiens } from "./noms.ts";
 
 function heure(iso: string): string {
   return new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
@@ -140,27 +141,30 @@ function DesTable({ r }: { r: ResultatTable }) {
   );
 }
 
-/** Trésor tiré au hasard : la carte, ses dés (pièces ou sous-table) et ce qu'on obtient. */
+/** Trésor tiré au hasard : la carte, ses dés (pièces ou sous-table) et ce qu'on obtient, avec l'illustration du jeu si elle est déposée. */
 function DesTresor({ r }: { r: ResultatTresor }) {
   return (
-    <div className="detail-jet">
-      <span className="des">
-        {r.pieces?.des.map((d, i) => (
-          <span key={i} className="de garde" title={`D${r.pieces!.faces}`}>
-            {d}
-          </span>
-        ))}
-        {r.sousTable && (
-          <span className="de garde" title={`D${r.sousTable.faces}`}>
-            {r.sousTable.de}
-          </span>
-        )}
-      </span>
-      <span className="discret">
-        <IconeJeu cle={r.ecrit ? null : iconeTresor({ ...r, objet: r.sousTable?.ligne })} sinon="💰" /> {r.titre}
-      </span>
-      {r.sousTable && <strong className="titre-table">{r.sousTable.ligne}</strong>}
-      {r.pieces && r.pieces.fois > 1 && <span className="discret petit">× {r.pieces.fois}</span>}
+    <div className="tresor-illustre">
+      <IllustrationJeu cle={illustrationTresor(r)} />
+      <div className="detail-jet">
+        <span className="des">
+          {r.pieces?.des.map((d, i) => (
+            <span key={i} className="de garde" title={`D${r.pieces!.faces}`}>
+              {d}
+            </span>
+          ))}
+          {r.sousTable && (
+            <span className="de garde" title={`D${r.sousTable.faces}`}>
+              {r.sousTable.de}
+            </span>
+          )}
+        </span>
+        <span className="discret">
+          💰 {r.titre}
+        </span>
+        {r.sousTable && <strong className="titre-table">{r.sousTable.ligne}</strong>}
+        {r.pieces && r.pieces.fois > 1 && <span className="discret petit">× {r.pieces.fois}</span>}
+      </div>
     </div>
   );
 }
@@ -501,7 +505,11 @@ export function Entree(props: {
   const etatsDejaSubis = ficheConcernee?.etats ?? [];
   const pour = nomPour(entree, fiches);
   const pourQui = useNomsDestinataires(r?.type === "presentation" ? r.destinataires : undefined, moiId);
-  const moi = { id: moiId, role: estMj ? ("mj" as const) : ("joueur" as const) };
+  const miens = useMiens(moiId);
+  const moi = { id: moiId, role: estMj ? ("mj" as const) : ("joueur" as const), personnages: miens };
+  const estAMoi = estASoi(moi, concerne);
+  /** Un joueur ne s'oppose pas à son propre personnage, sauf s'il en a un autre en jeu. */
+  const autreVisible = useEtat("personnages").some((p) => p.joueurId === moiId && !p.cache && p.id !== concerne);
   const opposant = trouverOpposant(entree.id, journal);
   const paire = r?.type === "competence" || masque ? paireOpposition(entree, journal) : null;
   const cibleDeOpposition =
@@ -511,7 +519,7 @@ export function Entree(props: {
     entree.forceDe === null &&
     entree.opposeA === null &&
     !opposant &&
-    (estMj || joueurConcerne(entree) !== moiId);
+    (estMj || !estAMoi || autreVisible);
   const peutForcerIci = peutForcerPar(entree, moi) && oppositionPermetDeForcer(entree, opposant);
 
   function repondre(rep: Reponse) {
@@ -531,12 +539,12 @@ export function Entree(props: {
 
   // Dragon sur un sort : reprendre ses PV (un des trois effets au choix), tant qu'aucun n'est choisi.
   const rendrePv =
-    !masque && r?.type === "competence" && !!r.sort && r.dragon && !r.sort.choixDragon && (estMj || concerne === moiId);
+    !masque && r?.type === "competence" && !!r.sort && r.dragon && !r.sort.choixDragon && (estMj || estAMoi);
 
   // Table proposée sous ce jet (T3) : incident après un Démon sur une attaque, terreur après un
   // jet de VOL raté ; une seule fois, par le joueur concerné ou le MJ.
   const proposee =
-    r?.type === "competence" && !r.tableLancee && !r.contreLaMort && (estMj || concerne === moiId)
+    r?.type === "competence" && !r.tableLancee && !r.contreLaMort && (estMj || estAMoi)
       ? tableProposee({ libelle: entree.libelle, reussi: r.reussi, demon: r.demon, arme: r.arme, sort: r.sort, voyage: r.voyage })
       : null;
   function lancerTable() {
@@ -668,7 +676,7 @@ export function Entree(props: {
           {proposee === "terreur" ? "Terreur" : proposee === "chasse" ? "Chasse" : "Incident"}
         </button>
       )}
-      {!masque && r?.type === "libre" && r.rations && !r.rations.ajoutees && (estMj || r.rations.joueurId === moiId) && (
+      {!masque && r?.type === "libre" && r.rations && !r.rations.ajoutees && (estMj || miens.includes(r.rations.joueurId)) && (
         <button
           type="button"
           className="secondaire"

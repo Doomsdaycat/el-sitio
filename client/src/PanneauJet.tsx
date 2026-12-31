@@ -17,7 +17,7 @@ import type { Reponse } from "../../shared/messages.ts";
 import { GROUPES_TABLES } from "../../shared/tables.ts";
 import { Bascule } from "./Bascule.tsx";
 import { socket } from "./connexion.ts";
-import { nomCampAffiche } from "./noms.ts";
+import { nomCampAffiche, nomPersonnage } from "./noms.ts";
 import { manoeuvre } from "../../shared/manoeuvres.ts";
 import { apresJet, changerAnimationDes, changerReglages, choisirCibleOpposition, useEtat } from "./etat.ts";
 
@@ -65,7 +65,7 @@ export function Compteur(props: {
   );
 }
 
-export function PanneauJet({ estMj }: { estMj: boolean }) {
+export function PanneauJet({ estMj, moiId }: { estMj: boolean; moiId: number }) {
   const [modeChoisi, setMode] = useState<Mode>("competence");
   // Jet en opposition : choisi avec le bouton « S'opposer » du journal.
   const cible = useEtat("cibleOpposition");
@@ -95,9 +95,12 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
   const table = tresor ? undefined : (remplies.find((t) => t.cle === tableChoisie) ?? remplies[0]);
   // MJ : pour qui lance-t-il ? "" = PNJ ou monstre, sinon l'id du joueur.
   const [pour, setPour] = useState("");
-  const presents = useEtat("presents");
   const fiches = useEtat("fiches");
-  const joueurs = (presents ?? []).filter((p) => p.role === "joueur" && p.nom !== null);
+  const personnages = useEtat("personnages").filter((p) => !p.cache);
+  const joueurs = personnages.map((p) => ({ id: p.id, nom: nomPersonnage(fiches, p.id, p.joueur) }));
+  // Joueur à plusieurs personnages en jeu : on lance pour l'actif (Gestion › Personnages).
+  const miens = estMj ? [] : personnages.filter((p) => p.joueurId === moiId);
+  const actif = miens.length > 1 ? miens.find((p) => p.actif) : undefined;
   // Si le joueur choisi disparaît de la liste (invitation supprimée), on revient à « PNJ ».
   const pourValide = joueurs.some((j) => String(j.id) === pour) ? pour : "";
   const pourId = estMj && pourValide !== "" ? Number(pourValide) : null;
@@ -148,7 +151,7 @@ export function PanneauJet({ estMj }: { estMj: boolean }) {
   const pret = mode === "competence" ? valeurOk : mode === "table" ? table !== undefined || tresor : formule.trim() !== "";
 
   // Rappel des options actives quand elles sont repliées (faveurs posées depuis une fiche…).
-  const pourNom = pourId !== null ? joueurs.find((j) => j.id === pourId)?.nom : null;
+  const pourNom = joueurs.find((j) => j.id === (pourId ?? actif?.id))?.nom ?? null;
   // Forme courte (une seule ligne), forme longue au survol.
   const rappel = [
     pourNom ? `pour ${pourNom}` : null,

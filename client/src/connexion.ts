@@ -34,6 +34,28 @@ function lireJeton(): string | null {
   return null;
 }
 
+const CLE_LIENS = "brumeland.liens";
+
+/** Liens de joueur ouverts dans ce navigateur, toutes parties confondues (pour y dupliquer un personnage). */
+export function liensOuverts(): string[] {
+  try {
+    const l = JSON.parse(localStorage.getItem(CLE_LIENS) ?? "[]") as unknown;
+    return Array.isArray(l) ? l.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Retient le lien de cette partie (30 au plus, le dernier ouvert en tête). */
+export function retenirLien(): void {
+  if (!jeton) return;
+  try {
+    localStorage.setItem(CLE_LIENS, JSON.stringify([jeton, ...liensOuverts().filter((x) => x !== jeton)].slice(0, 30)));
+  } catch {
+    // Sans gravité : cette partie ne sera pas proposée.
+  }
+}
+
 /** Oublie le jeton mémorisé (par exemple quand le lien n'est plus valide). */
 export function oublierJeton(): void {
   try {
@@ -54,3 +76,6 @@ export const socket: Socket<MessagesServeur, MessagesClient> = io({
   reconnectionDelay: 1000,
   reconnectionDelayMax: 5000,
 });
+
+// Seuls les liens de joueur servent : le MJ choisit parmi toutes les parties du serveur.
+socket.on("bienvenue", (identite) => identite.moi.role === "joueur" && retenirLien());

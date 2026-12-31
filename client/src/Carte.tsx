@@ -17,7 +17,7 @@ import { CADRAGE_NEUTRE, type Cadrage } from "../../shared/cadrage.ts";
 import { socket } from "./connexion.ts";
 import { ajouterPointeur, ouvrirFichePion, useEtat } from "./etat.ts";
 import { PanneauFichePion } from "./FichePnjJeu.tsx";
-import { nomPersonnage } from "./noms.ts";
+import { joueurDe, nomPersonnage, useMiens } from "./noms.ts";
 
 import { ApercuBrouillard, casesDeLImage, CoucheBrouillard } from "./CarteBrouillard.tsx";
 import { couleurTrace, Eclat, LignesGrille, Mesure, PionCarte, Signal, Trace, TraitsCarte } from "./CarteDessins.tsx";
@@ -36,8 +36,11 @@ import { Reglage, ReglagesMj } from "./ReglagesCarte.tsx";
 import { Bascule } from "./Bascule.tsx";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import { CarteJeuVue } from "./CarteJeuVue.tsx";
+import { CoucheDecors } from "./CarteDecors.tsx";
 import { ObjetCarte } from "./CarteObjets.tsx";
-import { ICONE_MYSTERE, ICONES_OBJETS, texteIcone, type ObjetGrille } from "../../shared/objets.ts";
+import { ChoixDecor } from "./ChoixDecor.tsx";
+import { casesDeLigne, infosDecor, REGLES_DECOR, type IdDecor } from "../../shared/decors.ts";
+import { ICONE_MYSTERE, ICONES_OBJETS, texteIcone, type GenreObjet, type ObjetGrille } from "../../shared/objets.ts";
 import { IconeObjet } from "./iconesObjets.tsx";
 import { ChoixObjetLibre, EditeurObjetLibre, type ObjetLibre } from "./ObjetLibre.tsx";
 import { ChoixContenuCoffre, nomTresor, resumeContenu, type Contenu } from "./ContenuCoffre.tsx";
@@ -46,7 +49,10 @@ import { basculerPleinEcran, usePleinEcran } from "./pleinEcran.ts";
 import { lireMolette } from "./molette.ts";
 import { usePincement } from "./doigt.ts";
 
-type Outil = "deplacer" | "regle" | "pointeur" | "dessin" | "brouillard" | "grille" | "objets";
+/** Espace insécable devant « ; » et « : », pour qu'ils ne passent pas seuls à la ligne. */
+const ponctuer = (t: string) => t.replace(/ ([;:])/g, "\u00a0$1");
+
+type Outil = "deplacer" | "regle" | "pointeur" | "dessin" | "brouillard" | "grille" | "objets" | "decors";
 
 /** Geste sur la carte : souris, ou doigt (tablette). */
 type GesteCarte = Konva.KonvaEventObject<MouseEvent | TouchEvent>;
@@ -96,6 +102,9 @@ export function Carte(props: {
   const fiches = useEtat("fiches");
   const cadrages = useEtat("cadrages");
   const presents = useEtat("presents");
+  const personnages = useEtat("personnages");
+  const miens = useMiens(moiId);
+  const estAMoi = (p: Pion) => p.joueurId !== null && miens.includes(p.joueurId);
   const reglesDistantes = useEtat("reglesDistantes");
   const pointeurs = useEtat("pointeurs");
   const reglagesOuverts = useEtat("reglagesOuverts");
@@ -128,7 +137,15 @@ export function Carte(props: {
   // dont le MJ a ouvert les actions.
   const cartesJeu = useEtat("cartes");
   const fortunes = cartesJeu.filter((c) => c.genre === "fortune");
-  const [genrePose, setGenrePose] = useState<"fortune" | "coffre" | "libre">("fortune");
+  const [genrePose, setGenrePose] = useState<GenreObjet>("fortune");
+  // Décors : celui qu'on pose, ou la gomme ; au pinceau ou par rectangle ; cachés aux joueurs ou non.
+  const [decorPose, setDecorPose] = useState<IdDecor>("arbre");
+  const [decorGomme, setDecorGomme] = useState(false);
+  const [decorPinceau, setDecorPinceau] = useState(true);
+  const [decorCache, setDecorCache] = useState(false);
+  const poseDecor = estMj && outil === "decors";
+  /** Case décorée sous le pointeur (son nom et son effet s'affichent). */
+  const [caseSurvolee, setCaseSurvolee] = useState<Case | null>(null);
   const [librePose, setLibrePose] = useState<ObjetLibre>({ icone: "", titre: "", texte: "" });
   const [fortunePosee, setFortunePosee] = useState("");
   const [mysterePose, setMysterePose] = useState(false);
@@ -274,7 +291,7 @@ export function Carte(props: {
 
   const nomDuPion = (p: Pion) => {
     if (p.type === "pnj" || p.joueurId === null) return p.nom;
-    const joueur = presents?.find((x) => x.id === p.joueurId)?.nom ?? "?";
+    const joueur = presents?.find((x) => x.id === joueurDe(personnages, p.joueurId))?.nom ?? "?";
     return nomPersonnage(fiches, p.joueurId, joueur);
   };
   // Image d'un pion : l'avatar de la fiche pour un personnage joueur, l'image choisie par le MJ pour un PNJ.
@@ -333,7 +350,7 @@ export function Carte(props: {
    */
   const limiteRound = (p: Pion) => {
     if (!combat || combat.phase !== "round" || p.joueurId === null) return null;
-    const concerne = estMj ? estSonTour(combat, p.joueurId) : p.joueurId === moiId;
+    const concerne = estMj ? estSonTour(combat, p.joueurId) : estAMoi(p);
     if (!concerne) return null;
     const x = combat.combattants.find((y) => y.type === "pj" && y.joueurId === p.joueurId);
     const m = x ? combat.mouvements[x.id] : undefined;
@@ -352,9 +369,9 @@ export function Carte(props: {
           Number(a.id === pionSurvole) - Number(b.id === pionSurvole) ||
           Number(b.etat === "mort") - Number(a.etat === "mort") ||
           Number(a.type === "pj") - Number(b.type === "pj") ||
-          Number(a.joueurId === moiId) - Number(b.joueurId === moiId),
+          Number(estAMoi(a)) - Number(estAMoi(b)),
       ),
-    [scene.pions, moiId, pionSurvole],
+    [scene.pions, moiId, personnages, pionSurvole],
   );
 
   const grille = scene.grille;
@@ -373,7 +390,7 @@ export function Carte(props: {
   };
 
   const crayon = outil === "dessin" && reglagesDessin.mode === "tracer";
-  const curseur = outil === "regle" || outil === "brouillard" || crayon ? "crosshair" : outil === "pointeur" ? "pointer" : "";
+  const curseur = outil === "regle" || outil === "brouillard" || poseDecor || crayon ? "crosshair" : outil === "pointeur" ? "pointer" : "";
   const epaisseurDessin = image ? epaisseurTrait(reglagesDessin, image.width, image.height) : 1;
   const repondreDessin = (r: Reponse) => setErreur(r.ok ? null : r.erreur);
   const modeSelection = outil === "dessin" && reglagesDessin.mode === "selection";
@@ -387,8 +404,11 @@ export function Carte(props: {
     survol: survolCarte,
     repondre: repondreDessin,
   });
+  // Brouillard et décors se posent du même geste : au pinceau, ou par rectangle.
+  const peint = outil === "brouillard" || poseDecor;
+  const auPinceau = poseDecor ? decorPinceau : brouillardPinceau;
   const casesSaisies = saisie
-    ? brouillardPinceau
+    ? auPinceau
       ? [...saisie.peintes.values()]
       : casesDuRectangle(saisie.debut, saisie.fin)
     : [];
@@ -404,6 +424,23 @@ export function Carte(props: {
     }
   }
 
+  /** Pose le décor choisi (ou gomme) sur les cases peintes. */
+  function envoyerDecors(cases: Case[]) {
+    const decor = decorGomme ? null : decorPose;
+    for (let i = 0; i < cases.length; i += CASES_PAR_ENVOI_MAX) {
+      socket.emit("mj:decor:peindre", { sceneId: scene.id, cases: cases.slice(i, i + CASES_PAR_ENVOI_MAX), decor, cache: decorCache }, (r: Reponse) =>
+        setErreur(r.ok ? null : r.erreur),
+      );
+    }
+  }
+
+  /** Décor sous le pointeur : retenu seulement quand la case change. */
+  function survolerDecor(p: { x: number; y: number } | null) {
+    const c = p && caseSous(p.x, p.y, grille);
+    const decoree = c && scene.decors.cases[cleCase(c)] ? c : null;
+    setCaseSurvolee((avant) => (avant?.col === decoree?.col && avant?.lig === decoree?.lig ? avant : decoree));
+  }
+
   // Gestes sur la carte, communs à la souris et au doigt (tablette).
   const presser = (e: GesteCarte) => {
     if ("touches" in e.evt) {
@@ -411,6 +448,7 @@ export function Carte(props: {
       setPionSurvole(null);
       setObjetSurvole(null);
     }
+    setCaseSurvolee(null);
     if (modeSelection) {
       const p = pointImage(e.target.getStage());
       if (p && boutonPrincipal(e.evt)) selection.presserVide(p, e.evt.shiftKey);
@@ -421,7 +459,8 @@ export function Carte(props: {
       if (p) setTraitEnCours([Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]);
       return;
     }
-    if (outil === "brouillard") {
+    if (peint) {
+      if (!boutonPrincipal(e.evt)) return;
       const p = pointImage(e.target.getStage());
       if (!p) return;
       const c = caseSous(p.x, p.y, grille);
@@ -447,14 +486,18 @@ export function Carte(props: {
       if (p) setTraitEnCours((l) => (l ? ajouterPoint(l, p.x, p.y, 3 / echelle) : l));
       return;
     }
-    if (outil === "brouillard" && saisie) {
+    if (peint && saisie) {
       const p = pointImage(e.target.getStage());
       if (!p) return;
       const c = caseSous(p.x, p.y, grille);
       if (c.col === saisie.fin.col && c.lig === saisie.fin.lig) return;
-      const peintes = brouillardPinceau ? new Map(saisie.peintes).set(cleCase(c), c) : saisie.peintes;
+      const peintes = auPinceau ? new Map(saisie.peintes) : saisie.peintes;
+      if (auPinceau) for (const x of poseDecor ? casesDeLigne(saisie.fin, c) : [c]) peintes.set(cleCase(x), x);
       setSaisie({ ...saisie, fin: c, peintes });
       return;
+    }
+    if (!maRegle && (outil === "deplacer" || outil === "regle") && "buttons" in e.evt && e.evt.buttons === 0) {
+      survolerDecor(pointImage(e.target.getStage()));
     }
     if (outil !== "regle" || !maRegle) return;
     const p = pointImage(e.target.getStage());
@@ -477,8 +520,9 @@ export function Carte(props: {
       });
       return;
     }
-    if (outil === "brouillard" && saisie) {
-      envoyerBrouillard(casesSaisies, brouillardReveler);
+    if (peint && saisie) {
+      if (poseDecor) envoyerDecors(casesSaisies);
+      else envoyerBrouillard(casesSaisies, brouillardReveler);
       setSaisie(null);
       return;
     }
@@ -487,6 +531,7 @@ export function Carte(props: {
     envoyerRegle(null, true);
   };
   const quitter = () => {
+    setCaseSurvolee(null);
     if (selection.suit()) selection.relacher();
     if (traitEnCours) {
       envoyerTrait(scene.id, reglagesDessin, epaisseurDessin, traitEnCours, (r) => {
@@ -507,6 +552,8 @@ export function Carte(props: {
       return;
     }
     if (outil === "deplacer" && objetOuvert) setObjetOuvert(null);
+    // Au doigt : toucher un décor montre son effet, comme le survol.
+    if (outil === "deplacer" && !("button" in e.evt)) survolerDecor(pointImage(e.target.getStage()));
     if (outil !== "pointeur") return;
     const p = pointImage(e.target.getStage());
     if (!p) return;
@@ -535,6 +582,17 @@ export function Carte(props: {
       zoomerVers(facteur, x, y);
     },
   });
+
+  /** Place d'une bulle à côté d'une case, sans sortir du cadre. */
+  function placeBulle(c: Case): React.CSSProperties {
+    const coin = coinCase(c, grille);
+    const x = vue.x + (coin.x + grille.taille) * echelle + 8;
+    const y = vue.y + coin.y * echelle;
+    // Dans la moitié basse de la scène, la bulle remonte (son bas sur le bas de la case).
+    const bas = vue.y + (coin.y + grille.taille) * echelle;
+    const vertical = y > h / 2 ? { bottom: Math.max(4, h - bas) } : { top: Math.max(4, y) };
+    return x + 300 > l ? { right: l - (vue.x + coin.x * echelle) + 8, ...vertical } : { left: x, ...vertical };
+  }
 
   const sousUnPion = (o: ObjetGrille) =>
     scene.pions.some((p) => o.col >= p.col && o.col < p.col + p.taille && o.lig >= p.lig && o.lig < p.lig + p.taille);
@@ -579,7 +637,8 @@ export function Carte(props: {
                   ...(estMj && scene.brouillard.actif
                     ? ([["brouillard", "☁️ Brouillard", "Révéler ou recouvrir des zones de la carte"]] as const)
                     : []),
-                  ...(estMj ? ([["objets", "🧰 Objets", "Poser une arme de fortune, un coffre ou un objet libre sur une case"]] as const) : []),
+                  ...(estMj ? ([["objets", "🧰 Objets", "Poser sur la carte une arme de fortune, un coffre ou un objet libre"]] as const) : []),
+                  ...(estMj ? ([["decors", "🌳 Décors", "Placer des arbres, des murs, une rivière, des plateformes… : clique sur une case, ou glisse sur plusieurs"]] as const) : []),
                   ...(estMj ? ([["grille", "📐 Grille", "Caler la grille sur celle dessinée sur l'image"]] as const) : []),
                 ] as const
               ).map(([id, nom, aide]) => (
@@ -663,7 +722,7 @@ export function Carte(props: {
                   {ICONES_OBJETS.libre} Objet libre
                 </button>
               </span>
-              {/* Un seul choix, juste après les deux boutons : l'arme, ou le contenu du coffre. */}
+              {/* Un seul choix, juste après les boutons : l'arme, le contenu du coffre… */}
               <span className="choix-objet">
                 {genrePose === "fortune" ? (
                   <select value={fortunePosee} onChange={(e) => setFortunePosee(e.target.value)} aria-label="Arme de fortune à poser">
@@ -686,6 +745,41 @@ export function Carte(props: {
                 <IconeObjet icone={ICONE_MYSTERE} /> Mystère
               </Bascule>
               {fortunes.length === 0 && genrePose === "fortune" && <span className="discret petit">Aucune arme de fortune : Gestion › Cartes.</span>}
+            </div>
+          )}
+          {outil === "decors" && (
+            <div className="barre barre-options">
+              <span className="nom-options">Décor :</span>
+              <ChoixDecor
+                decor={decorPose}
+                gomme={decorGomme}
+                nombre={Object.keys(scene.decors.cases).length}
+                choisir={(d) => {
+                  setDecorPose(d);
+                  setDecorGomme(false);
+                }}
+                viderTout={() => socket.emit("mj:decor:vider", { sceneId: scene.id }, (r: Reponse) => setErreur(r.ok ? null : r.erreur))}
+              />
+              <button
+                type="button"
+                className={decorGomme ? "outil actif" : "outil secondaire"}
+                aria-pressed={decorGomme}
+                title="Enlever les décors des cases où l'on passe"
+                onClick={() => setDecorGomme(!decorGomme)}
+              >
+                🧽 Gomme
+              </button>
+              <span className="groupe-outils" role="group" aria-label="Forme">
+                <button type="button" className={decorPinceau ? "outil actif" : "outil secondaire"} title="Case par case : clique, ou glisse" aria-label="Case par case" onClick={() => setDecorPinceau(true)}>
+                  🖌
+                </button>
+                <button type="button" className={!decorPinceau ? "outil actif" : "outil secondaire"} title="Remplir un rectangle" aria-label="Zone" onClick={() => setDecorPinceau(false)}>
+                  ▭
+                </button>
+              </span>
+              <Bascule petit actif={decorCache} aide="Les décors posés maintenant ne se voient que chez toi. Pour les montrer, repasse dessus sans « Caché »." surChangement={setDecorCache}>
+                🙈 Caché
+              </Bascule>
             </div>
           )}
           {outil === "grille" && (
@@ -765,6 +859,7 @@ export function Carte(props: {
                   }}
                 >
                   {image && <ImageKonva image={image.element} width={image.width} height={image.height} />}
+                  {image && Object.keys(scene.decors.cases).length > 0 && <CoucheDecors decors={scene.decors} grille={grille} l={image.width} h={image.height} />}
                   {image && grille.visible && (
                     <LignesGrille grille={grille} l={image.width} h={image.height} echelle={echelle} />
                   )}
@@ -786,7 +881,7 @@ export function Carte(props: {
                     <CoucheBrouillard brouillard={scene.brouillard} grille={grille} l={image.width} h={image.height} estMj={estMj} />
                   )}
                   {saisie && casesSaisies.length > 0 && (
-                    <ApercuBrouillard cases={casesSaisies} grille={grille} reveler={brouillardReveler} echelle={echelle} />
+                    <ApercuBrouillard cases={casesSaisies} grille={grille} reveler={poseDecor ? !decorGomme : brouillardReveler} echelle={echelle} />
                   )}
                   {scene.objets.filter((o) => !sousUnPion(o)).map(dessinerObjet)}
                   {combat?.phase === "round" &&
@@ -816,7 +911,7 @@ export function Carte(props: {
                       feminin={femininDuPion(p)}
                       grille={grille}
                       echelle={echelle}
-                      deplacable={outil === "deplacer" && (estMj || p.joueurId === moiId)}
+                      deplacable={outil === "deplacer" && (estMj || estAMoi(p))}
                       deplacementMax={deplacementDuPion(p)}
                       limiteRound={limiteRound(p)}
                       actif={pionActif(p)}
@@ -850,20 +945,29 @@ export function Carte(props: {
           )}
           {!image && <p className="chargement-scene discret">Chargement de la carte…</p>}
           {(() => {
+            // Décor survolé : son nom et son effet, en petit, si aucun pion ni objet n'est survolé.
+            const decor = caseSurvolee && !pionSurvole && !objetSurvole && !objetOuvert ? scene.decors.cases[cleCase(caseSurvolee)] : undefined;
+            if (!caseSurvolee || !decor) return null;
+            const d = infosDecor(decor);
+            return (
+              <div className="bulle-objet bulle-decor" key={cleCase(caseSurvolee)} style={placeBulle(caseSurvolee)}>
+                <strong>{d.nom}</strong>
+                <span>{ponctuer(d.effet)}</span>
+                {REGLES_DECOR[decor]?.map((regle) => (
+                  <span key={regle} className="discret">
+                    {ponctuer(regle)}
+                  </span>
+                ))}
+                {scene.decors.caches.includes(cleCase(caseSurvolee)) && <span className="discret">🙈 Caché aux joueurs</span>}
+              </div>
+            );
+          })()}
+          {(() => {
             // Carte de l'objet survolé, puis actions de l'objet ouvert (MJ), posées à côté de sa case.
             const montre = scene.objets.find((o) => o.id === (objetOuvert ?? objetSurvole));
-            if (!montre) return null;
-            const coin = coinCase(montre, grille);
-            const x = vue.x + (coin.x + grille.taille) * echelle + 8;
-            const y = vue.y + coin.y * echelle;
-            const aGauche = x + 300 > l;
-            // Dans la moitié basse de la scène, la carte remonte (son bas sur le bas de la case).
-            const bas = vue.y + (coin.y + grille.taille) * echelle;
-            const vertical =
-              y > h / 2 ? { bottom: Math.max(4, h - bas) } : { top: Math.max(4, y) };
-            const style = aGauche ? { right: l - (vue.x + coin.x * echelle) + 8, ...vertical } : { left: x, ...vertical };
+            if (!montre || saisie) return null;
             return (
-              <div className="bulle-objet" style={style}>
+              <div className="bulle-objet" style={placeBulle(montre)}>
                 {estMj && objetOuvert === montre.id && (
                   <div className="actions-objet">
                     {montre.genre !== "libre" && (
@@ -973,7 +1077,7 @@ export function Carte(props: {
           scene={scene}
           centreVue={centreVue}
           nomDuPion={nomDuPion}
-          nomDuJoueur={(joueurId) => nomPersonnage(fiches, joueurId, presents?.find((x) => x.id === joueurId)?.nom ?? "?")}
+          nomDuJoueur={(joueurId) => nomPersonnage(fiches, joueurId, presents?.find((x) => x.id === joueurDe(personnages, joueurId))?.nom ?? "?")}
           toutesLesCases={() => (image ? casesDeLImage(image.width, image.height, grille) : [])}
           envoyerBrouillard={envoyerBrouillard}
           choisirOutilBrouillard={() => setOutil("brouillard")}

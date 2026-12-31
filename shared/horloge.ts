@@ -67,6 +67,7 @@ export const METEOS = [
   { id: "degage", nom: "Dégagé" },
   { id: "nuageux", nom: "Nuageux" },
   { id: "pluvieux", nom: "Pluvieux" },
+  { id: "neigeux", nom: "Neigeux" },
 ] as const;
 
 export type Meteo = (typeof METEOS)[number]["id"];

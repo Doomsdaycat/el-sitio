@@ -1,6 +1,7 @@
 // Scènes : création par le MJ, scène montrée à tous, pions (scènes immersives), grille,
 // règle et pointeur. Les pions et la grille sont enregistrés ; la règle et le pointeur non.
 
+import { DECORS_VIDES, lireDecors, type Decors } from "../shared/decors.ts";
 import { lireObjets, type ObjetGrille } from "../shared/objets.ts";
 import { randomBytes } from "node:crypto";
 import {
@@ -22,12 +23,13 @@ import {
   type Pion,
   TAILLES_PION,
   type TaillePion,
+  type Situation,
   type StatutLibre,
 } from "../shared/carte.ts";
 import { aDesPv, casesDuPnj, nomDuPionPnj, PLACER_MAX } from "../shared/pnj.ts";
 import { diffuserPnjPartie, lirePnj, noterPnjDansPartie } from "./pnj.ts";
 import type { Reponse } from "../shared/messages.ts";
-import {
+import { casesDuRectangle,
   BROUILLARD_VIDE,
   CASES_PAR_ENVOI_MAX,
   CASES_REVELEES_MAX,
@@ -56,6 +58,7 @@ import {
 import { estSonTour } from "../shared/combat.ts";
 import { annulerDansCombat, diffuserCombat, lireCombat, noterDeplacement, renommerDansCombat } from "./combat.ts";
 import { diffuserImages, GENRE_PORTRAIT } from "./images.ts";
+import { personnagesVisibles, proprietaireDe } from "./personnages.ts";
 import { salleJoueurs, salleMj, salleParticipant, sallePartie } from "./salles.ts";
 import { nettoyerTexte, proteger as protegerAction, type Io, type SocketBrumeland } from "./socket.ts";
 
@@ -93,10 +96,20 @@ interface LigneScene {
   brouillard: string | null;
   dessins: string | null;
   objets: string | null;
+  decors: string | null;
 }
 
 const SELECT_SCENE = `SELECT scene.id, scene.nom, scene.type, image.id AS imageId, image.nom AS imageNom,
-  image.grille, scene.brouillard, scene.dessins, scene.objets FROM scene JOIN image ON image.id = scene.image_id`;
+  image.grille, scene.brouillard, scene.dessins, scene.objets, scene.decors FROM scene JOIN image ON image.id = scene.image_id`;
+
+function lireDecorsJson(brut: string | null): Decors {
+  if (!brut) return DECORS_VIDES;
+  try {
+    return lireDecors(JSON.parse(brut));
+  } catch {
+    return DECORS_VIDES;
+  }
+}
 
 function lireObjetsJson(brut: string | null): ObjetGrille[] {
   if (!brut) return [];
@@ -135,12 +148,15 @@ function lireGrille(brute: string | null): Grille {
   }
 }
 
+/** Pions à montrer : ceux d'un personnage joueur caché gardent leur place dans la base, sans être envoyés. */
+const VISIBLE = "(joueur_id IS NULL OR joueur_id IN (SELECT id FROM participant WHERE personnage_cache = 0))";
+
 function pionsDe(sceneId: string): Pion[] {
   const lignes = base
     .prepare(
       `SELECT id, type, joueur_id AS joueurId, nom, couleur, taille, col, lig, etat, cache, image, marqueurs, statuts, affaibli,
               pnj_id AS pnjId, ps, ps_max AS psMax FROM pion
-       WHERE scene_id = ? AND absent = 0 ORDER BY type, rowid`,
+       WHERE scene_id = ? AND absent = 0 AND ${VISIBLE} ORDER BY type, rowid`,
     )
     .all(sceneId) as unknown as (Omit<Pion, "taille" | "cache" | "marqueurs" | "statuts" | "ps"> & {
     taille: number;
@@ -171,10 +187,11 @@ function versScene(l: LigneScene): Scene {
     brouillard: lireBrouillard(l.brouillard),
     dessins: lireDessins(l.dessins),
     objets: l.type === "immersive" ? lireObjetsJson(l.objets) : [],
+    decors: l.type === "immersive" ? lireDecorsJson(l.decors) : DECORS_VIDES,
     pjAbsents:
       l.type === "immersive"
         ? (
-            base.prepare("SELECT joueur_id AS id FROM pion WHERE scene_id = ? AND absent = 1 AND joueur_id IS NOT NULL").all(l.id) as {
+            base.prepare(`SELECT joueur_id AS id FROM pion WHERE scene_id = ? AND absent = 1 AND joueur_id IS NOT NULL AND ${VISIBLE}`).all(l.id) as {
               id: number;
             }[]
           ).map((x) => x.id)
@@ -235,14 +252,26 @@ export function scenesUtilisant(partieId: number, imageId: string): string[] {
 // ---------------------------------------------------------------------------
 // Pions des personnages joueurs
 
+/** Case libre la plus proche d'un pion (trois cases au plus), sinon la première de la ligne du haut. */
+function placeLibre(occupees: Set<string>, pres: Pion | undefined): Case {
+  if (pres) {
+    for (let r = 1; r <= 3; r++) {
+      const autour = casesDuRectangle({ col: pres.col - r, lig: pres.lig - r }, { col: pres.col + r, lig: pres.lig + r });
+      const libre = autour.find((c) => c.col >= 0 && c.lig >= 0 && !occupees.has(`${c.col},${c.lig}`));
+      if (libre) return libre;
+    }
+  }
+  let col = 0;
+  while (occupees.has(`${col},0`)) col++;
+  return { col, lig: 0 };
+}
+
 /**
- * Dans chaque scène immersive, chaque joueur qui a choisi son nom a son pion.
- * Les nouveaux pions sont posés sur la première ligne, dans des cases libres.
+ * Dans chaque scène immersive, chaque personnage joueur visible a son pion. Un nouveau pion se pose à
+ * côté d'un autre personnage du même joueur, sinon sur la première ligne, dans une case libre.
  */
 export function assurerPionsPj(partieId: number): void {
-  const joueurs = base
-    .prepare("SELECT id FROM participant WHERE partie_id = ? AND role = 'joueur' AND nom IS NOT NULL ORDER BY id")
-    .all(partieId) as { id: number }[];
+  const joueurs = personnagesVisibles(partieId);
   const scenes = base
     .prepare("SELECT id FROM scene WHERE partie_id = ? AND type = 'immersive'")
     .all(partieId) as { id: string }[];
@@ -257,17 +286,19 @@ export function assurerPionsPj(partieId: number): void {
     );
     joueurs.forEach((j, rang) => {
       if (dejaLa.has(j.id)) return;
-      let col = 0;
-      while (occupees.has(`${col},0`)) col++;
-      occupees.add(`${col},0`);
+      const { col, lig } = placeLibre(
+        occupees,
+        pions.find((p) => p.joueurId !== null && joueurs.some((x) => x.id === p.joueurId && x.joueurId === j.joueurId)),
+      );
+      occupees.add(`${col},${lig}`);
       base
         .prepare(
           // Le nouveau pion reprend les marqueurs du personnage (ils le suivent de scène en scène).
           `INSERT INTO pion (id, partie_id, scene_id, type, joueur_id, nom, couleur, taille, col, lig, marqueurs)
-           VALUES (?, ?, ?, 'pj', ?, '', ?, 1, ?, 0,
+           VALUES (?, ?, ?, 'pj', ?, '', ?, 1, ?, ?,
                    (SELECT marqueurs FROM pion WHERE partie_id = ? AND joueur_id = ? AND marqueurs IS NOT NULL LIMIT 1))`,
         )
-        .run(randomBytes(8).toString("hex"), partieId, scene.id, j.id, COULEURS_PJ[rang % COULEURS_PJ.length], col, partieId, j.id);
+        .run(randomBytes(8).toString("hex"), partieId, scene.id, j.id, COULEURS_PJ[rang % COULEURS_PJ.length], col, lig, partieId, j.id);
     });
   }
 }
@@ -286,6 +317,26 @@ export function diffuserScenes(io: Io, partieId: number): void {
   const active = sceneActive(partieId);
   io.to(salleMj(partieId)).emit("scene", active);
   io.to(salleJoueurs(partieId)).emit("scene", vuePourJoueurs(active));
+  io.to([salleMj(partieId), salleJoueurs(partieId)]).emit("situations", situations(partieId, active));
+}
+
+/** Marqueurs, à terre et statuts des personnages joueurs, pour leurs fiches (seulement ceux qui en ont). */
+function situations(partieId: number, active: Scene | null): Record<number, Situation> {
+  const liste: Record<number, Situation> = {};
+  const de = (joueurId: number) => (liste[joueurId] ??= { marqueurs: [], aTerre: false, statuts: [] });
+  const lignes = base
+    .prepare(`SELECT joueur_id AS joueurId, marqueurs FROM pion WHERE partie_id = ? AND joueur_id IS NOT NULL AND marqueurs IS NOT NULL AND ${VISIBLE}`)
+    .all(partieId) as { joueurId: number; marqueurs: string }[];
+  for (const l of lignes) {
+    const marqueurs = lireMarqueurs(JSON.parse(l.marqueurs));
+    if (marqueurs.length > 0) de(l.joueurId).marqueurs = marqueurs;
+  }
+  for (const p of active?.pions ?? []) {
+    if (p.joueurId === null || p.cache) continue;
+    if (p.etat === "a-terre") de(p.joueurId).aTerre = true;
+    if (p.statuts.length > 0) de(p.joueurId).statuts = p.statuts;
+  }
+  return liste;
 }
 
 export function envoyerScenes(socket: SocketBrumeland, partieId: number): void {
@@ -296,6 +347,7 @@ export function envoyerScenes(socket: SocketBrumeland, partieId: number): void {
   } else {
     socket.emit("scene", vuePourJoueurs(active));
   }
+  socket.emit("situations", situations(partieId, active));
 }
 
 /**
@@ -725,12 +777,12 @@ export function brancherScenes(io: Io, socket: SocketBrumeland, partieId: number
     "carte:deplacerPion",
     proteger((d: { id: string; col: number; lig: number }) => {
       const pion = base
-        .prepare("SELECT scene_id AS sceneId, joueur_id AS joueurId, col, lig FROM pion WHERE partie_id = ? AND id = ? AND absent = 0")
+        .prepare("SELECT scene_id AS sceneId, joueur_id AS joueurId, col, lig FROM pion WHERE partie_id = ? AND id = ? AND absent = 0 AND " + VISIBLE)
         .get(partieId, String(d?.id)) as { sceneId: string; joueurId: number | null; col: number; lig: number } | undefined;
       if (!pion) return { ok: false, erreur: "Ce pion n'existe plus." };
       if (!estMj()) {
         // Un joueur ne déplace que son propre pion, et seulement dans la scène montrée.
-        if (pion.joueurId !== moi().id) {
+        if (pion.joueurId === null || proprietaireDe(pion.joueurId) !== moi().id) {
           return { ok: false, erreur: "Tu ne peux déplacer que le pion de ton personnage." };
         }
         if (sceneActive(partieId)?.id !== pion.sceneId) {
@@ -746,7 +798,7 @@ export function brancherScenes(io: Io, socket: SocketBrumeland, partieId: number
       // joue à sa place) ; pas les corrections du MJ pendant le tour d'un autre (repoussement…).
       let round: number | null = null;
       if (sceneActive(partieId)?.id === pion.sceneId) {
-        const parLeJoueur = !estMj() && pion.joueurId === moi().id;
+        const parLeJoueur = !estMj();
         const mjPourLeJoueur = estMj() && pion.joueurId !== null && estSonTour(lireCombat(partieId), pion.joueurId);
         round = noterDeplacement(io, partieId, {
           pionId: String(d.id),

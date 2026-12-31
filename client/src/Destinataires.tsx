@@ -11,13 +11,15 @@ export function enumerer(noms: string[]): string {
   return noms.length < 2 ? (noms[0] ?? "") : `${noms.slice(0, -1).join(", ")} et ${noms.at(-1)}`;
 }
 
-/** Joueurs de la partie qui ont choisi leur nom, avec le nom de leur personnage. */
+/** Joueurs de la partie qui ont choisi leur nom, avec le nom de leur personnage actif. */
 export function useJoueurs(): { id: number; nom: string; connecte: boolean }[] {
   const presents = useEtat("presents") ?? [];
   const fiches = useEtat("fiches");
+  const personnages = useEtat("personnages");
+  const actif = (id: number) => personnages.find((x) => x.joueurId === id && x.actif)?.id ?? id;
   return presents
     .filter((p) => p.role === "joueur" && p.nom !== null)
-    .map((p) => ({ id: p.id, nom: nomPersonnage(fiches, p.id, p.nom!), connecte: p.connecte }));
+    .map((p) => ({ id: p.id, nom: nomPersonnage(fiches, actif(p.id), p.nom!), connecte: p.connecte }));
 }
 
 /** Noms des joueurs choisis (« Liska et Tobbe »), ou null quand c'est pour tous. */

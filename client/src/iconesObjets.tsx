@@ -3,7 +3,6 @@
 // images SVG (32 × 32) : sur la carte (Konva) et dans l'interface (<img>). Les autres objets
 // gardent leur emoji. Une icône dessinée s'écrit « @nom » (shared/objets.ts).
 
-import type { ReactNode } from "react";
 import { iconeJeuDe, urlIconeJeu } from "../../shared/icones.ts";
 import { ICONES_OBJETS } from "../../shared/objets.ts";
 import { useImageChargee } from "./CarteDessins.tsx";
@@ -43,12 +42,12 @@ function urlDessin(icone: string): string | null {
 }
 
 /**
- * Image d'une icône : celle du jeu si le MJ l'a déposée (« @jeu:potion », et le coffre), sinon la
+ * Image d'une icône : celle du jeu si le MJ l'a choisie (« @jeu:potion »), sinon la
  * nôtre ; `encadree` : l'image du jeu a son propre cadre et remplit toute la tuile.
  */
 function useIcone(icone: string): { url: string | null; encadree: boolean } {
   const icones = useEtat("icones");
-  const cle = icone === "@coffre" ? "copper-chest" : iconeJeuDe(icone);
+  const cle = iconeJeuDe(icone);
   if (cle && icones[cle]) return { url: urlIconeJeu(cle, icones[cle]), encadree: true };
   return { url: urlDessin(icone), encadree: false };
 }
@@ -68,14 +67,18 @@ export function IconeObjet({ icone }: { icone: string }) {
   return url ? <img className="icone-objet" src={url} alt="" aria-hidden="true" /> : <span aria-hidden="true">{emojiDe(icone)}</span>;
 }
 
-/** Icône du jeu d'une arme, d'une protection ou d'un trésor (clé), sinon ce qu'on donne à la place. */
-export function IconeJeu({ cle, sinon = null }: { cle: string | null; sinon?: ReactNode }) {
+/** Icône du jeu à la taille du texte (choix d'un objet libre). */
+export function IconeJeu({ cle }: { cle: string }) {
   const icones = useEtat("icones");
-  return cle && icones[cle] ? (
+  return icones[cle] ? (
     <span className="icone-jeu" aria-hidden="true">
       <img src={urlIconeJeu(cle, icones[cle])} alt="" />
     </span>
-  ) : (
-    sinon
-  );
+  ) : null;
+}
+
+/** Image du jeu en illustration d'une carte (trésor), avec son cadre ; rien si elle n'est pas déposée. */
+export function IllustrationJeu({ cle }: { cle: string | null }) {
+  const icones = useEtat("icones");
+  return cle && icones[cle] ? <img className="illustration-jeu" src={urlIconeJeu(cle, icones[cle])} alt="" /> : null;
 }

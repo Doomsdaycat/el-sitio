@@ -62,6 +62,8 @@ import { diffuserFiche, peutGererFiche } from "./fiches-socket.ts";
 import { enregistrerFiche, lireFiche } from "./fiches.ts";
 import { appliquerEffetManoeuvre, diffuserScenes, etatSelonPs } from "./scenes.ts";
 import { listerParticipants, type Participant } from "./partie.ts";
+import { numerosDe, personnagesVisibles, tousLesPersonnages } from "./personnages.ts";
+import { estASoi, type Acteur, type PersonnageJoueur } from "../shared/personnages.ts";
 import { ACTIONS_VOYAGE, type ActionVoyage } from "../shared/voyage.ts";
 import { salleJoueurs, salleMj, salleParticipant, sallePartie } from "./salles.ts";
 import { nettoyerTexte, proteger as protegerAction, type Io, type SocketBrumeland } from "./socket.ts";
@@ -179,7 +181,7 @@ export function jetDeVoyage(
   if (fleaux.length > 0) resultat.fleauxEquipement = fleaux;
   resultat.voyage = action;
   if (rations) resultat.rationsVoyage = rations;
-  const joueur = listerParticipants(partieId).find((p) => p.id === joueurId);
+  const joueur = tousLesPersonnages(partieId).find((p) => p.id === joueurId);
   const entree = enregistrerJet({
     partieId,
     auteurId: auteur.id,
@@ -188,8 +190,8 @@ export function jetDeVoyage(
     libelle,
     secret: false,
     resultat,
-    pourId: joueur?.nom ? joueurId : null,
-    pourNom: joueur?.nom ?? null,
+    pourId: joueur?.id ?? null,
+    pourNom: joueur ? joueur.nom || joueur.joueur : null,
   });
   diffuserEntree(io, partieId, entree);
   progressionSiBesoin(io, partieId, entree);
@@ -212,9 +214,9 @@ export function jetLibreDuMj(
   pourId: number | null,
   rations = false,
 ): void {
-  const joueur = pourId !== null ? listerParticipants(partieId).find((p) => p.id === pourId) : undefined;
+  const joueur = pourId !== null ? tousLesPersonnages(partieId).find((p) => p.id === pourId) : undefined;
   const resultat = jetLibre(formule);
-  if (rations && joueur?.nom) resultat.rations = { joueurId: joueur.id, ajoutees: false };
+  if (rations && joueur) resultat.rations = { joueurId: joueur.id, ajoutees: false };
   const entree = enregistrerJet({
     partieId,
     auteurId: auteur.id,
@@ -223,8 +225,8 @@ export function jetLibreDuMj(
     libelle,
     secret: false,
     resultat,
-    pourId: joueur?.nom ? joueur.id : null,
-    pourNom: joueur?.nom ?? null,
+    pourId: joueur?.id ?? null,
+    pourNom: joueur ? joueur.nom || joueur.joueur : null,
   });
   diffuserEntree(io, partieId, entree);
 }
@@ -238,6 +240,8 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
     protegerAction(socket, action, { attendues: [ErreurJet, ErreurFiche, ErreurPnj, ErreurSort] });
   const moi = () => socket.data.participant;
   const estMj = () => moi().role === "mj";
+  /** Moi et tous mes personnages : pour savoir si un jet est à moi. */
+  const acteur = (): Acteur => ({ id: moi().id, role: moi().role, personnages: estMj() ? [] : numerosDe(moi().id) });
 
   /** Vérifications communes à tous les jets. Renvoie un message d'erreur, ou null. */
   function refusJet(secret: unknown): string | null {
@@ -246,18 +250,29 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
     return null;
   }
 
+  /** Un personnage de la partie, tel qu'on l'écrit sur un jet ; null pour le premier d'un joueur qui lance lui-même. */
+  const camp = (p: PersonnageJoueur) => (!estMj() && p.id === moi().id ? null : { id: p.id, nom: p.nom || p.joueur });
+
   /**
-   * Joueur pour qui le MJ lance. Renvoie null pour un jet de PNJ ou de monstre,
-   * ou un message d'erreur si la demande n'est pas valable.
+   * Personnage pour qui on lance. MJ : celui qu'il a choisi, ou null (PNJ, monstre). Joueur : son
+   * personnage actif, sans le choisir ici. Renvoie un message d'erreur si la demande n'est pas valable.
    */
   function lirePour(pourId: unknown): { id: number; nom: string } | null | string {
+    const visibles = personnagesVisibles(partieId);
+    if (!estMj()) {
+      if (pourId !== null && pourId !== undefined) return "Seul le Meneur de jeu peut lancer pour quelqu'un d'autre.";
+      const actif = visibles.find((p) => p.joueurId === moi().id && p.actif);
+      return actif ? camp(actif) : null;
+    }
     if (pourId === null || pourId === undefined) return null;
-    if (!estMj()) return "Seul le Meneur de jeu peut lancer pour quelqu'un d'autre.";
-    const joueur = listerParticipants(partieId).find(
-      (p) => p.id === Number(pourId) && p.role === "joueur" && p.nom !== null,
-    );
-    if (!joueur || joueur.nom === null) return "Ce joueur n'existe plus.";
-    return { id: joueur.id, nom: joueur.nom };
+    const p = visibles.find((x) => x.id === Number(pourId));
+    return p ? camp(p) : "Ce personnage n'est plus dans la partie.";
+  }
+
+  /** Jet lancé depuis une fiche (droits déjà vérifiés) : pour ce personnage-là, actif ou non. */
+  function pourFiche(personnageId: number): { id: number; nom: string } | null | string {
+    const p = personnagesVisibles(partieId).find((x) => x.id === personnageId);
+    return p ? camp(p) : "Ce personnage est caché : montre-le d'abord (Gestion › Personnages).";
   }
 
   /**
@@ -267,6 +282,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
   function lireOpposition(
     opposeA: unknown,
     ouverte: unknown,
+    acteurId: number,
   ): { id: number; ouverte: boolean } | null | string {
     if (opposeA === null || opposeA === undefined) return null;
     const vise = trouverJet(partieId, Number(opposeA));
@@ -279,8 +295,8 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
     if (cible.opposeA !== null) return "Ce jet est déjà une réponse à un autre jet.";
     if (opposantDe(partieId, cible.id)) return "Quelqu'un s'oppose déjà à ce jet.";
     if (cible.secret && !cible.revele && !estMj()) return "Ce jet est secret.";
-    if (!estMj() && joueurConcerne(cible) === moi().id) {
-      return "Tu ne peux pas t'opposer à ton propre jet.";
+    if (!estMj() && joueurConcerne(cible) === acteurId) {
+      return "Un personnage ne peut pas s'opposer à son propre jet.";
     }
     if (ouverte === true && !estMj()) return "Seul le Meneur de jeu décide d'une opposition ouverte.";
     return { id: cible.id, ouverte: ouverte === true };
@@ -317,7 +333,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       if (refus) return { ok: false, erreur: refus };
       const pour = lirePour(d?.pourId);
       if (typeof pour === "string") return { ok: false, erreur: pour };
-      const opposition = lireOpposition(d?.opposeA, d?.ouverte);
+      const opposition = lireOpposition(d?.opposeA, d?.ouverte, pour?.id ?? moi().id);
       if (typeof opposition === "string") return { ok: false, erreur: opposition };
       const resultat = jetCompetence({
         valeur: Number(d?.valeur),
@@ -348,7 +364,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       if (!peutGererFiche(moi(), joueurId)) {
         return { ok: false, erreur: "Tu ne peux lancer que depuis la fiche de ton personnage." };
       }
-      const opposition = lireOpposition(d?.opposeA, d?.ouverte);
+      const opposition = lireOpposition(d?.opposeA, d?.ouverte, joueurId);
       if (typeof opposition === "string") return { ok: false, erreur: opposition };
 
       // Valeur et états lus sur la fiche, côté serveur : un état ajoute un fléau.
@@ -367,7 +383,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       if (arme) resultat.arme = arme;
 
       // Le MJ qui lance depuis la fiche d'un joueur lance « pour » ce joueur.
-      const pour = estMj() ? lirePour(joueurId) : null;
+      const pour = pourFiche(joueurId);
       if (typeof pour === "string") return { ok: false, erreur: pour };
       try {
         enregistrerEtDiffuser(libelle, d?.secret === true, resultat, pour, opposition);
@@ -403,7 +419,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       resultat.fleauEtat = etat;
       const { fiche: apres, issue } = appliquerJetMort(fiche, resultat, () => randomInt(1, 7));
       resultat.contreLaMort = issue;
-      const pour = estMj() ? lirePour(joueurId) : null;
+      const pour = pourFiche(joueurId);
       if (typeof pour === "string") return { ok: false, erreur: pour };
       enregistrerEtDiffuser("Jet contre la mort", false, resultat, pour);
       enregistrerFiche(partieId, apres);
@@ -455,7 +471,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       if (origine.resultat?.type !== "competence" || !peutForcer(origine)) {
         return { ok: false, erreur: "On ne peut pas forcer la chance sur ce jet." };
       }
-      if (!peutForcerPar(origine, moi())) {
+      if (!peutForcerPar(origine, acteur())) {
         return { ok: false, erreur: "Tu ne peux forcer la chance que sur les jets de ton personnage." };
       }
       if (origine.secret && !origine.revele && !estMj()) {
@@ -538,7 +554,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       if (attaque && r?.type === "competence" && r.sort) return effetDuSort(attaque, r, r.sort, d?.double === true);
       if (!attaque || r?.type !== "competence" || !r.arme) return { ok: false, erreur: "Cette attaque n'existe plus." };
       if (r.arme.degatsLances) return { ok: false, erreur: "Les dégâts de cette attaque sont déjà lancés." };
-      if (!peutLancerDegatsPar(attaque, moi())) {
+      if (!peutLancerDegatsPar(attaque, acteur())) {
         return {
           ok: false,
           erreur: r.arme.action === "parade"
@@ -629,7 +645,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       const fiche = Number.isInteger(joueurId) ? lireFiche(partieId, joueurId) : undefined;
       if (!fiche) return { ok: false, erreur: "Cette fiche n'existe plus." };
       if (!peutGererFiche(moi(), joueurId)) return { ok: false, erreur: "Tu ne peux lancer que les sorts de ton personnage." };
-      const pour = estMj() ? lirePour(joueurId) : null;
+      const pour = pourFiche(joueurId);
       if (typeof pour === "string") return { ok: false, erreur: pour };
       const { sort, libelle, valeur, etat, duJet } = preparerSort(fiche, String(d?.sortId ?? ""), d?.niveau);
       let resultat: ResultatCompetence | ResultatTour;
@@ -662,7 +678,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       if (!r.dragon) return { ok: false, erreur: "Seulement sur un Dragon." };
       if (r.sort.choixDragon) return { ok: false, erreur: "L'effet du Dragon est déjà choisi." };
       const joueurId = joueurConcerne(jet);
-      if (!estMj() && joueurId !== moi().id) return { ok: false, erreur: "Seuls le joueur concerné et le MJ choisissent l'effet du Dragon." };
+      if (!estMj() && !estASoi(acteur(), joueurId)) return { ok: false, erreur: "Seuls le joueur concerné et le MJ choisissent l'effet du Dragon." };
       const fiche = joueurId !== null ? lireFiche(partieId, joueurId) : undefined;
       if (!fiche) return { ok: false, erreur: "Cette fiche n'existe plus." };
       const apres = { ...fiche, pvActuels: Math.min(pvMax(fiche), fiche.pvActuels + r.sort.pv) };
@@ -701,7 +717,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
           return { ok: false, erreur: "Cette table ne suit pas ce jet." };
         }
         if (r.tableLancee) return { ok: false, erreur: "Cette table est déjà lancée pour ce jet." };
-        if (!estMj() && joueurConcerne(origine) !== moi().id) {
+        if (!estMj() && !estASoi(acteur(), joueurConcerne(origine))) {
           return { ok: false, erreur: "Seuls le joueur concerné et le MJ lancent cette table." };
         }
         if (origine.secret && !origine.revele && !estMj()) return { ok: false, erreur: "Ce jet est secret." };
@@ -845,7 +861,7 @@ export function brancherJets(io: Io, socket: SocketBrumeland, partieId: number):
       } else {
         throw new ErreurPnj("Jet inconnu.");
       }
-      const opposition = lireOpposition(d?.opposeA, d?.ouverte);
+      const opposition = lireOpposition(d?.opposeA, d?.ouverte, moi().id);
       if (typeof opposition === "string") return { ok: false, erreur: opposition };
       const resultat = jetCompetence({
         valeur,

@@ -3,7 +3,7 @@
 // monstrueuses (D6, jamais deux fois de suite la même). La fiche se modifie dans Gestion › PNJ.
 
 import { ActionsPion, DetailActionsPion, IconesMarqueurs, ReglageDegats, type ExtensionPion } from "./ActionsPion.tsx";
-import { nomPersonnage } from "./noms.ts";
+import { joueurDe, nomPersonnage } from "./noms.ts";
 import { useState } from "react";
 import { NOM_PION_MAX } from "../../shared/carte.ts";
 import type { Pion } from "../../shared/carte.ts";
@@ -376,6 +376,7 @@ export function PanneauFichePion() {
   const scenes = useEtat("scenes") ?? [];
   const bibliotheque = useEtat("pnj");
   const fiches = useEtat("fiches");
+  const personnages = useEtat("personnages");
   const presents = useEtat("presents");
   const [extension, setExtension] = useState<ExtensionPion>(null);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -383,7 +384,7 @@ export function PanneauFichePion() {
   const pion = scene?.pions.find((p) => p.id === pionId);
   const fiche = pion?.pnjId ? bibliotheque.find((f) => f.id === pion.pnjId) : undefined;
   if (!pion || !scene) return null;
-  const nom = pion.type === "pj" && pion.joueurId !== null ? nomPersonnage(fiches, pion.joueurId, presents?.find((x) => x.id === pion.joueurId)?.nom ?? pion.nom) : pion.nom;
+  const nom = pion.type === "pj" && pion.joueurId !== null ? nomPersonnage(fiches, pion.joueurId, presents?.find((x) => x.id === joueurDe(personnages, pion.joueurId))?.nom ?? pion.nom) : pion.nom;
   const repondre = (r: Reponse) => setErreur(r.ok ? null : r.erreur);
   const categorie = fiche && CATEGORIES_PNJ.find((c) => c.id === fiche.categorie);
   const taille = fiche && TAILLES_PNJ.find((t) => t.id === fiche.taille);

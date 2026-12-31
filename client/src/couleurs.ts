@@ -64,3 +64,28 @@ export const OBJET_COFFRE_BORD = OR;
 /** Objet libre (emoji choisi par le MJ) : tuile neutre, bord parchemin. */
 export const OBJET_LIBRE_FOND = "#2a2722";
 export const OBJET_LIBRE_BORD = "#c9bb98";
+
+/** Décors du champ de bataille (dessinDecors.ts) : teintes sourdes, pour rester sous les pions. */
+export const DECOR = {
+  ombre: "rgba(0, 0, 0, 0.32)",
+  joint: "#2c2e30",
+  jointMuret: "#47443e",
+  pierresMur: ["#6d7173", "#777b7c", "#626668", "#707070"],
+  pierresMuret: ["#97917f", "#8a8474", "#a39c89", "#7f7a6c"],
+  terre: "#7d6040",
+  terreClaire: "#93744e",
+  terreSombre: "#573f28",
+  herbe: "#7a8450",
+  planches: ["#9a7448", "#a37d50", "#8f6b41"],
+  boisSombre: "#5a3f22",
+  boisFlanc: "#7a5730",
+  echelle: "#c49a5e",
+  paves: ["#8c8a80", "#9a978b", "#7f7d74", "#a5a194"],
+  jointPave: "#5f5c4e",
+  rive: "#7b7552",
+  eau: "#3f7391",
+  eauClaire: "#83b1c6",
+  eboulisVoile: "rgba(140, 116, 78, 0.34)",
+  arbre: ["#2c4a2a", "#3d6336", "#557d45"],
+  buisson: ["#47632f", "#5e7f3c", "#7c9c4f"],
+} as const;

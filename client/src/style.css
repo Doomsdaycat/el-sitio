@@ -1434,6 +1434,66 @@ select option {
   color: var(--discret);
 }
 
+/* Onglets des personnages : toujours sur une ligne ; quand la place manque, les noms sont coupés par
+   « … » (nom entier au survol), celui du personnage ouvert en dernier. */
+.onglets-personnages .onglet {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  /* Place lisible : ONGLET_LISIBLE dans Fiches.tsx ; en dessous, la barre passe aux photos. */
+  min-width: 6.5rem;
+  white-space: nowrap;
+}
+
+.onglets-personnages .onglet.court {
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.onglets-personnages .onglet.actif {
+  flex-shrink: 0.2;
+}
+
+.onglets-personnages .onglet > * {
+  flex: none;
+}
+
+.onglets-personnages .onglet > .nom-personnage-onglet {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.onglets-personnages .onglet > .discret {
+  margin-left: var(--esp-2);
+}
+
+/* Barre trop pleine pour des noms lisibles : les photos, le nom au survol. */
+.onglets-personnages.photos {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.onglets-personnages.photos .onglet {
+  position: relative;
+  min-width: 0;
+  padding: var(--esp-2) var(--esp-3);
+}
+
+.onglets-personnages.photos .onglet.actif .medaillon-pnj {
+  border-color: var(--accent);
+}
+
+.onglets-personnages.photos .pastille-presence {
+  position: absolute;
+  right: var(--esp-2);
+  bottom: var(--esp-2);
+  z-index: 1;
+  margin: 0;
+  outline: 2px solid var(--fond-carte);
+}
+
 /* Bas de la fiche en onglets : un bloc à la fois, sur toute la largeur. */
 .onglets-fiche {
   /* Toujours sur une ligne : onglets resserrés, et sous 50 rem les icônes seules (nom au survol). */
@@ -1454,6 +1514,69 @@ select option {
   gap: var(--esp-3);
   padding-inline: var(--esp-4);
   white-space: nowrap;
+}
+
+/* États posés sur le pion (à terre, marqueurs, statuts libres), sous les caractéristiques. */
+.etats-pion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+.etats-pion .etiquette {
+  gap: var(--esp-2);
+  font-size: var(--texte-s);
+}
+
+.etats-pion .avec-infobulle {
+  display: inline-flex;
+  cursor: help;
+}
+
+/* Œil (visible de tous, ou caché aux autres joueurs) : discret, dans le coin de l'onglet ouvert. */
+.fiche-onglet.avec-oeil {
+  position: relative;
+}
+
+.fiche-onglet > .place-oeil {
+  position: absolute;
+  top: var(--esp-2);
+  right: var(--esp-2);
+  z-index: 1;
+  display: inline-flex;
+}
+
+/* Devant une carte : à la hauteur de son titre. */
+.fiche-onglet > .place-oeil:has(+ .carte) {
+  top: calc(var(--esp-7) + 1px);
+  right: var(--esp-4);
+}
+
+/* Le contenu qui commence en haut de l'onglet lui laisse sa place. */
+.fiche-onglet > .place-oeil + .carte > .fiche-bloc-titre:first-child,
+.fiche-onglet.avec-oeil > .prochain-jet,
+.fiche-onglet.avec-oeil > .texte-markdown,
+.fiche-onglet.avec-oeil > .texte-markdown-edition > .aide-markdown {
+  padding-right: 2.25rem;
+}
+
+button.oeil-onglet {
+  display: inline-flex;
+  padding: var(--esp-2);
+  color: var(--discret);
+  opacity: 0.7;
+}
+
+button.oeil-onglet:hover,
+button.oeil-onglet:focus-visible {
+  color: var(--texte);
+  opacity: 1;
+}
+
+button.oeil-onglet.cache {
+  color: var(--attente);
+  opacity: 1;
 }
 
 @container onglets-fiche (max-width: 50rem) {
@@ -3789,7 +3912,7 @@ button.segment.avec-texte {
 }
 
 .fiches .onglets {
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   overflow-x: auto;
 }
 
@@ -3797,6 +3920,60 @@ button.segment.avec-texte {
 
 .parties {
   margin-bottom: var(--esp-7);
+}
+
+/* Gestion › Personnages : une ligne par personnage, groupées par joueur pour le MJ. */
+.personnages-du-joueur + .personnages-du-joueur {
+  margin-top: var(--esp-6);
+}
+
+.liste-personnages {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--esp-4);
+}
+
+.personnage-joueur {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3) var(--esp-4);
+  padding: var(--esp-4) 0;
+  border-top: 1px solid var(--bordure);
+}
+
+.personnage-joueur.cache > .medaillon-pnj {
+  opacity: 0.5;
+}
+
+.identite-personnage {
+  flex: 1 1 12rem;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--esp-2) var(--esp-3);
+}
+
+.actions-personnage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--esp-3);
+}
+
+.duplication-personnage {
+  flex-basis: 100%;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--esp-3);
+  margin: 0;
+}
+
+.personnage-joueur > .erreur {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 .liste-parties {
@@ -7560,8 +7737,36 @@ button.recadrer-vignette:hover {
   transform: scale(1.28);
 }
 
-.carte-jeu h4 .icone-jeu {
-  margin-right: var(--esp-3);
+/* Image du jeu en illustration d'un trésor (journal, cartes) : entière, avec son cadre. */
+.illustration-jeu {
+  flex: none;
+  width: 4rem;
+  height: 4rem;
+  border-radius: var(--arrondi-s);
+  object-fit: contain;
+}
+
+.tresor-illustre .des:empty {
+  display: none;
+}
+
+.tresor-illustre {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-5);
+  margin-top: var(--esp-2);
+}
+
+.carte-jeu > header:has(> .illustration-jeu) {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--esp-4);
+}
+
+/* Au survol d'un coffre, la carte est en petit. */
+.bulle-objet .illustration-jeu {
+  width: 2.5rem;
+  height: 2.5rem;
 }
 
 .grille-icones,
@@ -7598,6 +7803,95 @@ button.recadrer-vignette:hover {
 
 .menu-icones button:hover,
 .menu-icones button.actif {
+  border-color: var(--accent);
+}
+
+/* Décor survolé : son nom et son effet, après un court instant (on traverse souvent une forêt). */
+.bulle-decor {
+  gap: var(--esp-1);
+  box-sizing: border-box;
+  padding: var(--esp-4) var(--esp-5);
+  font-size: var(--texte-s);
+  line-height: 1.35;
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-m);
+  box-shadow: var(--ombre-flottante);
+  animation: bulle-decor 0.15s 0.35s backwards;
+}
+
+@keyframes bulle-decor {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Palette des décors : le décor choisi dans la barre, la liste dans un menu. */
+.vignette-decor {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+button.choix-decor {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  padding: 0 var(--esp-3);
+}
+
+button.choix-decor.actif {
+  border-color: var(--accent);
+}
+
+button.choix-decor .vignette-decor {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.menu-decors {
+  z-index: var(--plan-menu);
+  box-sizing: border-box;
+  width: 25rem;
+  max-height: 70vh;
+  padding: var(--esp-4);
+  overflow-y: auto;
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-m);
+  box-shadow: var(--ombre-flottante);
+}
+
+.menu-decors ul {
+  display: grid;
+  gap: var(--esp-1);
+  margin: 0 0 var(--esp-3);
+  padding: 0;
+  list-style: none;
+}
+
+.menu-decors li button {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-4);
+  width: 100%;
+  padding: var(--esp-2) var(--esp-3);
+  text-align: left;
+  white-space: normal;
+  color: var(--texte);
+  background: none;
+  border: 1px solid transparent;
+}
+
+.menu-decors li button > span {
+  display: grid;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.menu-decors li button:hover,
+.menu-decors li button.actif {
   border-color: var(--accent);
 }
 

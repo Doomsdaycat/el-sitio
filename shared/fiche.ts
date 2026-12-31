@@ -252,6 +252,62 @@ export interface Fiche {
   reposPeriode: number | null;
   /** Sorts et tours de magie connus (copies de la liste du livre), préparés ou non. */
   sorts: SortFiche[];
+  /** Onglets de la fiche cachés aux autres joueurs (son joueur et le MJ voient toujours tout). */
+  ongletsCaches: IdOngletFiche[];
+}
+
+/** Onglets du bas de la fiche, dans l'ordre ; l'en-tête et les caractéristiques sont vus de tous. */
+export const ONGLETS_FICHE = [
+  { id: "histoire", icone: "🪶", titre: "Portrait" },
+  { id: "notes", icone: "📝", titre: "Notes" },
+  { id: "competences", icone: "🎲", titre: "Compétences" },
+  { id: "capacites", icone: "✨", titre: "Capacités et sorts" },
+  { id: "armes", icone: "⚔️", titre: "Armes et armure" },
+  { id: "inventaire", icone: "💰", titre: "Inventaire" },
+] as const;
+export type IdOngletFiche = (typeof ONGLETS_FICHE)[number]["id"];
+
+/**
+ * La fiche telle que les autres joueurs la reçoivent : ce que montre un onglet caché est remis à
+ * vide avant l'envoi (pas seulement masqué à l'écran). Chaque champ affiché dans un onglet doit
+ * être listé ici.
+ */
+export function ficheVueParAutres(f: Fiche): Fiche {
+  if (f.ongletsCaches.length === 0) return f;
+  const vide = ficheVide(f.joueurId);
+  const vue: Fiche = { ...f, textes: { ...f.textes } };
+  for (const onglet of f.ongletsCaches) {
+    switch (onglet) {
+      case "histoire":
+      case "notes":
+        vue.textes[onglet] = "";
+        break;
+      case "competences":
+        vue.competences = vide.competences;
+        vue.ecoles = vide.ecoles;
+        vue.progression = vide.progression;
+        break;
+      case "capacites":
+        vue.textes.capacites = "";
+        vue.heroiques = vide.heroiques;
+        vue.sorts = vide.sorts;
+        break;
+      case "armes":
+        vue.textes.armes = "";
+        vue.armes = vide.armes;
+        vue.protections = vide.protections;
+        break;
+      case "inventaire":
+        vue.textes.inventaire = "";
+        vue.inventaire = vide.inventaire;
+        vue.sacADos = vide.sacADos;
+        vue.minuscules = vide.minuscules;
+        vue.rations = vide.rations;
+        vue.bourse = vide.bourse;
+        break;
+    }
+  }
+  return vue;
 }
 
 /** Avatar : JPG, PNG, WebP ou GIF (animé compris), 5 Mo au plus. */
@@ -299,7 +355,7 @@ export type GenreProtection = "armure" | "heaume";
 export type Matiere = "cuir" | "mailles" | "plates";
 
 /**
- * Matière d'une armure, si elle est connue : rappel des règles au survol, rien n'est calculé.
+ * Matière d'une armure, si elle est connue : rappel des règles au survol. Seul le fléau en Natation est calculé.
  * Règles reformulées d'après le résumé (types de dégâts : règle optionnelle du livre).
  */
 export const MATIERES: readonly { id: Matiere; nom: string; court: string; regles: string[] }[] = [
@@ -315,7 +371,7 @@ export const MATIERES: readonly { id: Matiere; nom: string; court: string; regle
     court: "mailles",
     regles: [
       "+2 à l'indice contre les dégâts tranchants (règle optionnelle des types de dégâts).",
-      "Dans l'eau : fléau en Natation, et un jet de Natation à chaque round pour rester à la surface.",
+      "Dans l'eau : fléau en Natation (compté d'office), et un jet de Natation à chaque round pour rester à la surface.",
     ],
   },
   {
@@ -324,7 +380,7 @@ export const MATIERES: readonly { id: Matiere; nom: string; court: string; regle
     court: "plates",
     regles: [
       "Pas de bonus selon le type de dégâts.",
-      "Dans l'eau : fléau en Natation, et un jet de Natation à chaque round pour rester à la surface.",
+      "Dans l'eau : fléau en Natation (compté d'office), et un jet de Natation à chaque round pour rester à la surface.",
     ],
   },
 ];
@@ -395,6 +451,7 @@ export function ficheVide(joueurId: number): Fiche {
     reposRound: null,
     reposPeriode: null,
     sorts: [],
+    ongletsCaches: [],
   };
 }
 
@@ -460,11 +517,17 @@ export const rangesAuSac = (f: Fiche): string[] => [
 /** Indice d'armure total : armure et heaume portés. */
 export const indiceArmure = (f: Fiche): number => f.protections.reduce((total, p) => total + (p.portee ? p.indice : 0), 0);
 
-/** Armure et heaume portés qui gênent cette compétence (un fléau chacun). */
+/** Cotte de mailles ou armure de plates : gêne la nage et la magie. */
+const enMetal = (p: Protection): boolean => p.genre === "armure" && (p.matiere === "mailles" || p.matiere === "plates");
+
+/**
+ * Armure et heaume portés qui gênent cette compétence (un fléau chacun) : ceux cochés sur la protection,
+ * et la nage en cotte de mailles ou en plates, d'office.
+ */
 export function fleauxEquipement(f: Fiche, competence: string): string[] {
   return f.protections
     .filter((p) => p.portee)
-    .filter((p) => p.fleaux.includes(competence) || (p.fleaux.includes(FLEAU_DISTANCE) && COMPETENCES_DISTANCE.includes(competence)))
+    .filter((p) => (competence === "natation" && enMetal(p)) || p.fleaux.includes(competence) || (p.fleaux.includes(FLEAU_DISTANCE) && COMPETENCES_DISTANCE.includes(competence)))
     .map((p) => p.nom);
 }
 
@@ -566,7 +629,7 @@ export const sortsPrepares = (f: Fiche): number => f.sorts.filter((s) => s.prepa
 
 /** Armure métallique portée (cotte de mailles, plates) : pas de magie (le métal l'empêche). */
 export const armureMetallique = (f: Fiche): boolean =>
-  f.protections.some((p) => p.portee && p.genre === "armure" && (p.matiere === "mailles" || p.matiere === "plates"));
+  f.protections.some((p) => p.portee && enMetal(p));
 
 /**
  * Lancer un sort de la fiche : école utilisée et sa valeur, état gênant (INT), coût en PV, dés de
@@ -644,6 +707,8 @@ export type ModificationFiche =
   | { champ: "objet"; id: string; nom: string; poids: number }
   | { champ: "retirerObjet"; id: string }
   | { champ: "sacADos"; actif: boolean }
+  /** Cacher un onglet aux autres joueurs, ou le montrer de nouveau. */
+  | { champ: "ongletCache"; onglet: IdOngletFiche; actif: boolean }
   | { champ: "minuscules"; valeur: string }
   /** Ajoute (sans id) ou remplace une arme. */
   | { champ: "arme"; arme: Omit<Arme, "id" | "enMain" | "mains"> & { id?: string; mains?: 1 | 2 } }
@@ -915,6 +980,12 @@ export function appliquerModification(
     case "retirerObjet":
       f.inventaire = f.inventaire.filter((o) => o.id !== m.id);
       break;
+    case "ongletCache": {
+      if (!ONGLETS_FICHE.some((o) => o.id === m.onglet)) throw new ErreurFiche("Onglet inconnu.");
+      const autres = f.ongletsCaches.filter((o) => o !== m.onglet);
+      f.ongletsCaches = m.actif === true ? [...autres, m.onglet] : autres;
+      break;
+    }
     case "sacADos":
       f.sacADos = m.actif === true;
       break;

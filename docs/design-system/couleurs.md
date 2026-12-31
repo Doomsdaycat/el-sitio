@@ -60,6 +60,7 @@ le même principe : une variable locale nommée d'après le composant.
 | `--piece`, `--piece-bord` | Petite pièce de la bourse (`.jeton-piece` : `.or`, `.argent`, `.cuivre`) | or `#e2bd45` / `#8f6f17`, argent `#c3c7cc` / `#70767e`, cuivre `#c8733a` / `#74401c` |
 | `--lancer-cadre`, `--lancer-cadre-fonce`, `--lancer-ombre`, `--lancer-filet` | Fenêtre des dés (`.fenetre-lancer`, style rétro) | verts foncés `#4e6b36`, `#2d4022`, `#141a14`, `#34452a` |
 | `OBJET_LIBRE_FOND`, `OBJET_LIBRE_BORD` (`couleurs.ts`) | Tuile d'un objet libre sur la carte | `#2a2722`, bord parchemin `#c9bb98` |
+| `DECOR` (`couleurs.ts`) | Décors du champ de bataille dessinés sur la carte (`dessinDecors.ts`) | teintes sourdes de pierre, terre, bois, eau et feuillage, pour rester sous les pions |
 
 ## Voile des fenêtres au centre
 

@@ -1,7 +1,8 @@
-// Fiches de personnage enregistrées dans la base (une par joueur).
+// Fiches de personnage enregistrées dans la base (une par personnage).
 
 import { base } from "./base.ts";
-import { ficheVide, objetsDuTexte, type Fiche, type GenreProtection, type Protection } from "../shared/fiche.ts";
+import { personnagesVisibles } from "./personnages.ts";
+import { ficheVide, objetsDuTexte, ONGLETS_FICHE, type Fiche, type GenreProtection, type Protection } from "../shared/fiche.ts";
 
 /**
  * Complète une fiche lue en base avec les valeurs par défaut :
@@ -39,6 +40,7 @@ function completer(joueurId: number, brute: FicheBrute): Fiche {
     reposRound: typeof brute.reposRound === "number" ? brute.reposRound : null,
     reposPeriode: typeof brute.reposPeriode === "number" ? brute.reposPeriode : null,
     sorts: Array.isArray(brute.sorts) ? brute.sorts : [],
+    ongletsCaches: Array.isArray(brute.ongletsCaches) ? brute.ongletsCaches.filter((o) => ONGLETS_FICHE.some((x) => x.id === o)) : [],
     ...inventaire(brute),
   };
 }
@@ -115,14 +117,9 @@ export function ficheDuJoueur(partieId: number, joueurId: number): Fiche {
 }
 
 /**
- * Toutes les fiches de la partie, dans l'ordre des invitations.
+ * Toutes les fiches de la partie (personnages cachés exceptés), dans l'ordre des invitations.
  * Chaque joueur qui a choisi son nom en a une (créée au besoin).
  */
 export function toutesLesFiches(partieId: number): Fiche[] {
-  const joueurs = base
-    .prepare(
-      "SELECT id FROM participant WHERE partie_id = ? AND role = 'joueur' AND nom IS NOT NULL ORDER BY id",
-    )
-    .all(partieId) as { id: number }[];
-  return joueurs.map((j) => ficheDuJoueur(partieId, j.id));
+  return personnagesVisibles(partieId).map((p) => ficheDuJoueur(partieId, p.id));
 }

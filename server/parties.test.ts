@@ -162,6 +162,7 @@ describe("plusieurs parties sur un même serveur", () => {
     assert.ok(!mj2.recu.some((r) => r.evenement === "horloge" && (r.donnees as { valeur: number }).valeur !== 0), "l'horloge de l'autre partie a bougé");
     assert.equal((await demander<{ ok: boolean }>(j1.socket, "mj:meteo", { meteo: "pluvieux" })).ok, false);
     assert.equal((await demander<{ ok: boolean }>(mj1.socket, "mj:meteo", { meteo: "grele" })).ok, false);
+    assert.equal((await demander<{ ok: boolean }>(mj1.socket, "mj:meteo", { meteo: "neigeux" })).ok, true);
     assert.equal((await demander<{ ok: boolean }>(mj1.socket, "mj:meteo", { meteo: "pluvieux" })).ok, true);
     await attendre(150);
     assert.equal((j1.recu.filter((r) => r.evenement === "horloge").at(-1)!.donnees as { meteo: string }).meteo, "pluvieux");
@@ -589,6 +590,18 @@ describe("plusieurs parties sur un même serveur", () => {
       { icone: "📌", texte: "perché" },
       { icone: "🍺", texte: "au bar" },
     ]);
+    // États du pion d'un personnage joueur, envoyés à tous pour sa fiche ; ceux d'un PNJ n'y sont pas.
+    const pj = scenes().find((x) => x.id === crypte.id)!.pions.find((p) => (p as unknown as { joueurId: number | null }).joueurId !== null)!;
+    const joueurId = (pj as unknown as { joueurId: number }).joueurId;
+    const situations = () => j1.recu.filter((x) => x.evenement === "situations").at(-1)!.donnees as Record<number, { marqueurs: string[]; aTerre: boolean; statuts: unknown[] }>;
+    assert.deepEqual(situations(), {});
+    assert.deepEqual(await demander(mj.socket, "mj:modifierPion", { id: pj.id, marqueurs: ["agrippe"] }), { ok: true });
+    await attendre(100);
+    assert.deepEqual(Object.keys(situations()), [String(joueurId)]);
+    assert.deepEqual(situations()[joueurId].marqueurs, ["agrippe"]);
+    assert.deepEqual(await demander(mj.socket, "mj:modifierPion", { id: pj.id, marqueurs: [] }), { ok: true });
+    await attendre(100);
+    assert.deepEqual(situations(), {});
     // Supprimer le portrait : le pion reprend sa couleur.
     assert.deepEqual(await demander(mj.socket, "mj:supprimerImage", { id: depot.id }), { ok: true });
     await attendre(100);
@@ -1143,6 +1156,30 @@ describe("plusieurs parties sur un même serveur", () => {
     await demander(mj.socket, "mj:viderCartes", {});
   });
 
+  it("décors : posés par le MJ seul, décor caché jamais envoyé aux joueurs", async () => {
+    const mj = await ouvrir(jetons.mj1);
+    const j1 = await ouvrir(jetons.joueur1);
+    type R = { ok: boolean; erreur?: string };
+    assert.equal((await demander<R>(mj.socket, "mj:creerScene", { nom: "Gué", type: "immersive", imageId: "a".repeat(32) })).ok, true);
+    await attendre(100);
+    type SceneRecue = { id: string; nom: string; decors: { cases: Record<string, string>; caches: string[] } };
+    const sceneMj = () => (mj.recu.filter((x) => x.evenement === "scenes").at(-1)!.donnees as SceneRecue[]).find((x) => x.nom === "Gué")!;
+    const sceneId = sceneMj().id;
+    assert.deepEqual(await demander(mj.socket, "mj:montrerScene", { id: sceneId }), { ok: true });
+    const riviere = { sceneId, cases: [{ col: 0, lig: 0 }, { col: 1, lig: 0 }], decor: "riviere" };
+    assert.equal((await demander<R>(j1.socket, "mj:decor:peindre", riviere)).ok, false);
+    assert.deepEqual(await demander(mj.socket, "mj:decor:peindre", riviere), { ok: true });
+    assert.deepEqual(await demander(mj.socket, "mj:decor:peindre", { sceneId, cases: [{ col: 4, lig: 4 }], decor: "mur", cache: true }), { ok: true });
+    assert.equal((await demander<R>(mj.socket, "mj:decor:peindre", { ...riviere, decor: "volcan" })).ok, false);
+    await attendre(100);
+    assert.deepEqual(sceneMj().decors, { cases: { "0,0": "riviere", "1,0": "riviere", "4,4": "mur" }, caches: ["4,4"] });
+    const vue = j1.recu.filter((x) => x.evenement === "scene").at(-1)!.donnees as SceneRecue;
+    assert.deepEqual(vue.decors, { cases: { "0,0": "riviere", "1,0": "riviere" }, caches: [] });
+    assert.deepEqual(await demander(mj.socket, "mj:decor:vider", { sceneId }), { ok: true });
+    await attendre(100);
+    assert.deepEqual(sceneMj().decors, { cases: {}, caches: [] });
+  });
+
   it("objets de la grille : nom seul pour les joueurs, mystère, carte et coffre au journal en secret", async () => {
     const mj = await ouvrir(jetons.mj1);
     const j1 = await ouvrir(jetons.joueur1);
@@ -1269,6 +1306,48 @@ describe("plusieurs parties sur un même serveur", () => {
     assert.deepEqual(retires.sort(), [jet.id, reponse.id].sort());
     assert.match((await demander<R>(mj.socket, "mj:journal:supprimer", { id: jet.id })).erreur ?? "", /n'existe plus/);
   });
+  it("onglets cachés : leur contenu n'est pas envoyé aux autres joueurs, ni en direct ni à l'arrivée", async () => {
+    const mj = await ouvrir(jetons.mj1);
+    const j1 = await ouvrir(jetons.joueur1);
+    const moi = (j1.recu.find((r) => r.evenement === "bienvenue")!.donnees as { moi: { id: number } }).moi.id;
+    await demander(j1.socket, "joueur:choisirNom", { nom: "Testeur" });
+    await demander(mj.socket, "mj:creerInvitation", { etiquette: "curieux" });
+    await attendre(100);
+    const invitation = (mj.recu.findLast((x) => x.evenement === "invitations")!.donnees as Invitation[]).find((i) => i.etiquette === "curieux")!;
+    const jeton = invitation.lien.split("/").at(-1)!;
+    const j2 = await ouvrir(jeton);
+    type F = { joueurId: number; nomPersonnage: string; textes: { notes: string }; ongletsCaches: string[] };
+    type R = { ok: boolean };
+    const vue = (qui: typeof j1) => qui.recu.findLast((r) => r.evenement === "fiche" && (r.donnees as F).joueurId === moi)!.donnees as F;
+    const modifier = (socket: Socket, modification: unknown) => demander<R>(socket, "fiche:modifier", { joueurId: moi, modification });
+    await modifier(j1.socket, { champ: "texte", id: "notes", valeur: "Mon secret" });
+    await attendre(100);
+    assert.equal(vue(j2).textes.notes, "Mon secret", "visible de tous par défaut");
+    assert.equal((await modifier(j2.socket, { champ: "ongletCache", onglet: "notes", actif: true })).ok, false, "pas la fiche d'un autre");
+    assert.equal((await modifier(j1.socket, { champ: "ongletCache", onglet: "notes", actif: true })).ok, true);
+    await modifier(j1.socket, { champ: "texte", id: "notes", valeur: "Autre secret" });
+    await attendre(100);
+    assert.equal(vue(j2).textes.notes, "");
+    assert.deepEqual(vue(j2).ongletsCaches, ["notes"]);
+    assert.equal(vue(j1).textes.notes, "Autre secret");
+    assert.equal(vue(mj).textes.notes, "Autre secret");
+    // À l'arrivée (ou après un rechargement).
+    const arrivee = async (j: string) => {
+      const x = await ouvrir(j);
+      await attendre(100);
+      return (x.recu.find((r) => r.evenement === "fiches")!.donnees as F[]).find((f) => f.joueurId === moi)!;
+    };
+    assert.equal((await arrivee(jeton)).textes.notes, "");
+    assert.equal((await arrivee(jetons.joueur1)).textes.notes, "Autre secret");
+    assert.equal((await arrivee(jetons.mj1)).textes.notes, "Autre secret");
+    assert.ok(!JSON.stringify(j2.recu).includes("Autre secret"), "rien n'a fuité");
+    // Le MJ peut le montrer de nouveau.
+    assert.equal((await modifier(mj.socket, { champ: "ongletCache", onglet: "notes", actif: false })).ok, true);
+    await attendre(100);
+    assert.equal(vue(j2).textes.notes, "Autre secret");
+    await modifier(j1.socket, { champ: "texte", id: "notes", valeur: "" });
+    await demander(mj.socket, "mj:supprimerInvitation", { id: invitation.id });
+  });
   it("sorts : liste importée par le MJ, sort ajouté à la fiche, lancé avec ses PV", async () => {
     const mj = await ouvrir(jetons.mj1);
     const j1 = await ouvrir(jetons.joueur1);
@@ -1299,5 +1378,86 @@ describe("plusieurs parties sur un même serveur", () => {
     await attendre(100);
     assert.equal(fiche().pvActuels, avant - 5, "un tour coûte 1 PV");
     await demander(mj.socket, "mj:viderSorts", {});
+  });
+
+  it("plusieurs personnages par joueur : créer, jouer, cacher, lancer, dupliquer, supprimer", async () => {
+    type P = import("../shared/personnages.ts").PersonnageJoueur;
+    type E = import("../shared/jets.ts").EntreeJournal;
+    type Rep = { ok: boolean; id?: string; erreur?: string };
+    const mj = await ouvrir(jetons.mj1);
+    const joueur = await ouvrir(jetons.joueur1);
+    const { liens } = await (async () => {
+      const r = await demander<Rep>(mj.socket, "mj:creerInvitation", { etiquette: "témoin" });
+      assert.equal(r.ok, true);
+      await attendre(80);
+      const inv = mj.recu.filter((x) => x.evenement === "invitations").at(-1)!.donnees as Invitation[];
+      return { liens: inv };
+    })();
+    const jetonAutre = liens.find((x) => x.etiquette === "témoin")!.lien.split("/").at(-1)!;
+    const autre = await ouvrir(jetonAutre);
+    await demander(joueur.socket, "joueur:choisirNom", { nom: "Camille" });
+    await demander(autre.socket, "joueur:choisirNom", { nom: "Témoin" });
+    const liste = async (c: { recu: { evenement: string; donnees: unknown }[] }) => {
+      await attendre(80);
+      return c.recu.filter((x) => x.evenement === "personnages").at(-1)!.donnees as P[];
+    };
+    const premier = (await liste(joueur)).find((p) => p.joueur === "Camille")!;
+    assert.equal(premier.actif, true);
+
+    // Créé caché : son joueur et le MJ le voient, pas l'autre joueur.
+    const cree = await demander<Rep>(joueur.socket, "personnage:creer", { nom: "Seconde" });
+    assert.equal(cree.ok, true);
+    const id = Number(cree.id);
+    assert.equal((await liste(joueur)).find((p) => p.id === id)?.cache, true);
+    assert.ok((await liste(mj)).some((p) => p.id === id));
+    assert.ok(!(await liste(autre)).some((p) => p.id === id));
+    assert.ok(!autre.recu.some((x) => JSON.stringify(x.donnees ?? null).includes("Seconde")));
+
+    // Un autre joueur n'y touche pas.
+    for (const [evt, d] of [["personnage:jouer", { id }], ["personnage:montrer", { id, visible: true }], ["personnage:supprimer", { id }]] as const) {
+      assert.equal((await demander<Rep>(autre.socket, evt, d)).ok, false);
+    }
+
+    // Joué : actif et visible, le premier reste visible ; sa fiche arrive chez les autres.
+    assert.equal((await demander<Rep>(joueur.socket, "personnage:jouer", { id })).ok, true);
+    const apres = await liste(autre);
+    assert.deepEqual(apres.filter((p) => p.joueur === "Camille").map((p) => [p.id, p.actif, p.cache]), [[premier.id, false, false], [id, true, false]]);
+    assert.ok(autre.recu.some((x) => x.evenement === "fiche" && (x.donnees as { joueurId: number }).joueurId === id));
+
+    // « Lancer les dés » lance pour l'actif, la fiche pour le sien ; personne d'autre ne lance depuis elle.
+    const dernier = async () => {
+      await attendre(80);
+      return autre.recu.filter((x) => x.evenement === "journal:entree").at(-1)!.donnees as E;
+    };
+    assert.equal((await demander<Rep>(joueur.socket, "jet:libre", { libelle: "", formule: "1D6", secret: false, pourId: null })).ok, true);
+    assert.deepEqual([(await dernier()).pourId, (await dernier()).pourNom], [id, "Seconde"]);
+    assert.equal((await demander<Rep>(joueur.socket, "repos:prendre", { joueurId: premier.id, sorte: "round" })).ok, true);
+    assert.equal((await dernier()).pourId, null);
+    assert.equal((await demander<Rep>(autre.socket, "repos:prendre", { joueurId: id, sorte: "round" })).ok, false);
+
+    // Caché : la fiche se retire chez tous, le premier redevient l'actif.
+    assert.equal((await demander<Rep>(joueur.socket, "personnage:montrer", { id, visible: false })).ok, true);
+    assert.ok(!(await liste(autre)).some((p) => p.id === id));
+    assert.ok(autre.recu.some((x) => x.evenement === "fiche:supprimee" && x.donnees === id));
+    assert.equal((await liste(joueur)).find((p) => p.id === premier.id)?.actif, true);
+
+    // Dupliqué vers l'autre partie, avec le lien du joueur dans cette partie ; copie cachée et indépendante.
+    const joueur2 = await ouvrir(jetons.joueur2);
+    await demander(joueur2.socket, "joueur:choisirNom", { nom: "Camille B" });
+    const destinations = await demander<{ cle: string }[]>(joueur.socket, "personnage:destinations", { jetons: [jetons.joueur1, jetons.joueur2, jetons.mj2, "faux"] });
+    assert.deepEqual(destinations.map((x) => x.cle), [jetons.joueur2]);
+    assert.equal((await demander<Rep>(joueur.socket, "personnage:dupliquer", { id, vers: jetons.mj2 })).ok, false);
+    assert.equal((await demander<Rep>(joueur.socket, "personnage:dupliquer", { id, vers: jetons.joueur2 })).ok, true);
+    const copie = (await liste(joueur2)).find((p) => p.nom === "Seconde")!;
+    assert.equal(copie.cache, true);
+    assert.notEqual(copie.id, id);
+
+    // Supprimé ; jamais le premier. La copie reste, et personne ne se connecte « comme » un personnage de plus.
+    assert.equal((await demander<Rep>(joueur.socket, "personnage:supprimer", { id: premier.id })).ok, false);
+    assert.equal((await demander<Rep>(joueur.socket, "personnage:supprimer", { id })).ok, true);
+    assert.ok(!(await liste(mj)).some((p) => p.id === id));
+    assert.ok((await liste(joueur2)).some((p) => p.id === copie.id));
+    const invitations = mj.recu.filter((x) => x.evenement === "invitations").at(-1)!.donnees as Invitation[];
+    assert.ok(!invitations.some((x) => x.nom === "Seconde"));
   });
 });

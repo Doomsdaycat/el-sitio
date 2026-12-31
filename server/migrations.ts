@@ -282,7 +282,7 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   `
   ALTER TABLE partie ADD COLUMN horloge INTEGER NOT NULL DEFAULT 0;
   `,
-  // Météo du ciel de l'horloge : degage, nuageux ou pluvieux.
+  // Météo du ciel de l'horloge : degage, nuageux, pluvieux ou neigeux.
   `
   ALTER TABLE partie ADD COLUMN meteo TEXT NOT NULL DEFAULT 'degage';
   `,
@@ -333,6 +333,15 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   "ALTER TABLE pion ADD COLUMN statuts TEXT",
   // Dégâts affaiblis d'un pion de PNJ : « moins-un », « moitie », ou rien (voir shared/affaibli.ts).
   "ALTER TABLE pion ADD COLUMN affaibli TEXT",
+  // Décors du champ de bataille d'une scène immersive (JSON, voir shared/decors.ts).
+  "ALTER TABLE scene ADD COLUMN decors TEXT",
+  // Plusieurs personnages par joueur (server/personnages.ts) : un personnage de plus est une ligne
+  // rattachée à son joueur ; caché ou non dans la partie ; personnage actif du joueur.
+  `
+  ALTER TABLE participant ADD COLUMN proprietaire_id INTEGER REFERENCES participant(id) ON DELETE CASCADE;
+  ALTER TABLE participant ADD COLUMN personnage_cache INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE participant ADD COLUMN actif_id INTEGER;
+  `,
 ];
 
 /** Nombre de migrations : la version du schéma d'une base à jour. */

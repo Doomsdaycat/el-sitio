@@ -2,7 +2,7 @@
 // course, réaction), et pour le MJ la préparation des participants et le tirage.
 
 import { Chevron } from "./Chevron.tsx";
-import { useState, type FormEvent } from "react";
+import { Fragment, useState, type FormEvent } from "react";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import {
   carteCourante,
@@ -27,7 +27,7 @@ import { ouvrirFichePion, preparerScene, useEtat } from "./etat.ts";
 import { Bascule } from "./Bascule.tsx";
 import { JetsMort } from "./JetsMort.tsx";
 import { useIntervalle } from "./Repos.tsx";
-import { nomPersonnage } from "./noms.ts";
+import { joueurDe, nomPersonnage, useMiens } from "./noms.ts";
 import { ActionsPnj, PsPion } from "./FichePnjJeu.tsx";
 import { ReglagePs } from "./ReglagePs.tsx";
 import type { Pion } from "../../shared/carte.ts";
@@ -56,9 +56,10 @@ type Emettre = (evenement: string, donnees?: object) => void;
 export function useNoms() {
   const fiches = useEtat("fiches");
   const presents = useEtat("presents");
+  const personnages = useEtat("personnages");
   const nom = (x: Combattant): string => {
     if (x.type === "pnj" || x.joueurId === null) return x.nom;
-    const joueur = presents?.find((p) => p.id === x.joueurId)?.nom ?? "?";
+    const joueur = presents?.find((p) => p.id === joueurDe(personnages, x.joueurId))?.nom ?? "?";
     return nomPersonnage(fiches, x.joueurId, joueur);
   };
   const fiche = (x: Combattant) => (x.joueurId !== null ? fiches?.find((f) => f.joueurId === x.joueurId) : undefined);
@@ -235,9 +236,10 @@ function Participants(props: { combat: DonneesCombat; emettre: Emettre }) {
 function ChoixSurprise(props: { combat: DonneesCombat; moiId: number; estMj: boolean; emettre: Emettre }) {
   const { combat, moiId, estMj, emettre } = props;
   const { nom } = useNoms();
+  const mesNumeros = useMiens(moiId);
   const prises = new Set(Object.values(combat.choixSurprise).flat());
   const attente = surpriseEnAttente(combat);
-  const miens = attente.filter((x) => estMj || x.joueurId === moiId);
+  const miens = attente.filter((x) => estMj || mesNumeros.includes(x.joueurId ?? -1));
 
   return (
     <div className="choix-surprise">
@@ -247,7 +249,7 @@ function ChoixSurprise(props: { combat: DonneesCombat; moiId: number; estMj: boo
       </p>
       {miens.map((x) => (
         <div key={x.id}>
-          <p className="petit">{estMj ? `Carte pour ${nom(x)} :` : "Choisis ta carte :"}</p>
+          <p className="petit">{estMj || miens.length > 1 ? `Carte pour ${nom(x)} :` : "Choisis ta carte :"}</p>
           <div className="cartes-a-choisir">
             {Array.from({ length: NB_CARTES }, (_, i) => i + 1).map((v) => (
               <button
@@ -275,6 +277,7 @@ function Ordre(props: { combat: DonneesCombat; moiId: number; estMj: boolean; em
   const { combat, moiId, estMj, emettre } = props;
   const { nom, fiche } = useNoms();
   const pnj = usePnjDuCombat();
+  const miens = useMiens(moiId);
   const secret = useEtat("reglages").secret;
   const [deplie, setDeplie] = useState<string | null>(null);
   const courante = carteCourante(combat);
@@ -294,11 +297,11 @@ function Ordre(props: { combat: DonneesCombat; moiId: number; estMj: boolean; em
         const siennes = cartesDe(combat, x.id);
         const rang = carte && siennes.length > 1 ? ` (${siennes.findIndex((s) => s.valeur === carte.valeur) + 1}/${siennes.length})` : "";
         const f = fiche(x);
-        const reglerFiche = !!f && (estMj || x.joueurId === moiId);
+        const reglerFiche = !!f && (estMj || miens.includes(f.joueurId));
         const aDetail = reglerFiche || estMj;
         const ouverte = aDetail && deplie === cle;
         const estCourante = !!carte && courante?.valeur === carte.valeur;
-        const estMoi = x.type === "pj" && x.joueurId === moiId;
+        const estMoi = x.type === "pj" && miens.includes(x.joueurId ?? -1);
         // État marquant (pas de chiffres sur la ligne) : à terre (joueur), hors de combat (PNJ, MJ seulement).
         const aTerre = !!f && f.psActuels === 0;
         const horsCombat = estMj && x.type === "pnj" && pnj.horsCombat(x);
@@ -497,19 +500,22 @@ function GarderCarte(props: { combat: DonneesCombat; combattant: Combattant; eme
 function MesActions(props: { combat: DonneesCombat; moiId: number; estMj: boolean; emettre: Emettre }) {
   const { combat, moiId, estMj, emettre } = props;
   const { nom, fiche } = useNoms();
+  const mesNumeros = useMiens(moiId);
   const [attente, setAttente] = useState("");
   const courante = carteCourante(combat);
   const duTour = courante ? combat.combattants.find((x) => x.id === courante.combattantId) : undefined;
-  const monTour = !!duTour && (estMj || (duTour.type === "pj" && duTour.joueurId === moiId));
+  const monTour = !!duTour && (estMj || (duTour.type === "pj" && mesNumeros.includes(duTour.joueurId ?? -1)));
   const echangeables = cartesPourAttendre(combat);
-  const moi = combat.combattants.find((x) => x.type === "pj" && x.joueurId === moiId);
+  // Un joueur peut avoir plusieurs personnages dans le combat : une ligne d'actions pour chacun.
+  const miens = estMj ? [] : combat.combattants.filter((x) => x.type === "pj" && mesNumeros.includes(x.joueurId ?? -1));
+  const nomSi = (x: Combattant) => (miens.length > 1 ? nom(x) : undefined);
 
   return (
     <div className="mes-actions">
       {courante && duTour ? (
         <p className={monTour && !estMj ? "a-toi" : undefined}>
           {monTour && !estMj ? (
-            <strong>C'est ton tour !</strong>
+            <strong>{miens.length > 1 ? `C'est le tour de ${nom(duTour)} !` : "C'est ton tour !"}</strong>
           ) : (
             <>
               Au tour de <strong>{nom(duTour)}</strong> (carte {courante.valeur})
@@ -560,8 +566,12 @@ function MesActions(props: { combat: DonneesCombat; moiId: number; estMj: boolea
       {duTour?.type === "pj" && monTour && combat.phase === "round" && fiche(duTour) && (
         <JetsMort fiche={fiche(duTour)!} peutLancer estMj={estMj} compact />
       )}
-      {moi && combat.phase === "round" && <MonDeplacement combat={combat} combattant={moi} emettre={emettre} fiche={fiche(moi)} />}
-      {moi && !estMj && <GarderCarte combat={combat} combattant={moi} emettre={emettre} />}
+      {miens.map((x) => (
+        <Fragment key={x.id}>
+          {combat.phase === "round" && <MonDeplacement combat={combat} combattant={x} emettre={emettre} fiche={fiche(x)} pour={nomSi(x)} nomVisible />}
+          <GarderCarte combat={combat} combattant={x} emettre={emettre} pour={nomSi(x)} />
+        </Fragment>
+      ))}
       {/* MJ : pendant le tour d'un joueur, il peut jouer à sa place (course, réaction, déplacement). */}
       {estMj && duTour?.type === "pj" && combat.phase === "round" && (
         <MonDeplacement combat={combat} combattant={duTour} emettre={emettre} fiche={fiche(duTour)} pour={nom(duTour)} />
@@ -577,6 +587,8 @@ function MonDeplacement(props: {
   fiche: ReturnType<ReturnType<typeof useNoms>["fiche"]>;
   /** MJ qui joue à la place du joueur : nom du personnage dans le titre. */
   pour?: string;
+  /** Joueur à plusieurs personnages : le nom est écrit devant les boutons. */
+  nomVisible?: boolean;
 }) {
   // Le déplacement restant n'est plus écrit ici (interface allégée, 29 novembre) : il reste
   // dans le détail d'un personnage (MJ) et, sur la carte, la trace devient rouge au-delà.
@@ -587,6 +599,7 @@ function MonDeplacement(props: {
   return (
     <div className="mon-deplacement">
       <div className="boutons-tour" aria-label={pour ? `Actions de ${pour}` : undefined}>
+        {props.nomVisible && pour && <span className="petit discret">{pour} :</span>}
         <Bascule
           actif={m.course}
           desactive={m.reaction}

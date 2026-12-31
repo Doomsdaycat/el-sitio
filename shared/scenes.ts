@@ -5,6 +5,7 @@
 // - Une seule scène est montrée à tous à la fois.
 // La grille est liée à l'image (alignée une fois), les pions à la scène.
 
+import { decorsPourJoueurs, type Decors } from "./decors.ts";
 import { objetInvisible, objetPourJoueurs, type ObjetGrille } from "./objets.ts";
 import { visibleDansBrouillard, type Brouillard } from "./brouillard.ts";
 import type { Grille, Pion } from "./carte.ts";
@@ -62,6 +63,8 @@ export interface Scene {
   dessins: TraitDessin[];
   /** Armes de fortune et coffres posés sur la grille (scène immersive). */
   objets: ObjetGrille[];
+  /** Décors du champ de bataille, case par case (scène immersive). */
+  decors: Decors;
 }
 
 /**
@@ -80,6 +83,7 @@ export function vuePourJoueurs(scene: Scene | null): Scene | null {
       ...scene,
       pions: scene.pions.filter((p) => !invisiblePourJoueurs(p, scene)).map((p) => (p.type === "pnj" ? { ...p, pnjId: null, ps: null, affaibli: null } : p)),
       objets: scene.objets.filter((o) => !objetInvisible(o, scene.brouillard)).map(objetPourJoueurs),
+      decors: decorsPourJoueurs(scene.decors, scene.brouillard),
     }
   );
 }

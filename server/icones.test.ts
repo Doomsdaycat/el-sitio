@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { cleIcone, iconeArme, iconeTresor } from "../shared/icones.ts";
+import { cleIcone, iconeTresor, illustrationTresor } from "../shared/icones.ts";
+import { contenuEcrit } from "../shared/cartes.ts";
 import { lireIconeLibre } from "../shared/objets.ts";
 
 describe("icônes du jeu", () => {
@@ -8,10 +9,10 @@ describe("icônes du jeu", () => {
     assert.equal(cleIcone("icons/gear/Potion.webp"), "potion");
     assert.equal(cleIcone("dwarf.webp"), null);
   });
-  it("arme : d'après la compétence, bouclier d'après le nom, rien sinon", () => {
-    assert.equal(iconeArme({ nom: "Croc", competence: "epees" }), "sword");
-    assert.equal(iconeArme({ nom: "Bouclier, petit", competence: "bagarre" }), "shield");
-    assert.equal(iconeArme({ nom: "Lance", competence: "lances" }), null);
+  it("trésor du journal : contenu écrit d'un coffre, coffre à défaut", () => {
+    assert.equal(illustrationTresor(contenuEcrit("60 PO")), "gold-chest");
+    assert.equal(illustrationTresor(contenuEcrit("Une potion de soin")), "potion");
+    assert.equal(illustrationTresor(contenuEcrit("Une lettre cachetée")), "copper-chest");
   });
   it("trésor : pièces selon le montant, objet tiré, titre", () => {
     assert.equal(iconeTresor({ titre: "Pièces d'or", valeur: "1D6 PO" }), "gold-1");

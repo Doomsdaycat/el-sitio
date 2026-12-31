@@ -98,6 +98,8 @@ export function copierPartie(
         "participant",
         {
           ...reste,
+          proprietaire_id: null,
+          actif_id: null,
           partie_id: nouvellePartie,
           jeton: garder ? p.jeton : nouveauJeton(),
           // Ancien lien long (d'avant les liens courts) : gardé lui aussi s'il est libre.
@@ -109,6 +111,12 @@ export function copierPartie(
         cols("participant"),
       );
       participantsMap.set(id as number, nouveau);
+    }
+    // Personnages de plus : rattachés au même joueur que dans l'original, avec le même actif.
+    const rattacher = destination.prepare("UPDATE participant SET proprietaire_id = ?, actif_id = ? WHERE id = ?");
+    for (const p of participants) {
+      const vers = (id: unknown) => (typeof id === "number" ? (participantsMap.get(id) ?? null) : null);
+      if (p.proprietaire_id || p.actif_id) rattacher.run(vers(p.proprietaire_id), vers(p.actif_id), participantsMap.get(p.id as number)!);
     }
     const joueur = (id: unknown) => (typeof id === "number" ? (participantsMap.get(id) ?? null) : null);
 

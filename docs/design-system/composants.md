@@ -12,9 +12,12 @@
 | Outil | `button.outil` (+ `.actif`) | Contour, accent quand actif | Barre d'outils de la carte |
 | Mode | `button.mode` (+ `.actif`) | Texte discret, encadré quand actif | Compétence / Jet libre |
 | Onglet | `button.onglet`, `button.onglet-droite` | Souligné d'accent quand actif | Onglets |
+| États du pion | `.etats-pion` | « Sur le pion : », étiquettes : à terre (danger, plein), marqueurs et statuts libres (`--attente` ; aide des marqueurs en `Infobulle`) ; absent s'il n'y en a pas | Fiche, sous les caractéristiques |
+| Œil d'un onglet | `button.oeil-onglet` dans `.place-oeil` | Œil dessiné (SVG) dans le coin en haut à droite de l'onglet ouvert, `--discret` estompé ; barré et `--attente` quand l'onglet est caché ; `Infobulle` « Visible de tous » / « Visible de toi et du MJ ». Rien dans la barre d'onglets, sauf la mention au survol | Onglets de la fiche : cacher aux autres joueurs |
 | Bascule | composant `Bascule` (`button.bascule`) | Éteint : contour gris et texte `--discret` (texte normal au survol, depuis le 9 décembre 2026) ; allumé : contour et texte accent, fond `--accent-voile`, coche « ✓ » ; ton `danger` en rouge | **Remplace toutes les cases à cocher** (29 novembre 2026) : Jet secret, Course, Garder ma carte, Surprend, états de la fiche, Vétéran, Brouillard, Grille visible, Caché aux joueurs |
 
-| Icône du jeu | composant `IconeJeu` (`.icone-jeu`, dans `iconesObjets.tsx`) | Dessin sur parchemin de 1,6 rem, coins `--arrondi-s`, agrandi pour cacher son cadre orné | À la place d'un emoji (armes, protections, trésors) quand le MJ a déposé les icônes du jeu ; toujours donner l'emoji de repli (`sinon`) (30 décembre 2026) |
+| Icône du jeu | composant `IconeJeu` (`.icone-jeu`, dans `iconesObjets.tsx`) | Dessin sur parchemin de 1,6 rem, coins `--arrondi-s`, agrandi pour cacher son cadre orné | Seulement pour le choix de l'image d'un objet libre : **les images du jeu ne remplacent pas les icônes de l'interface** (31 décembre 2026) |
+| Illustration du jeu | composant `IllustrationJeu` (`.illustration-jeu`, dans `iconesObjets.tsx`) | Image entière avec son cadre, 4 rem (2,5 rem au survol d'un coffre), coins `--arrondi-s` ; rien si elle n'est pas déposée | Trésors au journal et cartes de trésor |
 | Bascule icône | composant `BasculeIcone` (`button.bascule-icone`, dans `Bascule.tsx`) | Carré de 2 rem, icône seule ; éteinte : icône grisée et estompée ; allumée : contour accent, fond `--accent-voile` | Là où la place manque, dans les lignes de la fiche : 🗡️ en main (armes), 🛡️ ⛑️ porté (protections), ✨ préparé, 🪄 tour (sorts). La même icône allumée ou éteinte (grisée), jamais une autre icône pour l'état éteint. Le texte est dans l'infobulle maison (`Infobulle`) : nom de l'état en gras, puis ce que fait le clic (9 décembre 2026) |
 
 **Pas de case à cocher dans l'outil** : un réglage oui / non est toujours un bouton bascule, avec
@@ -137,6 +140,13 @@ viendra (`.survolee-dessus`, `.survolee-dessous`). Utilisé pour les scènes (Ge
 les protections de la fiche (poignée seule, `fleches={false}` : les lignes de la fiche sont trop
 basses pour trois éléments empilés) ; les invitations ont encore leur propre code, mêmes classes.
 
+**Onglets des personnages** (`.onglets-personnages`) : toujours une seule ligne. Noms coupés par « … »
+quand la place manque, jamais les noms de 7 lettres au plus (`court`) ; sous 104 px par onglet, classe `photos` : le médaillon (`MedaillonPnj`)
+remplace le nom, pastille de présence dans le coin, nom dans une `Infobulle`.
+
+**Gestion › Personnages** (`.personnage-joueur`) : médaillon, nom et étiquettes à gauche, actions à
+droite ; un personnage caché a son médaillon estompé et l'étiquette pointillée « caché ».
+
 ## Dépliants
 
 Une seule flèche pour déplier et replier, à la manière de Notion : composant
@@ -156,6 +166,14 @@ vide de la même largeur (`.place-chevron`) pour que les noms restent alignés.
   (« › Options », « › Lire tout »).
 - **Menu** (`<Chevron menu />`) : toujours vers le bas, **à droite** du nom, pour un bouton
   qui ouvre une liste (menu des scènes), comme dans Notion.
+
+### Menu flottant
+
+Un menu ouvert depuis une barre qui défile (`.barre-options`) est posé sur la page par un portail,
+avec le crochet `useMenuFlottant(largeur, hauteur)` de `client/src/menuFlottant.ts` : sous le bouton
+(ou au-dessus si la place manque), jamais plus haut que la place qui reste, fermé par un clic
+ailleurs ou Échap. Utilisé pour les icônes du jeu (`.menu-icones`) et la palette des décors
+(`.menu-decors` : dessin, nom, effet).
 
 ## Ascenseurs
 

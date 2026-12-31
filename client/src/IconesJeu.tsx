@@ -1,7 +1,7 @@
 // Icônes du jeu (MJ) : dépôt du dossier dans Gestion › Cartes, et choix d'une icône pour un objet
-// libre de la grille. Sans icône déposée, l'outil garde ses emojis partout.
+// libre de la grille. Elles illustrent les trésors ; les icônes de l'interface restent les nôtres.
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cleIcone, DOS_INITIATIVE, iconeJeuDe, ICONES_JEU, urlIconeJeu } from "../../shared/icones.ts";
 import type { Reponse } from "../../shared/messages.ts";
@@ -9,6 +9,7 @@ import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import { jeton, socket } from "./connexion.ts";
 import { useEtat } from "./etat.ts";
 import { IconeJeu } from "./iconesObjets.tsx";
+import { useMenuFlottant } from "./menuFlottant.ts";
 
 async function deposer(cle: string, fichier: File): Promise<Reponse> {
   try {
@@ -62,8 +63,8 @@ export function GestionIcones() {
         Icônes du jeu {presentes.length > 0 && <span className="discret petit">({presentes.length})</span>}
       </h3>
       <p className="discret petit">
-        Elles remplacent les emojis des armes et protections de la fiche, des coffres de la carte et des trésors. Choisis le
-        dossier « assets » : l'outil y prend les icônes qu'il connaît et le dos des cartes d'initiative. Les retirer remet les emojis.
+        Elles illustrent les trésors (journal et cartes) et peuvent servir d'image à un objet libre de la carte. Choisis le
+        dossier « assets » : l'outil y prend les icônes qu'il connaît et le dos des cartes d'initiative.
       </p>
       <div className="import-tables">
         <button type="button" className="secondaire" disabled={avance !== null} onClick={() => dossier.current?.click()}>
@@ -87,7 +88,7 @@ export function GestionIcones() {
         {Object.keys(icones).length > 0 && (
           <BoutonConfirmer
             variante="lien"
-            confirmation="Confirmer : remettre les emojis"
+            confirmation="Confirmer : retirer"
             surConfirmer={() => socket.emit("mj:viderIcones", {}, (r: Reponse) => setMessage(r.ok ? null : { ok: false, texte: r.erreur }))}
           >
             Retirer les icônes
@@ -115,42 +116,11 @@ export function GestionIcones() {
 /** Bouton qui ouvre le choix d'une icône du jeu (rien si aucune n'est déposée). */
 export function ChoixIconeJeu(props: { valeur: string; choisir: (icone: string) => void }) {
   const icones = useEtat("icones");
-  const [position, setPosition] = useState<CSSProperties | null>(null);
-  const bouton = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const ouvert = position !== null;
-
-  useEffect(() => {
-    if (!ouvert) return;
-    const dehors = (e: PointerEvent) => {
-      if (!bouton.current?.contains(e.target as Node) && !menu.current?.contains(e.target as Node)) setPosition(null);
-    };
-    const touche = (e: KeyboardEvent) => e.key === "Escape" && setPosition(null);
-    const fermer = () => setPosition(null);
-    document.addEventListener("pointerdown", dehors);
-    document.addEventListener("keydown", touche);
-    window.addEventListener("resize", fermer);
-    return () => {
-      document.removeEventListener("pointerdown", dehors);
-      document.removeEventListener("keydown", touche);
-      window.removeEventListener("resize", fermer);
-    };
-  }, [ouvert]);
+  const { position, ouvert, bouton, menu, basculer, fermer } = useMenuFlottant(340, 300);
 
   const presentes = ICONES_JEU.filter((i) => icones[i.cle]);
   if (presentes.length === 0) return null;
   const choisie = iconeJeuDe(props.valeur);
-
-  function ouvrir() {
-    const r = bouton.current!.getBoundingClientRect();
-    // Sous le bouton, ou au-dessus s'il manque de place ; jamais hors de l'écran à droite.
-    const left = Math.max(8, Math.min(r.left, window.innerWidth - 340));
-    setPosition(
-      r.bottom + 300 > window.innerHeight
-        ? { position: "fixed", left, bottom: window.innerHeight - r.top + 4 }
-        : { position: "fixed", left, top: r.bottom + 4 },
-    );
-  }
 
   return (
     <>
@@ -162,7 +132,7 @@ export function ChoixIconeJeu(props: { valeur: string; choisir: (icone: string) 
         aria-label="Icônes du jeu"
         aria-haspopup="dialog"
         aria-expanded={ouvert}
-        onClick={() => (ouvert ? setPosition(null) : ouvrir())}
+        onClick={basculer}
       >
         {choisie && <IconeJeu cle={choisie} />}▾
       </button>
@@ -177,7 +147,7 @@ export function ChoixIconeJeu(props: { valeur: string; choisir: (icone: string) 
                 title={i.nom}
                 aria-label={i.nom}
                 onClick={() => {
-                  setPosition(null);
+                  fermer();
                   props.choisir(`@jeu:${i.cle}`);
                 }}
               >

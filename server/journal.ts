@@ -2,6 +2,7 @@
 
 import { idCombat, jetDuCombat } from "../shared/combat.ts";
 import { base } from "./base.ts";
+import { nomSurFiche } from "./personnages.ts";
 // (Import croisé avec combat.ts : la fonction ne sert qu'après le chargement.)
 import { lireCombat } from "./combat.ts";
 import type { EntreeJournal, IdEtat, Resultat } from "../shared/jets.ts";
@@ -118,6 +119,10 @@ function combatDuJet(jet: NouveauJet): string | null {
 }
 
 export function enregistrerJet(jet: NouveauJet): EntreeJournal {
+  // Le nom du personnage est écrit avec le jet : il reste au journal même si ce personnage est
+  // caché ou supprimé ensuite.
+  const auteurNom = (jet.auteurRole === "joueur" && nomSurFiche(jet.auteurId)) || jet.auteurNom;
+  const pourNom = jet.pourId ? (nomSurFiche(jet.pourId) ?? jet.pourNom ?? null) : (jet.pourNom ?? null);
   const ligne = base
     .prepare(
       `INSERT INTO jet (partie_id, auteur_id, auteur_nom, auteur_role, cree_le, libelle, secret,
@@ -127,7 +132,7 @@ export function enregistrerJet(jet: NouveauJet): EntreeJournal {
     .get(
       jet.partieId,
       jet.auteurId,
-      jet.auteurNom,
+      auteurNom,
       jet.auteurRole,
       new Date().toISOString(),
       jet.libelle,
@@ -136,7 +141,7 @@ export function enregistrerJet(jet: NouveauJet): EntreeJournal {
       jet.forceDe ?? null,
       jet.etat ?? null,
       jet.pourId ?? null,
-      jet.pourNom ?? null,
+      pourNom,
       jet.opposeA ?? null,
       jet.ouverte ? 1 : 0,
       combatDuJet(jet),

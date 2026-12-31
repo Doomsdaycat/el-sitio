@@ -3,6 +3,7 @@
 // le verdict s'affiche, le jet entre alors au journal, et la fenêtre se ferme seule (ou d'un clic,
 // ou avec Échap). Jet secret vu par un joueur : les dés roulent sans résultat.
 
+import type { Acteur } from "../../shared/personnages.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AIDE_CONTRE_ATTAQUE, formuleDegats, peutLancerDegatsPar, type EntreeJournal } from "../../shared/jets.ts";
 import type { Reponse } from "../../shared/messages.ts";
@@ -132,7 +133,7 @@ function Coin({ place }: { place: "hg" | "hd" | "bg" | "bd" }) {
 
 const MOTS: Record<"dragon" | "demon" | "reussite" | "echec", string> = { dragon: "Dragon", demon: "Démon", reussite: "Réussite", echec: "Échec" };
 
-type Moi = { id: number; role: "mj" | "joueur" };
+type Moi = Acteur;
 
 export function AnimationDes({ moi }: { moi: Moi }) {
   const lancer = useEtat("lancer");

@@ -6,6 +6,7 @@ import { Centre } from "./Centre.tsx";
 import { BarreHaut } from "./BarreHaut.tsx";
 import { ColonneDroite } from "./ColonneDroite.tsx";
 import { fermerGestion, ouvrirGestion, useEtat } from "./etat.ts";
+import { useMiens } from "./noms.ts";
 import { Gestion } from "./Gestion.tsx";
 import { EditeurCadrage } from "./ImageCadree.tsx";
 import { Presentation } from "./Presentation.tsx";
@@ -134,7 +135,7 @@ export function App() {
             </div>
           </div>
 
-          {estMj && gestion && <Gestion />}
+          {gestion && <Gestion estMj={estMj} moiId={identite.moi.id} />}
           <EditeurCadrage />
       <Presentation estMj={estMj} moiId={identite.moi.id} />
           <Animations moi={{ id: identite.moi.id, role: identite.moi.role }} />
@@ -145,7 +146,8 @@ export function App() {
 }
 
 /** Dés et tirage d'initiative se partagent le centre de l'écran : le premier arrivé finit, l'autre attend. */
-function Animations({ moi }: { moi: { id: number; role: "mj" | "joueur" } }) {
+function Animations({ moi: personne }: { moi: { id: number; role: "mj" | "joueur" } }) {
+  const moi = { ...personne, personnages: useMiens(personne.id) };
   const lancer = useEtat("lancer") !== null;
   const tirage = useEtat("tirage") !== null;
   const enCours = useRef<"des" | "tirage" | null>(null);

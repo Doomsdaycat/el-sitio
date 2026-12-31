@@ -1,28 +1,35 @@
 // Fiches de personnage : réception des modifications et diffusion à tous.
-// Tout le monde voit toutes les fiches ; seuls le joueur concerné et le MJ les modifient.
+// Tout le monde voit toutes les fiches, sauf les onglets que leur joueur (ou le MJ) a cachés : leur
+// contenu n'est jamais envoyé aux autres joueurs. Seuls le joueur concerné et le MJ les modifient.
 
 import { nettoyerAvatars } from "./avatars.ts";
-import { appliquerModification, ErreurFiche, type Fiche, type ModificationFiche } from "../shared/fiche.ts";
+import { appliquerModification, ErreurFiche, ficheVueParAutres, type Fiche, type ModificationFiche } from "../shared/fiche.ts";
 import type { MessagesClient, Reponse } from "../shared/messages.ts";
 import { enregistrerFiche, lireFiche, toutesLesFiches } from "./fiches.ts";
 import type { Participant } from "./partie.ts";
+import { estCache, proprietaireDe } from "./personnages.ts";
 import { etatSelonPs } from "./scenes.ts";
 import { ErreurSort } from "../shared/sorts.ts";
-import { sallePartie } from "./salles.ts";
+import { salleJoueurs, salleMj, salleParticipant } from "./salles.ts";
 import { proteger, type Io, type SocketBrumeland } from "./socket.ts";
 
 
 export function diffuserFiche(io: Io, partieId: number, fiche: Fiche): void {
-  io.to(sallePartie(partieId)).emit("fiche", fiche);
+  // Personnage caché : il n'est dans l'écran de personne (Gestion › Personnages a sa propre liste).
+  if (estCache(fiche.joueurId)) return;
+  const joueur = salleParticipant(proprietaireDe(fiche.joueurId));
+  io.to([salleMj(partieId), joueur]).emit("fiche", fiche);
+  io.to(salleJoueurs(partieId)).except(joueur).emit("fiche", ficheVueParAutres(fiche));
 }
 
 export function envoyerFiches(socket: SocketBrumeland, partieId: number): void {
-  socket.emit("fiches", toutesLesFiches(partieId));
+  const moi = socket.data.participant;
+  socket.emit("fiches", toutesLesFiches(partieId).map((f) => (peutGererFiche(moi, f.joueurId) ? f : ficheVueParAutres(f))));
 }
 
-/** Vrai si cette personne peut modifier (et lancer depuis) la fiche de ce joueur. */
+/** Vrai si cette personne peut modifier (et lancer depuis) cette fiche : la sienne, une de ses autres, ou le MJ. */
 export function peutGererFiche(moi: Participant, joueurId: number): boolean {
-  return moi.role === "mj" || moi.id === joueurId;
+  return moi.role === "mj" || moi.id === proprietaireDe(joueurId);
 }
 
 export function brancherFiches(io: Io, socket: SocketBrumeland, partieId: number): void {

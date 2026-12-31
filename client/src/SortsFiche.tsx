@@ -60,7 +60,7 @@ export function SortsFiche(p: {
       {armureMetallique(fiche) && fiche.sorts.length > 0 && (
         <p className="note-jet attention">⚠️ Armure métallique portée : le métal empêche la magie (le MJ juge).</p>
       )}
-      {fiche.ecoles.length === 0 && sorts.length > 0 && (
+      {modifiable && fiche.ecoles.length === 0 && sorts.length > 0 && (
         <p className="discret petit">Ajoute l'école de magie dans l'onglet Compétences pour lancer ces sorts.</p>
       )}
       {sorts.length > 0 && <ul className="liste-armes">{sorts.map(ligne)}</ul>}
@@ -115,6 +115,8 @@ function LigneSort(p: {
   const [niveau, setNiveau] = useState(1);
   const tour = estTour(s);
   const ecole = ecolePourSort(fiche.ecoles, s.ecole);
+  // Compétences cachées par son joueur : le niveau de l'école n'est pas connu des autres (« ? »).
+  const ecoleCachee = !modifiable && fiche.ongletsCaches.includes("competences");
   const cout = coutSort(s, niveau);
   const formule = formuleSort(s, niveau);
   const plein = !tour && !s.prepare && sortsPrepares(fiche) >= sortsPreparesMax(fiche);
@@ -168,11 +170,11 @@ function LigneSort(p: {
               <span />
             ) : (
               <Infobulle
-                libelle={ecole ? `${ecole.nom} : ${ecole.niveau}` : "Pas d'école"}
-                bulle={<strong>{ecole ? `${ecole.nom} : le d20 doit faire ${ecole.niveau} ou moins.` : `Pas d'école pour ${nomEcole(s.ecole)} sur la fiche.`}</strong>}
+                libelle={ecoleCachee ? "Niveau caché" : ecole ? `${ecole.nom} : ${ecole.niveau}` : "Pas d'école"}
+                bulle={<strong>{ecoleCachee ? "Niveau caché aux autres joueurs." : ecole ? `${ecole.nom} : le d20 doit faire ${ecole.niveau} ou moins.` : `Pas d'école pour ${nomEcole(s.ecole)} sur la fiche.`}</strong>}
               >
                 <span aria-hidden="true">📖</span>
-                {ecole?.niveau ?? "—"}
+                {ecoleCachee ? "?" : (ecole?.niveau ?? "—")}
               </Infobulle>
             )}
             <Infobulle libelle={`Coût : ${cout} PV`} bulle={<strong>{tour ? "Tour : 1 PV, réussi d'office" : s.puissance ? "2 PV par niveau de puissance, même en cas d'échec" : "2 PV, même en cas d'échec"}</strong>}>

@@ -1,8 +1,8 @@
 // Fiches de personnage : un onglet par personnage, modifiables par le joueur concerné et le MJ.
 // L'écran ne change rien de lui-même : chaque modification part au serveur, qui renvoie la fiche.
 
-import { iconeArme } from "../../shared/icones.ts";
-import { IconeJeu } from "./iconesObjets.tsx";
+import { MedaillonPnj } from "./GestionPnj.tsx";
+import { joueurDe, useMiens } from "./noms.ts";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import {
   AGES,
@@ -60,6 +60,8 @@ import {
   type Fiche,
   type ModificationFiche,
   COMPETENCES_DISTANCE,
+  ONGLETS_FICHE,
+  type IdOngletFiche,
 } from "../../shared/fiche.ts";
 import { manoeuvresPossibles } from "../../shared/manoeuvres.ts";
 import { BoutonAttaque, SituationAttaque } from "./Manoeuvres.tsx";
@@ -77,6 +79,7 @@ import { Repos } from "./Repos.tsx";
 import { SortsFiche } from "./SortsFiche.tsx";
 import { CommandesOrdre, useOrdre, type OrdreLigne } from "./Ordre.tsx";
 import { Bouclier } from "./Bouclier.tsx";
+import { MARQUEURS, nomMarqueur } from "../../shared/carte.ts";
 import { Infobulle } from "./Infobulle.tsx";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import { JetsMort } from "./JetsMort.tsx";
@@ -761,7 +764,9 @@ function LigneArme(p: {
 }) {
   const { fiche, arme: a, modifiable, modifier, ordre } = p;
   const competence = COMPETENCES.find((c) => c.id === a.competence)!;
-  const niveau = niveauCompetence(fiche, a.competence).niveau;
+  // Compétences cachées par son joueur : le niveau n'est pas connu des autres (« ? »).
+  const niveauCache = !modifiable && fiche.ongletsCaches.includes("competences");
+  const niveau = niveauCache ? "?" : niveauCompetence(fiche, a.competence).niveau;
   const bonus = a.sansBonus ? null : bonusDegats(fiche.caracs[competence.carac]);
   const force = forceArme(fiche, a);
   const enMain = fiche.armes.filter((x) => x.enMain).length;
@@ -787,7 +792,7 @@ function LigneArme(p: {
       {ordre && <CommandesOrdre commandes={ordre.commandes} fleches={false} />}
       <BasculeIcone
         actif={a.enMain}
-        icone={<IconeJeu cle={iconeArme(a)} sinon="🗡️" />}
+        icone="🗡️"
         libelle={a.enMain ? "En main" : "Au sac"}
         desactive={!modifiable || (!a.enMain && enMain >= ARMES_EN_MAIN_MAX)}
         aide={
@@ -823,7 +828,7 @@ function LigneArme(p: {
                   <strong>
                     {competence.nom} : {niveau}
                   </strong>
-                  <span>Attaquer ou parer : le d20 doit faire {niveau} ou moins.</span>
+                  <span>{niveauCache ? "Niveau caché aux autres joueurs." : `Attaquer ou parer : le d20 doit faire ${niveau} ou moins.`}</span>
                 </>
               }
             >
@@ -1114,7 +1119,7 @@ function LigneProtection(p: {
       {ordre && <CommandesOrdre commandes={ordre.commandes} fleches={false} />}
       <BasculeIcone
         actif={x.portee}
-        icone={x.genre === "heaume" ? <IconeJeu cle="helmet" sinon="⛑️" /> : <IconeJeu cle="armor" sinon="🛡️" />}
+        icone={x.genre === "heaume" ? "⛑️" : "🛡️"}
         libelle={x.portee ? "Porté" : "Au sac"}
         desactive={!modifiable}
         aide={
@@ -1485,22 +1490,11 @@ function Inventaire(p: {
 // ---------------------------------------------------------------------------
 // La fiche
 
-/** Onglets du bas de la fiche ; l'en-tête et les caractéristiques restent toujours visibles. */
-const ONGLETS_FICHE = [
-  { id: "histoire", icone: "🪶", titre: "Portrait" },
-  { id: "notes", icone: "📝", titre: "Notes" },
-  { id: "competences", icone: "🎲", titre: "Compétences" },
-  { id: "capacites", icone: "✨", titre: "Capacités et sorts" },
-  { id: "armes", icone: "⚔️", titre: "Armes et armure" },
-  { id: "inventaire", icone: "💰", titre: "Inventaire" },
-] as const;
-
 /** Hauteur de départ du texte des onglets Portrait et Notes (px) : il prend la place de l'onglet. */
 const ZONE_ONGLET = 420;
-type OngletFiche = (typeof ONGLETS_FICHE)[number]["id"];
 const CLE_ONGLET_FICHE = "brumeland.fiche.onglet";
 
-function ongletFicheMemorise(): OngletFiche {
+function ongletFicheMemorise(): IdOngletFiche {
   try {
     const o = localStorage.getItem(CLE_ONGLET_FICHE);
     const trouve = ONGLETS_FICHE.find((x) => x.id === o);
@@ -1509,6 +1503,34 @@ function ongletFicheMemorise(): OngletFiche {
     // Stockage indisponible : premier onglet.
   }
   return "competences";
+}
+
+/** États posés sur le pion du personnage, au-delà des six états de la fiche (rien s'il n'en a pas). */
+function EtatsPion({ fiche }: { fiche: Fiche }) {
+  const situation = useEtat("situations")[fiche.joueurId];
+  if (!situation) return null;
+  const feminin = estFeminin(fiche);
+  return (
+    <div className="etats-pion">
+      <span className="discret petit">Sur le pion :</span>
+      {situation.aTerre && <span className="etiquette danger plein">à terre</span>}
+      {MARQUEURS.filter((m) => situation.marqueurs.includes(m.id)).map((m) => {
+        const nom = nomMarqueur(m, feminin);
+        return (
+          <Infobulle key={m.id} libelle={`${nom} : ${m.aide}`} bulle={m.aide}>
+            <span className="etiquette attente">
+              {m.icone} {nom}
+            </span>
+          </Infobulle>
+        );
+      })}
+      {situation.statuts.map((s) => (
+        <span key={s.texte} className="etiquette attente">
+          {s.icone} {s.texte}
+        </span>
+      ))}
+    </div>
+  );
 }
 
 function FicheVue(props: {
@@ -1523,10 +1545,14 @@ function FicheVue(props: {
   const [erreur, setErreur] = useState<string | null>(null);
   const [nouvelleEcole, setNouvelleEcole] = useState("");
   const [niveauEcole, setNiveauEcole] = useState("");
-  const [onglet, setOnglet] = useState<OngletFiche>(ongletFicheMemorise);
+  const [ongletChoisi, setOnglet] = useState<IdOngletFiche>(ongletFicheMemorise);
+  // Onglets cachés : absents pour les autres joueurs (leur contenu n'est pas envoyé).
+  const onglets = ONGLETS_FICHE.filter((o) => modifiable || !fiche.ongletsCaches.includes(o.id));
+  const onglet = (onglets.find((o) => o.id === ongletChoisi) ?? onglets.find((o) => o.id === "competences") ?? onglets[0])?.id ?? null;
+  const ouvert = onglets.find((o) => o.id === onglet);
   const surcharge = encombrement(fiche).surcharge;
 
-  function choisirOnglet(o: OngletFiche) {
+  function choisirOnglet(o: IdOngletFiche) {
     setOnglet(o);
     try {
       localStorage.setItem(CLE_ONGLET_FICHE, o);
@@ -1783,25 +1809,40 @@ function FicheVue(props: {
         </div>
       </section>
 
-      <div className="onglets onglets-fiche" role="tablist">
-        {ONGLETS_FICHE.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            role="tab"
-            aria-selected={onglet === o.id}
-            className={onglet === o.id ? "onglet actif" : "onglet"}
-            onClick={() => choisirOnglet(o.id)}
-            title={o.titre}
-          >
-            <span aria-hidden="true">{o.icone}</span>
-            <span className="nom-onglet">{o.titre}</span>
-            {o.id === "inventaire" && surcharge && <span className="etiquette danger">{accorder(fiche, "surchargé", "surchargée")}</span>}
-          </button>
-        ))}
-      </div>
+      <EtatsPion fiche={fiche} />
 
-      <div className="fiche-onglet" role="tabpanel">
+      <div className="onglets onglets-fiche" role="tablist">
+        {onglets.map((o) => {
+          // Caché aux autres joueurs : dit au survol ; l'œil est dans l'onglet ouvert.
+          const cache = modifiable && fiche.ongletsCaches.includes(o.id);
+          return (
+            <button
+              key={o.id}
+              type="button"
+              role="tab"
+              aria-selected={onglet === o.id}
+              className={onglet === o.id ? "onglet actif" : "onglet"}
+              onClick={() => choisirOnglet(o.id)}
+              title={cache ? `${o.titre} (caché aux autres joueurs)` : o.titre}
+            >
+              <span aria-hidden="true">{o.icone}</span>
+              <span className="nom-onglet">{o.titre}</span>
+              {o.id === "inventaire" && surcharge && <span className="etiquette danger">{accorder(fiche, "surchargé", "surchargée")}</span>}
+            </button>
+          );
+        })}
+      </div>
+      {onglet === null && <p className="discret petit">Le reste de cette fiche est caché aux autres joueurs.</p>}
+
+      <div className={modifiable ? "fiche-onglet avec-oeil" : "fiche-onglet"} role="tabpanel">
+        {modifiable && ouvert && (
+          <OeilOnglet
+            titre={ouvert.titre}
+            cache={fiche.ongletsCaches.includes(ouvert.id)}
+            estMj={estMjFiche}
+            basculer={() => modifier({ champ: "ongletCache", onglet: ouvert.id, actif: !fiche.ongletsCaches.includes(ouvert.id) })}
+          />
+        )}
         {lanceur && (onglet === "competences" || onglet === "armes" || (onglet === "capacites" && fiche.sorts.length > 0)) && <ProchainJet attaque={onglet === "armes"} />}
         {onglet === "competences" && (
           <section className="carte fiche-bloc fiche-competences">
@@ -1921,13 +1962,67 @@ function FicheVue(props: {
   );
 }
 
+/** Œil dans un onglet de la fiche, en haut à droite : ouvert, tout le monde le voit ; barré, seulement son joueur et le MJ. */
+function OeilOnglet(p: { titre: string; cache: boolean; estMj: boolean; basculer: () => void }) {
+  const pourQui = p.cache ? (p.estMj ? "Visible de son joueur et de toi" : "Visible de toi et du MJ") : "Visible de tous";
+  const action = p.cache ? "Clic pour le montrer à tous." : "Clic pour le cacher aux autres joueurs.";
+  return (
+    <Infobulle
+      className="place-oeil"
+      sansFocus
+      libelle={pourQui}
+      bulle={
+        <>
+          <strong>{pourQui}</strong>
+          <span>{action}</span>
+        </>
+      }
+    >
+      <button
+        type="button"
+        className={p.cache ? "lien oeil-onglet cache" : "lien oeil-onglet"}
+        aria-label={`${p.titre} : ${pourQui.toLowerCase()}. ${action}`}
+        onClick={p.basculer}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" />
+          <circle cx="12" cy="12" r="2.8" />
+          {p.cache && <path d="M4 20L20 4" />}
+        </svg>
+      </button>
+    </Infobulle>
+  );
+}
+
+/** Place qu'il faut à un onglet pour qu'un nom, même coupé, reste lisible (en pixels). */
+const ONGLET_LISIBLE = 104;
+/** Un nom aussi court tient toujours dans cette place : il n'est jamais coupé. */
+const NOM_COURT = 7;
+
+/** Barre des personnages trop pleine pour des noms lisibles : on montre leurs photos à la place. */
+function useBarreEnPhotos(nombre: number) {
+  const [element, barre] = useState<HTMLDivElement | null>(null);
+  const [largeur, setLargeur] = useState(Infinity);
+  useEffect(() => {
+    if (!element) return;
+    const o = new ResizeObserver(() => setLargeur(element.clientWidth));
+    o.observe(element);
+    return () => o.disconnect();
+  }, [element]);
+  return { barre, photos: largeur < nombre * ONGLET_LISIBLE };
+}
+
 export function Fiches({ moiId, estMj }: { moiId: number; estMj: boolean }) {
   const fiches = useEtat("fiches");
   const presents = useEtat("presents");
   const [choisie, setChoisie] = useState<number | null>(null);
+  const personnages = useEtat("personnages");
+  const miens = useMiens(moiId);
+  const nombre = fiches?.length ?? 0;
+  const { barre, photos } = useBarreEnPhotos(nombre);
 
   if (fiches === null) return null;
-  const present = (id: number) => presents?.find((p) => p.id === id);
+  const present = (id: number) => presents?.find((p) => p.id === joueurDe(personnages, id));
   const nomJoueur = (id: number) => present(id)?.nom ?? null;
   const connecte = (id: number) => present(id)?.connecte === true;
 
@@ -1937,9 +2032,11 @@ export function Fiches({ moiId, estMj }: { moiId: number; estMj: boolean }) {
       Number(connecte(b.joueurId)) - Number(connecte(a.joueurId)) ||
       nomFiche(a, nomJoueur(a.joueurId)).localeCompare(nomFiche(b, nomJoueur(b.joueurId)), "fr"),
   );
-  // Un joueur ouvre d'abord sa propre fiche.
+  // Un joueur ouvre d'abord la fiche de son personnage actif.
+  const miensVus = fiches.filter((f) => miens.includes(f.joueurId)).length;
+  const monActif = personnages.find((p) => p.joueurId === moiId && p.actif)?.id ?? moiId;
   const active =
-    ordonnees.find((f) => f.joueurId === choisie) ?? ordonnees.find((f) => f.joueurId === moiId) ?? ordonnees[0] ?? null;
+    ordonnees.find((f) => f.joueurId === choisie) ?? ordonnees.find((f) => f.joueurId === monActif) ?? ordonnees[0] ?? null;
 
   return (
     <div className="fiches defile">
@@ -1949,29 +2046,57 @@ export function Fiches({ moiId, estMj }: { moiId: number; estMj: boolean }) {
         </p>
       ) : (
         <>
-          <div className="onglets" role="tablist">
-            {ordonnees.map((f) => (
-              <button
-                key={f.joueurId}
-                type="button"
-                role="tab"
-                aria-selected={f.joueurId === active?.joueurId}
-                className={f.joueurId === active?.joueurId ? "onglet actif" : "onglet"}
-                title={connecte(f.joueurId) ? "Joueur connecté" : "Joueur absent"}
-                onClick={() => setChoisie(f.joueurId)}
-              >
-                <span className={connecte(f.joueurId) ? "pastille-presence connecte" : "pastille-presence"} aria-hidden="true" />
-                {nomFiche(f, nomJoueur(f.joueurId))}
-                {f.joueurId === moiId && <span className="discret"> (toi)</span>}
-              </button>
-            ))}
+          <div ref={barre} className={photos ? "onglets onglets-personnages photos" : "onglets onglets-personnages"} role="tablist">
+            {ordonnees.map((f) => {
+              const nom = nomFiche(f, nomJoueur(f.joueurId));
+              const presence = connecte(f.joueurId) ? "joueur connecté" : "joueur absent";
+              const aMoi = miens.includes(f.joueurId);
+              // « (toi) » écrit sur un seul onglet ; avec plusieurs personnages, au survol seulement.
+              const toiEcrit = aMoi && miensVus === 1;
+              const classes = ["onglet"];
+              if (f.joueurId === active?.joueurId) classes.push("actif");
+              if (nom.length <= NOM_COURT && !toiEcrit) classes.push("court");
+              const onglet = (
+                <button
+                  key={f.joueurId}
+                  type="button"
+                  role="tab"
+                  aria-selected={f.joueurId === active?.joueurId}
+                  aria-label={photos ? nom : undefined}
+                  className={classes.join(" ")}
+                  title={photos ? undefined : `${nom}${aMoi ? " (toi)" : ""} · ${presence}`}
+                  onClick={() => setChoisie(f.joueurId)}
+                >
+                  <span className={connecte(f.joueurId) ? "pastille-presence connecte" : "pastille-presence"} aria-hidden="true" />
+                  {photos ? <MedaillonPnj nom={nom} image={f.avatar} /> : <span className="nom-personnage-onglet">{nom}</span>}
+                  {!photos && toiEcrit && <span className="discret"> (toi)</span>}
+                </button>
+              );
+              return photos ? (
+                <Infobulle
+                  key={f.joueurId}
+                  sansFocus
+                  libelle={nom}
+                  bulle={
+                    <>
+                      <strong>{nom}{aMoi && " (toi)"}</strong>
+                      <span>{presence}</span>
+                    </>
+                  }
+                >
+                  {onglet}
+                </Infobulle>
+              ) : (
+                onglet
+              );
+            })}
           </div>
           {active && (
             <FicheVue
               key={active.joueurId}
               fiche={active}
               nomJoueur={nomJoueur(active.joueurId)}
-              modifiable={estMj || active.joueurId === moiId}
+              modifiable={estMj || miens.includes(active.joueurId)}
               estMj={estMj}
             />
           )}

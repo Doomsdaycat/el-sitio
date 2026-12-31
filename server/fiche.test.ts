@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  fleauxEquipement,
   appliquerModification,
   bonusDegats,
   chanceDeBase,
@@ -19,6 +20,8 @@ import {
   cocherProgression,
   valeurBourse,
   ficheVide,
+  ficheVueParAutres,
+  ONGLETS_FICHE,
   sauverLaVie,
   possede,
   niveauCompetence,
@@ -390,6 +393,18 @@ describe("Fiche F3 : armes et armures", () => {
     assert.throws(() => ajouter(f, { genre: "armure", nom: "", matiere: null, indice: 1, fleaux: [] }), ErreurFiche);
   });
 
+  it("nage : un fléau d'office en cotte de mailles ou en plates portées, un seul", () => {
+    const avec = (matiere: "cuir" | "mailles" | "plates", fleaux: string[] = []) =>
+      appliquerModification(ficheVide(1), { champ: "protection", protection: { genre: "armure", nom: "Armure", matiere, indice: 1, fleaux } }, () => "p1");
+    assert.deepEqual(fleauxEquipement(avec("cuir"), "natation"), []);
+    assert.deepEqual(fleauxEquipement(avec("mailles"), "natation"), ["Armure"]);
+    assert.deepEqual(fleauxEquipement(avec("plates", ["natation"]), "natation"), ["Armure"]);
+    assert.deepEqual(fleauxEquipement(avec("mailles"), "acrobatie"), []);
+    const rangee = avec("mailles");
+    rangee.protections[0].portee = false;
+    assert.deepEqual(fleauxEquipement(rangee, "natation"), []);
+  });
+
   it("une seule armure portée : une nouvelle va au sac, la porter range l'autre", () => {
     let n = 0;
     const ajouter = (f: Fiche, protection: Extract<ModificationFiche, { champ: "protection" }>["protection"]) =>
@@ -551,5 +566,43 @@ describe("PS temporaires", () => {
     const mourant = modifier(avec(5), { champ: "psTotal", valeur: 0 });
     assert.deepEqual([mourant.psActuels, mourant.psTemporaires], [0, 0]);
     assert.throws(() => modifier(mourant, { champ: "psTemporaires", valeur: 2 }));
+  });
+});
+
+describe("onglets cachés", () => {
+  const pleine = modifier(
+    ficheVide(1),
+    { champ: "nomPersonnage", valeur: "Liane" },
+    ...(["histoire", "notes", "capacites", "armes"] as const).map((id) => ({ champ: "texte" as const, id, valeur: "secret" })),
+    { champ: "competence", id: "epees", valeur: 14 },
+    { champ: "ajouterEcole", nom: "secret", niveau: 12 },
+    { champ: "progression", id: "epees", actif: true },
+    { champ: "heroique", id: "veteran", actif: true },
+    { champ: "ajouterObjet", nom: "secret", poids: 1 },
+    { champ: "minuscules", valeur: "secret" },
+    { champ: "bourse", piece: "or", valeur: 7 },
+    { champ: "rations", valeur: 3 },
+    { champ: "sacADos", actif: true },
+    { champ: "arme", arme: { nom: "secret", competence: "epees", degats: "2D6", portee: "2", solidite: 9, forRequise: null, traits: "", sansBonus: false } },
+    { champ: "protection", protection: { genre: "armure", nom: "secret", matiere: null, indice: 1, fleaux: [] } },
+  );
+  it("rien de caché : la fiche entière", () => assert.equal(ficheVueParAutres(pleine), pleine));
+  it("tout caché : il ne reste que l'en-tête, et la fiche d'origine est intacte", () => {
+    const cachee = modifier(pleine, ...ONGLETS_FICHE.map((o) => ({ champ: "ongletCache" as const, onglet: o.id, actif: true })));
+    const vue = ficheVueParAutres(cachee);
+    assert.deepEqual(vue, { ...ficheVide(1), nomPersonnage: "Liane", ongletsCaches: cachee.ongletsCaches });
+    assert.equal(cachee.textes.notes, "secret");
+  });
+  it("un seul onglet caché : les autres restent", () => {
+    const vue = ficheVueParAutres(modifier(pleine, { champ: "ongletCache", onglet: "competences", actif: true }));
+    assert.deepEqual([vue.competences, vue.ecoles, vue.progression], [{}, [], []]);
+    assert.equal(vue.armes.length, 1);
+    assert.equal(vue.textes.notes, "secret");
+  });
+  it("cacher deux fois ne compte qu'une fois, montrer remet tout ; onglet inconnu refusé", () => {
+    const m = { champ: "ongletCache", onglet: "notes", actif: true } as const;
+    assert.deepEqual(modifier(pleine, m, m).ongletsCaches, ["notes"]);
+    assert.deepEqual(modifier(pleine, m, { ...m, actif: false }).ongletsCaches, []);
+    assert.throws(() => modifier(pleine, { champ: "ongletCache", onglet: "tout" as "notes", actif: true }), ErreurFiche);
   });
 });

@@ -12,9 +12,10 @@ import type { EtatHorloge } from "../../shared/horloge.ts";
 import type { EtatVoyage } from "../../shared/voyage.ts";
 import type { PresentationPreparee } from "../../shared/presentations.ts";
 import type { ModeleSort } from "../../shared/sorts.ts";
+import type { PersonnageJoueur } from "../../shared/personnages.ts";
 import type { FichePnj } from "../../shared/pnj.ts";
 import { useSyncExternalStore } from "react";
-import type { Case } from "../../shared/carte.ts";
+import type { Case, Situation } from "../../shared/carte.ts";
 import { idCombat, type Combat } from "../../shared/combat.ts";
 import type { Fiche } from "../../shared/fiche.ts";
 import type { EntreeJournal } from "../../shared/jets.ts";
@@ -23,8 +24,8 @@ import type { ImageBibliotheque, PortraitPnj, Scene } from "../../shared/scenes.
 import { socket } from "./connexion.ts";
 
 /** Onglets du panneau Gestion (MJ). */
-export type OngletGestion = "invitations" | "scenes" | "images" | "tables" | "cartes" | "armes" | "sorts" | "pnj" | "parties" | "export";
-const ONGLETS_GESTION: OngletGestion[] = ["invitations", "scenes", "images", "tables", "cartes", "armes", "sorts", "pnj", "parties", "export"];
+export type OngletGestion = "personnages" | "invitations" | "scenes" | "images" | "tables" | "cartes" | "armes" | "sorts" | "pnj" | "parties" | "export";
+const ONGLETS_GESTION: OngletGestion[] = ["personnages", "invitations", "scenes", "images", "tables", "cartes", "armes", "sorts", "pnj", "parties", "export"];
 const CLE_ONGLET_GESTION = "brumeland.gestion.onglet";
 
 function ongletGestionMemorise(): OngletGestion {
@@ -182,6 +183,10 @@ interface Etat {
   /** Jet auquel on s'apprête à s'opposer (choisi dans le journal), sinon null. */
   cibleOpposition: EntreeJournal | null;
   presents: Present[] | null;
+  /** Personnages des joueurs, avec leur joueur (cachés : les miens, ou tous pour le MJ). */
+  personnages: PersonnageJoueur[];
+  /** États des pions des personnages joueurs (marqueurs, à terre, statuts), par personnage. */
+  situations: Record<number, Situation>;
   invitations: Invitation[] | null;
   /** Toutes les parties du serveur (MJ seulement). */
   parties: PartieMj[] | null;
@@ -228,6 +233,8 @@ let etat: Etat = {
   fiches: null,
   cibleOpposition: null,
   presents: null,
+  personnages: [],
+  situations: {},
   invitations: null,
   parties: null,
   journal: null,
@@ -246,7 +253,9 @@ socket.on("invitations", (invitations) => modifier({ invitations }));
 socket.on("parties", (parties) => modifier({ parties }));
 socket.on("journal", (journal) => modifier({ journal, lancer: null, fileLancers: [] }));
 socket.on("fiches", (fiches) => modifier({ fiches }));
+socket.on("personnages", (personnages) => modifier({ personnages }));
 socket.on("scene", (scene) => modifier({ scene }));
+socket.on("situations", (situations) => modifier({ situations }));
 socket.on("combat", (combat) => {
   const attendu = etat.tirage && !etat.tirage.publie ? etat.tirage : null;
   const avant = attendu?.combat ?? etat.combat;

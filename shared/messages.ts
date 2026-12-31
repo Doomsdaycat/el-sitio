@@ -2,6 +2,8 @@
 // Ce fichier est partagé : le serveur et l'interface utilisent les mêmes définitions.
 
 import type { IconesDeposees } from "./icones.ts";
+import type { IdDecor } from "./decors.ts";
+import type { DestinationPersonnage, PersonnageJoueur } from "./personnages.ts";
 import type { GenreObjet } from "./objets.ts";
 import type { CarteJeu } from "./cartes.ts";
 import type { TableAleatoire } from "./tables.ts";
@@ -17,7 +19,7 @@ import type { FichePnj, SaisiePnj } from "./pnj.ts";
 import type { TraitDessin } from "./dessin.ts";
 import type { TraitBrouillard } from "./brouillard.ts";
 import type { Affaiblissement } from "./affaibli.ts";
-import type { Case, EtatPion, Grille, StatutLibre } from "./carte.ts";
+import type { Case, EtatPion, Grille, Situation, StatutLibre } from "./carte.ts";
 import type { Combat } from "./combat.ts";
 import type { CibleJetFiche, Fiche, ModeleArme, ModificationFiche } from "./fiche.ts";
 import type { EntreeJournal, IdEtat } from "./jets.ts";
@@ -96,9 +98,11 @@ export interface MessagesServeur {
   "journal:retirer": (ids: number[]) => void;
   /** Toutes les fiches de personnage, envoyées à l'arrivée. */
   fiches: (fiches: Fiche[]) => void;
-  /** Une fiche nouvelle ou modifiée : remplace celle du même joueur. */
+  /** Personnages des joueurs : à qui ils sont, lequel est actif ; les cachés, à leur joueur et au MJ seulement. */
+  personnages: (liste: PersonnageJoueur[]) => void;
+  /** Une fiche nouvelle ou modifiée : remplace celle du même personnage. */
   fiche: (fiche: Fiche) => void;
-  /** La fiche de ce joueur a disparu (invitation supprimée). */
+  /** Cette fiche a disparu (personnage caché ou supprimé, invitation supprimée). */
   "fiche:supprimee": (joueurId: number) => void;
   /** Bibliothèque d'images (MJ seulement). */
   images: (images: ImageBibliotheque[]) => void;
@@ -117,6 +121,8 @@ export interface MessagesServeur {
   /** Liste des sorts du livre (importée par le MJ), commune à toutes les parties. */
   sorts: (sorts: ModeleSort[]) => void;
   /** Horloge du jour de la partie (périodes depuis le jour 1 à 6 h 00). */
+  /** États des pions des personnages joueurs (par personnage), pour leurs fiches. */
+  situations: (situations: Record<number, Situation>) => void;
   horloge: (horloge: EtatHorloge) => void;
   /** MJ : réglages et compte du jour du gestionnaire de voyage. */
   voyage: (etat: EtatVoyage) => void;
@@ -384,6 +390,9 @@ export interface MessagesClient {
   "mj:objet:retirer": (demande: { sceneId: string; id: string }, reponse: (r: Reponse) => void) => void;
   /** Arme de fortune utilisée (au journal) ou coffre ouvert : l'objet quitte la grille. */
   "mj:objet:utiliser": (demande: { sceneId: string; id: string }, reponse: (r: Reponse) => void) => void;
+  /** Décors (MJ) : poser un décor sur des cases, ou gommer (`decor` null) ; `cache` : le MJ seul le voit. */
+  "mj:decor:peindre": (demande: { sceneId: string; cases: Case[]; decor: IdDecor | null; cache?: boolean }, reponse: (r: Reponse) => void) => void;
+  "mj:decor:vider": (demande: { sceneId: string }, reponse: (r: Reponse) => void) => void;
   /** Trésor au hasard (carte tirée, dés lancés), au journal. */
   "mj:tresor:tirer": (demande: { secret?: boolean }, reponse: (r: Reponse) => void) => void;
   /** Donner un trésor du journal à un personnage : bourse ou inventaire, une seule fois. */
@@ -498,6 +507,17 @@ export interface MessagesClient {
     d: { pionId?: string | null; pnjId?: string | null; secret?: boolean; choix?: number | null },
     reponse: (r: Reponse) => void,
   ) => void;
+  // --- Plusieurs personnages par joueur : le joueur pour les siens, le MJ pour tous
+  /** Nouveau personnage (caché au départ) ; `joueurId` : le joueur, quand c'est le MJ qui crée. */
+  "personnage:creer": (d: { nom: string; joueurId?: number }, reponse: (r: Reponse) => void) => void;
+  /** Devient l'actif de son joueur, et se montre s'il était caché. */
+  "personnage:jouer": (d: { id: number }, reponse: (r: Reponse) => void) => void;
+  "personnage:montrer": (d: { id: number; visible: boolean }, reponse: (r: Reponse) => void) => void;
+  "personnage:supprimer": (d: { id: number }, reponse: (r: Reponse) => void) => void;
+  /** Autres parties où dupliquer ; `jetons` : liens de joueur que ce navigateur a déjà ouverts. */
+  "personnage:destinations": (d: { jetons: string[] }, reponse: (liste: DestinationPersonnage[]) => void) => void;
+  /** Copie indépendante dans une autre partie ; `vers` : la clé d'une destination. */
+  "personnage:dupliquer": (d: { id: number; vers: string }, reponse: (r: Reponse) => void) => void;
   /** Le joueur choisit (ou change) son nom. */
   "joueur:choisirNom": (demande: { nom: string }, reponse: (r: Reponse) => void) => void;
 }

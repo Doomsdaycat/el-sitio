@@ -37,6 +37,7 @@ import { etatSelonPs, pionsInvisiblesPourJoueurs } from "./scenes.ts";
 import { lirePnj } from "./pnj.ts";
 import { ErreurPnj, FEROCITE_MAX } from "../shared/pnj.ts";
 import { salleJoueurs, salleMj } from "./salles.ts";
+import { personnagesVisibles, proprietaireDe } from "./personnages.ts";
 import { sallePartie } from "./salles.ts";
 import { nettoyerTexte, proteger, type Io, type SocketBrumeland } from "./socket.ts";
 
@@ -44,12 +45,9 @@ import { nettoyerTexte, proteger, type Io, type SocketBrumeland } from "./socket
 // ---------------------------------------------------------------------------
 // Lecture et écriture
 
+/** Personnages joueurs qui peuvent combattre : tous ceux qui ne sont pas cachés. */
 function joueursNommes(partieId: number): number[] {
-  return (
-    base
-      .prepare("SELECT id FROM participant WHERE partie_id = ? AND role = 'joueur' AND nom IS NOT NULL ORDER BY id")
-      .all(partieId) as { id: number }[]
-  ).map((j) => j.id);
+  return personnagesVisibles(partieId).map((p) => p.id);
 }
 
 export function lireCombat(partieId: number): Combat | null {
@@ -57,7 +55,7 @@ export function lireCombat(partieId: number): Combat | null {
   if (!ligne.combat) return null;
   // (« traces » ajouté après coup : un combat enregistré avant n'en a pas.)
   const c = { traces: {}, ...(JSON.parse(ligne.combat) as Partial<Combat>) } as Combat;
-  // Un joueur dont l'invitation a été supprimée quitte le combat (avec ses cartes).
+  // Un personnage caché ou supprimé (ou dont l'invitation l'est) quitte le combat (avec ses cartes).
   const joueurs = new Set(joueursNommes(partieId));
   const partis = new Set(c.combattants.filter((x) => x.type === "pj" && !joueurs.has(x.joueurId ?? -1)).map((x) => x.id));
   if (partis.size === 0) return c;
@@ -239,7 +237,7 @@ export function brancherCombat(io: Io, socket: SocketBrumeland, partieId: number
   function verifierSien(c: Combat, combattantId: string): Combattant {
     const x = c.combattants.find((y) => y.id === combattantId);
     if (!x) throw new ErreurCombat("Ce participant n'est plus dans le combat.");
-    if (!estMj() && !(x.type === "pj" && x.joueurId === moi().id)) {
+    if (!estMj() && !(x.type === "pj" && x.joueurId !== null && proprietaireDe(x.joueurId) === moi().id)) {
       throw new ErreurCombat("Tu ne peux agir que pour ton personnage.");
     }
     return x;

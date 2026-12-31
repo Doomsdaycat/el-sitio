@@ -1,6 +1,6 @@
-// Gestion du MJ : grande fenêtre au centre de l'écran (façon réglages de Notion), menu des
+// Gestion : grande fenêtre au centre de l'écran (façon réglages de Notion), menu des
 // rubriques à gauche, contenu à droite. Échap, ✕ ou un clic sur le fond la ferme.
-// Onglets : invitations des joueurs, scènes de la partie, images (bibliothèque commune),
+// Un joueur n'y trouve que ses personnages. Onglets du MJ : personnages, invitations des joueurs, scènes de la partie, images (bibliothèque commune),
 // tables aléatoires et PNJ (communs), mes parties, export et import. Son ouverture et son onglet sont dans etat.ts (on peut l'ouvrir
 // depuis ailleurs, par exemple le menu des scènes).
 
@@ -15,6 +15,7 @@ import { GestionTables } from "./GestionTables.tsx";
 import { GestionArmes } from "./GestionArmes.tsx";
 import { GestionCartes } from "./GestionCartes.tsx";
 import { GestionSorts } from "./GestionSorts.tsx";
+import { GestionPersonnages } from "./GestionPersonnages.tsx";
 import { GestionPnj } from "./GestionPnj.tsx";
 
 /** Rubriques en deux groupes : ce qui touche la partie, puis la bibliothèque commune à toutes les parties. */
@@ -22,6 +23,7 @@ const RANGEES: { titre: string; onglets: { id: OngletGestion; icone: string; lib
   {
     titre: "Cette partie",
     onglets: [
+      { id: "personnages", icone: "🎭", libelle: "Personnages" },
       { id: "invitations", icone: "🎟️", libelle: "Invitations" },
       { id: "scenes", icone: "🗺️", libelle: "Scènes" },
       { id: "parties", icone: "📚", libelle: "Mes parties" },
@@ -41,8 +43,13 @@ const RANGEES: { titre: string; onglets: { id: OngletGestion; icone: string; lib
   },
 ];
 
-export function Gestion() {
-  const onglet = useEtat("ongletGestion");
+/** Un joueur n'a que ses personnages. */
+const RANGEES_JOUEUR: typeof RANGEES = [{ titre: "Cette partie", onglets: [{ id: "personnages", icone: "🎭", libelle: "Mes personnages" }] }];
+
+export function Gestion({ estMj, moiId }: { estMj: boolean; moiId: number }) {
+  const choisi = useEtat("ongletGestion");
+  const onglet: OngletGestion = estMj ? choisi : "personnages";
+  const rangees = estMj ? RANGEES : RANGEES_JOUEUR;
 
   const panneau = useRef<HTMLElement>(null);
 
@@ -65,14 +72,14 @@ export function Gestion() {
     };
   }, []);
 
-  const courant = RANGEES.flatMap((r) => r.onglets).find((o) => o.id === onglet);
+  const courant = rangees.flatMap((r) => r.onglets).find((o) => o.id === onglet);
 
   return (
     <div className="fond-gestion">
       <section className="gestion" role="dialog" aria-modal="true" aria-label="Gestion" ref={panneau}>
         <nav className="menu-gestion defile" role="tablist" aria-orientation="vertical">
           <h2 className="titre-menu-gestion">Gestion</h2>
-          {RANGEES.map((r) => (
+          {rangees.map((r) => (
             <div key={r.titre} className="groupe-gestion">
               <span className="titre-groupe-gestion">{r.titre}</span>
               {r.onglets.map((o) => (
@@ -99,6 +106,7 @@ export function Gestion() {
         <div className="page-gestion defile">
           <h3 className="gestion-entete">{courant?.libelle}</h3>
       <div className="gestion-contenu">
+        {onglet === "personnages" && <GestionPersonnages estMj={estMj} moiId={moiId} />}
         {onglet === "invitations" && <Invitations />}
         {onglet === "scenes" && <GestionScenes />}
         {onglet === "images" && (
