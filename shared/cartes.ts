@@ -2,6 +2,9 @@
 // Le texte vient des cartes du jeu : rangé dans la base, importé par le MJ (Gestion › Cartes),
 // jamais dans le dépôt. Ici, seulement la mécanique : lire un fichier, tirer un trésor.
 
+import type { Article } from "./articles.ts";
+import type { ModeleArme } from "./fiche.ts";
+
 export type GenreCarte = "fortune" | "tresor";
 export type Piece = "PO" | "PA" | "PC";
 
@@ -91,6 +94,9 @@ export function lireCartes(donnees: unknown): CarteJeu[] {
   });
 }
 
+/** Objet ou arme de la bibliothèque du MJ, copié tel qu'il est donné. */
+export type DonTresor = { genre: "article"; article: Article } | { genre: "arme"; arme: ModeleArme };
+
 /** Trésor tiré au hasard, tel qu'il entre au journal. */
 export interface ResultatTresor {
   type: "tresor";
@@ -106,6 +112,8 @@ export interface ResultatTresor {
   coffre?: boolean;
   /** Contenu écrit par le MJ (pas une carte) : le texte est ce qu'on donne. */
   ecrit?: boolean;
+  /** Objet ou arme de la bibliothèque du MJ (copie du moment où le coffre est ouvert). */
+  don?: DonTresor;
 }
 
 /**
@@ -144,12 +152,19 @@ export function contenuEcrit(texte: string): ResultatTresor {
   return { type: "tresor", titre: "Contenu du coffre", texte, sousTable: null, pieces, coffre: true, ecrit: true };
 }
 
+/** Objet ou arme de la bibliothèque trouvé dans un coffre, tel qu'il entre au journal. */
+export function tresorDuDon(don: DonTresor): ResultatTresor {
+  const objet = don.genre === "arme" ? don.arme : don.article;
+  return { type: "tresor", titre: objet.nom, texte: objet.description ?? "", sousTable: null, pieces: null, don };
+}
+
 /**
  * Ce que reçoit le personnage : des pièces (carte de pièces, ou ligne avec une valeur), ou un objet
  * pour l'inventaire (la ligne de la sous-table, sinon le titre de la carte).
  */
 export function gainTresor(r: ResultatTresor): { pieces: { montant: number; piece: Piece } | null; objet: string } {
   if (r.pieces) return { pieces: { montant: r.pieces.total, piece: r.pieces.piece }, objet: "" };
+  if (r.don) return { pieces: null, objet: r.titre };
   // Contenu écrit : le texte devient l'objet de l'inventaire (60 caractères au plus).
   if (r.ecrit) return { pieces: null, objet: r.texte.replace(/\s+/g, " ").trim().slice(0, 60) };
   const ligne = r.sousTable?.ligne ?? "";
@@ -159,4 +174,4 @@ export function gainTresor(r: ResultatTresor): { pieces: { montant: number; piec
 }
 
 /** Un piège (jet d'ESQUIVE demandé par la carte) : on ne le « donne » pas. */
-export const estPiege = (r: Pick<ResultatTresor, "texte">): boolean => /jet d'ESQUIVE/i.test(r.texte);
+export const estPiege = (r: Pick<ResultatTresor, "texte" | "don">): boolean => !r.don && /jet d'ESQUIVE/i.test(r.texte);

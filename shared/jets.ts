@@ -191,7 +191,9 @@ export interface ResultatPresentation {
   image: string | null;
   phrase: string | null;
   libre?: boolean;
-  /** Texte de la présentation libre, sur plusieurs lignes. */
+  /** Objet ou arme de la bibliothèque du MJ (image entière, effet dans `texte` s'il est montré). */
+  objet?: boolean;
+  /** Texte de la présentation libre, ou effet d'un objet, sur plusieurs lignes. */
   texte?: string | null;
   /** Présentation libre : zoom et centre de l'image, ou absent (image entière). */
   cadrage?: Cadrage | null;

@@ -5,9 +5,11 @@
 // Objet libre : nom, description et emoji choisis par le MJ, modifiables, sans action.
 
 import { randomBytes } from "node:crypto";
-import { contenuEcrit, tirerCarteTresor, tirerTresor, type ResultatTresor } from "../shared/cartes.ts";
+import { refDeCoffre } from "../shared/articles.ts";
+import { contenuEcrit, tirerCarteTresor, tirerTresor, tresorDuDon, type ResultatTresor } from "../shared/cartes.ts";
 import { CONTENU_COFFRE_MAX, degatsDeCarte, ICONES_OBJETS, lireIconeLibre, lireTexteLibre, texteIcone, OBJETS_MAX, TITRE_COFFRE, type GenreObjet, type ObjetGrille, type ResultatFortune } from "../shared/objets.ts";
 import type { Scene } from "../shared/scenes.ts";
+import { lireDon } from "./articles.ts";
 import { base } from "./base.ts";
 import { lireCartesModeles } from "./cartes.ts";
 import { tirageSur } from "./des.ts";
@@ -29,9 +31,14 @@ interface Auteur {
   role: "mj" | "joueur";
 }
 
-/** Ce que contient un coffre à l'ouverture : le texte écrit, sinon la carte choisie, sinon une carte au hasard. */
+/** Ce que contient un coffre à l'ouverture : le texte écrit, sinon l'objet de la bibliothèque ou la carte choisie, sinon une carte au hasard. */
 function contenuDuCoffre(coffre: ObjetGrille): ResultatTresor | null {
   if (coffre.contenu.trim()) return contenuEcrit(coffre.contenu.trim());
+  const ref = refDeCoffre(coffre.tresor);
+  const don = lireDon(ref);
+  if (don) return tresorDuDon(don);
+  // Retiré de la bibliothèque depuis : le MJ choisit autre chose plutôt qu'un trésor surprise.
+  if (ref) throw new ErreurObjet("L'objet de ce coffre n'est plus dans la bibliothèque : choisis un autre contenu.");
   const cartes = lireCartesModeles();
   const choisie = coffre.tresor ? cartes.find((c) => c.genre === "tresor" && c.id === coffre.tresor) : undefined;
   return choisie ? tirerCarteTresor(choisie, tirageSur) : tirerTresor(cartes, tirageSur);
@@ -92,7 +99,9 @@ export function brancherObjets(io: Io, socket: SocketBrumeland, partieId: number
     const contenu = typeof d?.contenu === "string" ? d.contenu.replace(/\s+/g, " ").trim() : "";
     if (contenu.length > CONTENU_COFFRE_MAX) throw new ErreurObjet(`Contenu : ${CONTENU_COFFRE_MAX} caractères au plus.`);
     const tresor = typeof d?.tresorId === "string" && d.tresorId ? d.tresorId : null;
-    if (tresor && !lireCartesModeles().some((c) => c.genre === "tresor" && c.id === tresor)) {
+    const ref = refDeCoffre(tresor);
+    if (ref && !lireDon(ref)) throw new ErreurObjet("Cet objet n'est plus dans la bibliothèque.");
+    if (tresor && !ref && !lireCartesModeles().some((c) => c.genre === "tresor" && c.id === tresor)) {
       throw new ErreurObjet("Cette carte de trésor n'existe plus.");
     }
     return { tresor: contenu ? null : tresor, contenu };

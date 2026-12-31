@@ -17,6 +17,7 @@ import {
   indiceArmure,
   rangesAuSac,
   objetsDuTexte,
+  minusculesDuTexte,
   cocherProgression,
   valeurBourse,
   ficheVide,
@@ -322,10 +323,31 @@ describe("Fiche F2 : inventaire et encombrement (livre, chapitre 2)", () => {
     assert.throws(() => modifier(f, { champ: "objet", id: "x", nom: "A", poids: 1 }), ErreurFiche);
   });
 
-  it("objets minuscules : texte libre sur plusieurs lignes", () => {
-    const f = modifier(ficheVide(1), { champ: "minuscules", valeur: "Clé, dé pipé\nSouvenir : la bague de sa mère" });
-    assert.equal(f.minuscules, "Clé, dé pipé\nSouvenir : la bague de sa mère");
-    assert.throws(() => modifier(ficheVide(1), { champ: "minuscules", valeur: "x".repeat(6000) }), ErreurFiche);
+  it("objets minuscules : une liste à part, hors encombrement, avec une description", () => {
+    let f = modifier(ficheVide(1), { champ: "ajouterObjet", nom: "Bague", poids: 5, minuscule: true, description: " Tiède au toucher " });
+    assert.deepEqual(f.minuscules, [{ id: "e1", nom: "Bague", poids: 0, description: "Tiède au toucher" }]);
+    assert.equal(encombrement(f).porte, 0);
+    // Renommer garde la description ; une description vide la retire ; le poids reste à 0.
+    f = modifier(f, { champ: "objet", id: "e1", nom: "Anneau", poids: 3 });
+    assert.deepEqual(f.minuscules, [{ id: "e1", nom: "Anneau", poids: 0, description: "Tiède au toucher" }]);
+    f = modifier(f, { champ: "objet", id: "e1", nom: "Anneau", poids: 0, description: "" });
+    assert.deepEqual(f.minuscules, [{ id: "e1", nom: "Anneau", poids: 0 }]);
+    assert.deepEqual(modifier(f, { champ: "retirerObjet", id: "e1" }).minuscules, []);
+    assert.throws(() => modifier(f, { champ: "objet", id: "e1", nom: "A", poids: 0, description: "x".repeat(1001) }), ErreurFiche);
+  });
+
+  it("ancien texte des objets minuscules : une ligne = un objet, rien n'est perdu", () => {
+    assert.deepEqual(minusculesDuTexte("- Clé, dé pipé\n\nSouvenir : la bague de sa mère"), [
+      { id: "m1", nom: "Clé, dé pipé", poids: 0 },
+      { id: "m2", nom: "Souvenir : la bague de sa mère", poids: 0 },
+    ]);
+    const longue = "Une cape rouge doublée de laine, cousue par la grand-mère du héros avant son départ";
+    const [cape] = minusculesDuTexte(longue);
+    assert.ok(cape.nom.length <= 60);
+    assert.equal(cape.description, longue);
+    const beaucoup = minusculesDuTexte(Array.from({ length: 45 }, (_, i) => `Objet ${i + 1}`).join("\n"));
+    assert.equal(beaucoup.length, 40);
+    assert.equal(beaucoup[39].description, "Objet 40\nObjet 41\nObjet 42\nObjet 43\nObjet 44\nObjet 45");
   });
 
   it("un ancien inventaire en texte devient une liste d'objets", () => {
@@ -579,7 +601,7 @@ describe("onglets cachés", () => {
     { champ: "progression", id: "epees", actif: true },
     { champ: "heroique", id: "veteran", actif: true },
     { champ: "ajouterObjet", nom: "secret", poids: 1 },
-    { champ: "minuscules", valeur: "secret" },
+    { champ: "ajouterObjet", nom: "secret", poids: 0, minuscule: true },
     { champ: "bourse", piece: "or", valeur: 7 },
     { champ: "rations", valeur: 3 },
     { champ: "sacADos", actif: true },

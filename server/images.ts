@@ -27,6 +27,7 @@ import { salleMj } from "./salles.ts";
 import { diffuserScenes, scenesUtilisant } from "./scenes.ts";
 // (Import croisé avec presentations.ts : la fonction ne sert qu'après le chargement.)
 import { presentationsUtilisant } from "./presentations.ts";
+import { objetsUtilisant } from "./articles.ts";
 import { nettoyerTexte, proteger, type Io, type SocketBrumeland } from "./socket.ts";
 
 
@@ -266,6 +267,11 @@ export function brancherImages(io: Io, socket: SocketBrumeland, partieId: number
           ok: false,
           erreur: `Image utilisée par ${presentations.length > 1 ? "les présentations" : "la présentation"} ${liste} : retire-la d'abord de l'onglet Présentations.`,
         };
+      }
+      // Ni l'image d'un objet ou d'une arme de la bibliothèque.
+      const objets = objetsUtilisant(image.id);
+      if (objets.length > 0) {
+        return { ok: false, erreur: `Image utilisée par ${objets.map((n) => `« ${n} »`).join(", ")} : change-la d'abord dans Gestion › Objets.` };
       }
       // Les pions de PNJ qui la portaient redeviennent des pastilles de couleur.
       const parties = base.prepare("SELECT DISTINCT partie_id AS id FROM pion WHERE image = ?").all(image.id) as { id: number }[];

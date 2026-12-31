@@ -6,6 +6,7 @@
 import type { Reponse } from "../shared/messages.ts";
 import { ErreurCarte, estPiege, gainTresor, lireCartes, tirerTresor, CARTES_MAX, type CarteJeu, type Piece } from "../shared/cartes.ts";
 import { appliquerModification, ErreurFiche, type Bourse } from "../shared/fiche.ts";
+import { ajouterDon } from "./articles.ts";
 import { base } from "./base.ts";
 import { tirageSur } from "./des.ts";
 import { diffuserFiche } from "./fiches-socket.ts";
@@ -115,7 +116,9 @@ export function brancherCartes(io: Io, socket: SocketBrumeland, partieId: number
             piece: CLES_PIECES[gain.pieces.piece],
             valeur: fiche.bourse[CLES_PIECES[gain.pieces.piece]] + gain.pieces.montant,
           })
-        : appliquerModification(fiche, { champ: "ajouterObjet", nom: gain.objet, poids: 1 });
+        : r.don
+          ? ajouterDon(fiche, r.don)
+          : appliquerModification(fiche, { champ: "ajouterObjet", nom: gain.objet, poids: 1 });
       enregistrerFiche(partieId, apres);
       diffuserFiche(io, partieId, apres);
       majResultat(partieId, entree.id, { ...r, donneA: apres.nomPersonnage || "son personnage" });

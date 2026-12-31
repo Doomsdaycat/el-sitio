@@ -5,6 +5,7 @@ import type { IconesDeposees } from "./icones.ts";
 import type { IdDecor } from "./decors.ts";
 import type { DestinationPersonnage, PersonnageJoueur } from "./personnages.ts";
 import type { GenreObjet } from "./objets.ts";
+import type { Article, RefArticle, SaisieArticle } from "./articles.ts";
 import type { CarteJeu } from "./cartes.ts";
 import type { TableAleatoire } from "./tables.ts";
 import type { ActionHorloge, EtatHorloge, Meteo } from "./horloge.ts";
@@ -112,6 +113,8 @@ export interface MessagesServeur {
   tables: (tables: TableAleatoire[]) => void;
   /** Liste d'armes importée par le MJ (préremplit le formulaire d'arme de la fiche). */
   armes: (armes: ModeleArme[]) => void;
+  /** Bibliothèque d'objets du MJ : au MJ seul. */
+  articles: (articles: Article[]) => void;
   /** Icônes du jeu déposées par le MJ (clé et version) : à tous. */
   icones: (icones: IconesDeposees) => void;
   /** Cartes du jeu (armes de fortune, trésors) : au MJ seul. */
@@ -156,6 +159,7 @@ export interface MessagesServeur {
     image: string | null;
     phrase: string | null;
     libre?: boolean;
+    objet?: boolean;
     texte?: string | null;
     cadrage?: Cadrage | null;
     police?: PolicePresentation;
@@ -353,7 +357,21 @@ export interface MessagesClient {
   "mj:importerTables": (demande: { contenu: string }, reponse: (r: Reponse) => void) => void;
   /** Le MJ retire les icônes du jeu : les emojis reviennent. */
   "mj:viderIcones": (d: Record<string, never>, reponse: (r: Reponse) => void) => void;
-  /** Le MJ importe la liste d'armes (JSON) : elle remplace la précédente. */
+  /** Bibliothèque d'objets (MJ) ; `id` null : nouvel objet. Un import met à jour les objets du même nom. */
+  "mj:article:enregistrer": (demande: { id: string | null; article: SaisieArticle }, reponse: (r: Reponse) => void) => void;
+  "mj:article:dupliquer": (demande: { id: string }, reponse: (r: Reponse) => void) => void;
+  "mj:article:supprimer": (demande: { id: string }, reponse: (r: Reponse) => void) => void;
+  "mj:article:importer": (demande: { contenu: string }, reponse: (r: Reponse) => void) => void;
+  /** Présenter un objet ou une arme (avec son effet ou non), ou le donner à un personnage. */
+  "mj:article:presenter": (
+    demande: RefArticle & { phrase: string; effet: boolean; destinataires: number[] | null },
+    reponse: (r: Reponse) => void,
+  ) => void;
+  "mj:article:donner": (demande: RefArticle & { joueurId: number }, reponse: (r: Reponse) => void) => void;
+  /** Arme de la liste (MJ) ; `id` null : nouvelle arme. */
+  "mj:arme:enregistrer": (demande: { id: string | null; arme: Omit<ModeleArme, "id"> }, reponse: (r: Reponse) => void) => void;
+  "mj:arme:supprimer": (demande: { id: string }, reponse: (r: Reponse) => void) => void;
+  /** Le MJ importe la liste d'armes (JSON) : même nom = mise à jour, les autres sont ajoutées. */
   "mj:importerArmes": (demande: { contenu: string }, reponse: (r: Reponse) => void) => void;
   "mj:importerCartes": (demande: { contenu: string }, reponse: (r: Reponse) => void) => void;
   "mj:viderCartes": (demande: Record<string, never>, reponse: (r: Reponse) => void) => void;

@@ -9,6 +9,7 @@ import { urlImage } from "../../shared/scenes.ts";
 import { initiales } from "./CarteDessins.tsx";
 import { socket } from "./connexion.ts";
 import { useNomsDestinataires } from "./Destinataires.tsx";
+import { ImageArticle } from "./ImageArticle.tsx";
 import { ImagePresentation } from "./ImagePresentation.tsx";
 import { RenduMarkdown } from "./RenduMarkdown.tsx";
 import { aererTexte, lirePolice } from "../../shared/presentations.ts";
@@ -47,6 +48,17 @@ export function Presentation({ estMj, moiId }: { estMj: boolean; moiId: number }
           <>
             {p.image && <ImagePresentation image={p.image} cadrage={p.cadrage} alt={p.nom} />}
             {p.nom && <h2 className="nom-presentation">{p.nom}</h2>}
+            {p.texte && (
+              <div className="texte-presentation texte-markdown">
+                <RenduMarkdown texte={aererTexte(p.texte)} />
+              </div>
+            )}
+          </>
+        ) : p.objet ? (
+          <>
+            <ImageArticle image={p.image} version="ecran" classe="image-presentation" alt={p.nom} />
+            <h2 className="nom-presentation">{p.nom}</h2>
+            {p.phrase && <p className="phrase-presentation">« {p.phrase} »</p>}
             {p.texte && (
               <div className="texte-presentation texte-markdown">
                 <RenduMarkdown texte={aererTexte(p.texte)} />

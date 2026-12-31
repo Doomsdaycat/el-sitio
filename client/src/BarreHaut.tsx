@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import type { Identite } from "../../shared/messages.ts";
 import { useEtat } from "./etat.ts";
 import { Horloge } from "./Horloge.tsx";
+import { poserIconePage } from "./iconePage.ts";
 import { ChoixPartie } from "./Parties.tsx";
 import { ListePresents } from "./Presents.tsx";
 
@@ -30,6 +31,7 @@ export function BarreHaut({ identite, connecte, libelle, classeStatut, gestionOu
   useEffect(() => {
     document.title = nomPartie || "Brumeland VTT";
   }, [nomPartie]);
+  useEffect(() => poserIconePage(estMj ? "mj" : "joueur"), [estMj]);
 
   return (
     <header className="barre-haut">

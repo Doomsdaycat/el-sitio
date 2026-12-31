@@ -27,7 +27,8 @@ export interface ObjetGrille {
   cache: boolean;
   /** Mystère : les joueurs voient un « ? » sans nom. */
   mystere: boolean;
-  /** Coffre : carte de trésor choisie (identifiant), ou null pour le hasard. */
+  /** Coffre : carte de trésor choisie (identifiant), objet de la bibliothèque (« article:<id> »,
+   *  « arme:<id> », voir shared/articles.ts), ou null pour le hasard. */
   tresor: string | null;
   /** Coffre : contenu écrit par le MJ ; s'il n'est pas vide, il passe avant la carte. */
   contenu: string;

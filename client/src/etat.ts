@@ -3,6 +3,7 @@
 // même si un message arrive avant que l'écran correspondant soit affiché.
 
 import type { IconesDeposees } from "../../shared/icones.ts";
+import type { Article, GenreArticle, RefArticle } from "../../shared/articles.ts";
 import type { CarteJeu } from "../../shared/cartes.ts";
 import type { TableAleatoire } from "../../shared/tables.ts";
 import type { ModeleArme } from "../../shared/fiche.ts";
@@ -24,8 +25,8 @@ import type { ImageBibliotheque, PortraitPnj, Scene } from "../../shared/scenes.
 import { socket } from "./connexion.ts";
 
 /** Onglets du panneau Gestion (MJ). */
-export type OngletGestion = "personnages" | "invitations" | "scenes" | "images" | "tables" | "cartes" | "armes" | "sorts" | "pnj" | "parties" | "export";
-const ONGLETS_GESTION: OngletGestion[] = ["personnages", "invitations", "scenes", "images", "tables", "cartes", "armes", "sorts", "pnj", "parties", "export"];
+export type OngletGestion = "personnages" | "invitations" | "scenes" | "images" | "tables" | "cartes" | "objets" | "sorts" | "pnj" | "parties" | "export";
+const ONGLETS_GESTION: OngletGestion[] = ["personnages", "invitations", "scenes", "images", "tables", "cartes", "objets", "sorts", "pnj", "parties", "export"];
 const CLE_ONGLET_GESTION = "brumeland.gestion.onglet";
 
 function ongletGestionMemorise(): OngletGestion {
@@ -77,6 +78,7 @@ export interface Presentation {
   image: string | null;
   phrase: string | null;
   libre?: boolean;
+  objet?: boolean;
   texte?: string | null;
   cadrage?: Cadrage | null;
   police?: PolicePresentation;
@@ -157,6 +159,11 @@ interface Etat {
   tables: TableAleatoire[];
   /** Liste d'armes importée par le MJ (préremplit le formulaire d'arme). */
   armes: ModeleArme[];
+  /** Bibliothèque d'objets : MJ seulement. */
+  articles: Article[];
+  /** Sous-onglet de Gestion › Objets, et objet ou arme déplié. */
+  sousOngletObjets: GenreArticle;
+  articleEdite: RefArticle | null;
   /** Icônes du jeu déposées par le MJ (vide : emojis). */
   icones: IconesDeposees;
   /** Cartes du jeu (armes de fortune, trésors) : MJ seulement. */
@@ -214,6 +221,9 @@ let etat: Etat = {
   portraits: [],
   tables: [],
   armes: [],
+  articles: [],
+  sousOngletObjets: "article",
+  articleEdite: null,
   icones: {},
   cartes: [],
   sorts: [],
@@ -332,6 +342,7 @@ socket.on("images", (images) => modifier({ images }));
 socket.on("portraits", (portraits) => modifier({ portraits }));
 socket.on("tables", (tables) => modifier({ tables }));
 socket.on("armes", (armes) => modifier({ armes }));
+socket.on("articles", (articles) => modifier({ articles }));
 socket.on("icones", (icones) => modifier({ icones }));
 socket.on("cartes", (cartes) => modifier({ cartes }));
 socket.on("sorts", (sorts) => modifier({ sorts }));
@@ -379,6 +390,15 @@ export function ouvrirReglages(ouverts: boolean): void {
 /** MJ : déplie une fiche de PNJ dans Gestion › PNJ (null : tout replier). */
 export function editerPnj(id: string | null): void {
   modifier({ pnjEdite: id });
+}
+
+/** MJ : déplie un objet ou une arme dans Gestion › Objets, sur son sous-onglet (null : tout replier). */
+export function editerArticle(ref: RefArticle | null): void {
+  modifier(ref ? { articleEdite: ref, sousOngletObjets: ref.genre } : { articleEdite: null });
+}
+
+export function choisirSousOngletObjets(genre: GenreArticle): void {
+  modifier({ sousOngletObjets: genre, articleEdite: null });
 }
 
 /** MJ : ouvre la fiche d'un pion de PNJ à côté de la carte (null : la ferme). */

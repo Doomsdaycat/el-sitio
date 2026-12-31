@@ -169,6 +169,10 @@ export const MAX_FIXE_MAX = 60;
 export const DEPLACEMENT_MIN = 0;
 export const DEPLACEMENT_MAX = 40;
 export const OBJETS_MAX = 40;
+/** Objets minuscules et vêtements : liste à part, hors encombrement. */
+export const MINUSCULES_MAX = 40;
+/** Description (ou effet) d'un objet ou d'une arme. */
+export const DESCRIPTION_OBJET_MAX = 1000;
 export const POIDS_MAX = 9;
 export const ARMES_MAX = 10;
 export const ARMES_EN_MAIN_MAX = 3;
@@ -237,8 +241,8 @@ export interface Fiche {
   inventaire: Objet[];
   /** Un sac à dos augmente de 2 la capacité de transport. */
   sacADos: boolean;
-  /** Objets minuscules (hors encombrement), souvenir compris : texte libre sur plusieurs lignes. */
-  minuscules: string;
+  /** Objets minuscules et vêtements (hors encombrement), souvenir compris : poids 0. */
+  minuscules: Objet[];
   /** Rations de nourriture : quatre comptent pour un objet (encombrement). */
   rations: number;
   /** Armes (F3) : 3 au plus « en main » (à portée de main, hors encombrement). */
@@ -333,6 +337,8 @@ export interface Arme {
   sansBonus: boolean;
   /** À portée de main (ceinture) ; sinon au sac, et compte dans l'encombrement. */
   enMain: boolean;
+  /** Description ou effet (arme magique…), lisible au survol ; absente si vide. */
+  description?: string;
   /** Arme de jet lancée : elle est aux pieds de la cible, plus en main (coché par le joueur). */
   lancee?: boolean;
 }
@@ -406,8 +412,10 @@ export const COMPETENCES_DISTANCE: readonly string[] = ["arbaletes", "arcs", "fr
 export interface Objet {
   id: string;
   nom: string;
-  /** 1 pour un objet ordinaire, plus pour un objet lourd. */
+  /** 1 pour un objet ordinaire, plus pour un objet lourd, 0 pour un objet minuscule. */
   poids: number;
+  /** Description ou effet, lisible au survol ; absente si vide. */
+  description?: string;
 }
 
 export interface Bourse {
@@ -443,7 +451,7 @@ export function ficheVide(joueurId: number): Fiche {
     progression: [],
     inventaire: [],
     sacADos: false,
-    minuscules: "",
+    minuscules: [],
     rations: 0,
     armes: [],
     protections: [],
@@ -545,6 +553,26 @@ export function objetsDuTexte(texteLibre: string): Objet[] {
     .filter((l) => l !== "")
     .slice(0, OBJETS_MAX)
     .map((nom, i) => ({ id: `t${i + 1}`, nom, poids: 1 }));
+}
+
+/**
+ * Reprend l'ancien texte des objets minuscules : une ligne non vide = un objet. Rien n'est perdu : une
+ * ligne trop longue pour un nom garde son texte entier en description, et les lignes de trop sont
+ * réunies dans la description d'un dernier objet.
+ */
+export function minusculesDuTexte(texteLibre: string): Objet[] {
+  const lignes = texteLibre
+    .split("\n")
+    .map((l) => l.replace(/^\s*[-•*]\s*/, "").replace(/\s+/g, " ").trim())
+    .filter((l) => l !== "");
+  const gardees = lignes.length > MINUSCULES_MAX ? lignes.slice(0, MINUSCULES_MAX - 1) : lignes;
+  const objets: Objet[] = gardees.map((l, i) => {
+    const objet = { id: `m${i + 1}`, nom: l, poids: 0 };
+    return l.length <= TEXTE_COURT_MAX ? objet : { ...objet, nom: `${l.slice(0, TEXTE_COURT_MAX - 1).trimEnd()}…`, description: l };
+  });
+  const reste = lignes.slice(gardees.length);
+  if (reste.length > 0) objets.push({ id: `m${gardees.length + 1}`, nom: "Autres objets", poids: 0, description: reste.join("\n") });
+  return objets;
 }
 
 /** Compétence ou école de magie dont le nom est ce libellé (casse et accents ignorés), ou null. */
@@ -703,13 +731,14 @@ export type ModificationFiche =
   | { champ: "progression"; id: string; actif: boolean }
   /** Retirer l'avatar (le dépôt d'un avatar passe par HTTP, /api/avatar). */
   | { champ: "retirerAvatar" }
-  | { champ: "ajouterObjet"; nom: string; poids: number }
-  | { champ: "objet"; id: string; nom: string; poids: number }
+  /** `minuscule` : dans la liste « Objets minuscules et vêtements » (le poids ne compte pas). */
+  | { champ: "ajouterObjet"; nom: string; poids: number; minuscule?: boolean; description?: string }
+  /** Description absente : inchangée ; vide : retirée. */
+  | { champ: "objet"; id: string; nom: string; poids: number; description?: string }
   | { champ: "retirerObjet"; id: string }
   | { champ: "sacADos"; actif: boolean }
   /** Cacher un onglet aux autres joueurs, ou le montrer de nouveau. */
   | { champ: "ongletCache"; onglet: IdOngletFiche; actif: boolean }
-  | { champ: "minuscules"; valeur: string }
   /** Ajoute (sans id) ou remplace une arme. */
   | { champ: "arme"; arme: Omit<Arme, "id" | "enMain" | "mains"> & { id?: string; mains?: 1 | 2 } }
   | { champ: "retirerArme"; id: string }
@@ -749,6 +778,12 @@ function texte(valeur: unknown, max: number, quoi: string): string {
 const ligne = (valeur: unknown, quoi: string) =>
   texte(valeur, TEXTE_COURT_MAX, quoi).replace(/\s+/g, " ").trim();
 
+/** Description d'un objet ou d'une arme : { description } si elle n'est pas vide, sinon rien. */
+function lireDescription(valeur: unknown): { description?: string } {
+  const description = texte(valeur ?? "", DESCRIPTION_OBJET_MAX, "Description").replace(/\r\n?/g, "\n").trim();
+  return description === "" ? {} : { description };
+}
+
 /** Vérifie une arme saisie (formulaire de la fiche ou liste d'armes importée). */
 export function lireArmeSaisie(a: Partial<Arme>): Omit<Arme, "id" | "enMain"> {
   const nom = ligne(a.nom, "Arme");
@@ -767,6 +802,7 @@ export function lireArmeSaisie(a: Partial<Arme>): Omit<Arme, "id" | "enMain"> {
     mains: a.mains === 2 ? 2 : 1,
     traits: ligne(a.traits ?? "", "Traits"),
     sansBonus: a.sansBonus === true,
+    ...lireDescription(a.description),
   };
 }
 
@@ -774,8 +810,20 @@ export function lireArmeSaisie(a: Partial<Arme>): Omit<Arme, "id" | "enMain"> {
 // Liste d'armes (tirée du livre) : importée par le MJ, jamais dans le dépôt ; elle préremplit le
 // formulaire d'arme de la fiche.
 
-/** Une arme de la liste : ce qu'on recopie dans la fiche, plus son groupe (« Corps à corps »…). */
-export type ModeleArme = Omit<Arme, "id" | "enMain"> & { groupe: string };
+/** Une arme lue dans un fichier : ce qu'on recopie dans la fiche, plus son groupe (« Corps à corps »…). */
+export type ArmeImportee = Omit<Arme, "id" | "enMain" | "lancee"> & { groupe: string; prix?: string };
+
+/** Une arme de la liste du MJ (Gestion › Objets › Armes). */
+export type ModeleArme = Omit<Arme, "id" | "enMain" | "lancee"> & {
+  id: string;
+  groupe: string;
+  prix: string;
+  /** Image de la bibliothèque, icône du jeu (« @jeu:sword »), ou null. */
+  image: string | null;
+  etiquettes: string[];
+  /** Secrète : jamais envoyée aux joueurs (elle n'est pas dans la liste de leur fiche). */
+  secrete: boolean;
+};
 
 export const MODELES_ARMES_MAX = 200;
 
@@ -792,7 +840,7 @@ const cleNom = (t: string) =>
  * competence (identifiant ou nom : « Épées »), mains (1 ou 2), forRequise, portee, degats,
  * solidite (null ou absent si sans objet), traits, sansBonus. Tout est vérifié ; l'erreur nomme l'arme.
  */
-export function lireModelesArmes(donnees: unknown): ModeleArme[] {
+export function lireModelesArmes(donnees: unknown): ArmeImportee[] {
   const liste = Array.isArray(donnees) ? donnees : (donnees as { armes?: unknown } | null)?.armes;
   if (!Array.isArray(liste) || liste.length === 0) throw new ErreurFiche("Aucune arme dans ce fichier.");
   if (liste.length > MODELES_ARMES_MAX) throw new ErreurFiche(`${MODELES_ARMES_MAX} armes au plus.`);
@@ -813,10 +861,12 @@ export function lireModelesArmes(donnees: unknown): ModeleArme[] {
         mains: d.mains === 2 || d.mains === "2" || d.mains === "2M" ? 2 : 1,
         traits: typeof d.traits === "string" ? d.traits : "",
         sansBonus: d.sansBonus === true,
+        description: typeof d.description === "string" ? d.description : "",
       });
+      const prix = typeof d.prix === "string" ? ligne(d.prix, "Prix").slice(0, 30) : "";
       if (vus.has(cleNom(arme.nom))) throw new ErreurFiche("présente deux fois.");
       vus.add(cleNom(arme.nom));
-      return { ...arme, groupe: typeof d.groupe === "string" && d.groupe.trim() ? ligne(d.groupe, "Groupe") : "Armes" };
+      return { ...arme, groupe: typeof d.groupe === "string" && d.groupe.trim() ? ligne(d.groupe, "Groupe") : "Armes", ...(prix ? { prix } : {}) };
     } catch (e) {
       if (e instanceof ErreurFiche) throw new ErreurFiche(`Arme ${quoi} : ${e.message}`);
       throw e;
@@ -962,23 +1012,32 @@ export function appliquerModification(
       break;
     }
     case "ajouterObjet": {
-      if (f.inventaire.length >= OBJETS_MAX) throw new ErreurFiche(`${OBJETS_MAX} objets au plus.`);
+      const minuscule = m.minuscule === true;
+      const liste = minuscule ? f.minuscules : f.inventaire;
+      const max = minuscule ? MINUSCULES_MAX : OBJETS_MAX;
+      if (liste.length >= max) throw new ErreurFiche(minuscule ? `${max} objets minuscules au plus.` : `${max} objets au plus.`);
       const nom = ligne(m.nom, "Objet");
       if (nom === "") throw new ErreurFiche("Donne un nom à l'objet.");
-      f.inventaire.push({ id: nouvelId(), nom, poids: entier(m.poids, 1, POIDS_MAX, "Poids") });
+      liste.push({ id: nouvelId(), nom, poids: minuscule ? 0 : entier(m.poids, 1, POIDS_MAX, "Poids"), ...lireDescription(m.description) });
       break;
     }
     case "objet": {
-      const objet = f.inventaire.find((o) => o.id === m.id);
+      const minuscule = f.minuscules.find((o) => o.id === m.id);
+      const objet = minuscule ?? f.inventaire.find((o) => o.id === m.id);
       if (!objet) throw new ErreurFiche("Cet objet n'est plus dans l'inventaire.");
       const nom = ligne(m.nom, "Objet");
       if (nom === "") throw new ErreurFiche("Donne un nom à l'objet.");
       objet.nom = nom;
-      objet.poids = entier(m.poids, 1, POIDS_MAX, "Poids");
+      objet.poids = minuscule ? 0 : entier(m.poids, 1, POIDS_MAX, "Poids");
+      if (m.description !== undefined) {
+        delete objet.description;
+        Object.assign(objet, lireDescription(m.description));
+      }
       break;
     }
     case "retirerObjet":
       f.inventaire = f.inventaire.filter((o) => o.id !== m.id);
+      f.minuscules = f.minuscules.filter((o) => o.id !== m.id);
       break;
     case "ongletCache": {
       if (!ONGLETS_FICHE.some((o) => o.id === m.onglet)) throw new ErreurFiche("Onglet inconnu.");
@@ -989,15 +1048,15 @@ export function appliquerModification(
     case "sacADos":
       f.sacADos = m.actif === true;
       break;
-    case "minuscules":
-      f.minuscules = texte(m.valeur, TEXTE_LONG_MAX, "Objets minuscules et vêtements");
-      break;
     case "arme": {
       const a = m.arme ?? ({} as Partial<Arme>);
       const propre = lireArmeSaisie(a);
       const existante = a.id ? f.armes.find((x) => x.id === a.id) : undefined;
       if (a.id && !existante) throw new ErreurFiche("Cette arme n'est plus sur la fiche.");
-      if (existante) Object.assign(existante, propre);
+      if (existante) {
+        delete existante.description;
+        Object.assign(existante, propre);
+      }
       else {
         if (f.armes.length >= ARMES_MAX) throw new ErreurFiche(`${ARMES_MAX} armes au plus.`);
         const enMain = f.armes.filter((x) => x.enMain).length < ARMES_EN_MAIN_MAX;

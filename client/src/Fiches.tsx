@@ -39,9 +39,12 @@ import {
   forceArme,
   indiceArmure,
   MATIERES,
+  MINUSCULES_MAX,
+  DESCRIPTION_OBJET_MAX,
   PROTECTIONS_MAX,
   rangesAuSac,
   type Arme,
+  type Objet,
   type GenreProtection,
   type Protection,
   MAX_FIXE_MAX,
@@ -73,7 +76,7 @@ import { ImageCadree } from "./ImageCadree.tsx";
 import { MenuGenre } from "./MenuGenre.tsx";
 import { Compteur } from "./PanneauJet.tsx";
 import { useReglageAppuye } from "./ReglagePs.tsx";
-import { groupesArmes } from "./GestionArmes.tsx";
+import { armeVide, FormulaireArme, type BrouillonArme } from "./FormulaireArme.tsx";
 import { Bascule, BasculeIcone } from "./Bascule.tsx";
 import { Repos } from "./Repos.tsx";
 import { SortsFiche } from "./SortsFiche.tsx";
@@ -630,127 +633,9 @@ function PsTemporaires({ fiche, modifier, children }: { fiche: Fiche; modifier: 
 // ---------------------------------------------------------------------------
 // Armes et armure (F3) : saisies à la main (le livre ne va pas dans le dépôt public)
 
-const COMPETENCES_ARMES = COMPETENCES.filter((c) => c.arme);
 /** Compétences gênées le plus souvent par les armures et heaumes du livre, proposées en premier. */
 const FLEAUX_COURANTS = ["acrobatie", "discretion", "esquive", "intuition", FLEAU_DISTANCE];
 const nomFleau = (id: string) => (id === FLEAU_DISTANCE ? "Attaques à distance" : COMPETENCES.find((c) => c.id === id)?.nom ?? id);
-
-type BrouillonArme = Omit<Arme, "id" | "enMain"> & { id?: string };
-const armeVide = (): BrouillonArme => ({
-  nom: "",
-  competence: "epees",
-  degats: "",
-  portee: "2",
-  solidite: null,
-  forRequise: null,
-  mains: 1,
-  traits: "",
-  sansBonus: false,
-});
-
-/** Nombre facultatif tapé dans un champ : vide = null. */
-const nombreOuNull = (texte: string): number | null => (texte.trim() === "" ? null : Number(texte));
-
-function FormulaireArme(p: { depart: BrouillonArme; surEnregistrer: (a: BrouillonArme) => void; surAnnuler: () => void }) {
-  const [a, setA] = useState(p.depart);
-  const [solidite, setSolidite] = useState(a.solidite === null ? "" : String(a.solidite));
-  const [forRequise, setForRequise] = useState(a.forRequise === null ? "" : String(a.forRequise));
-  const champ = (cle: keyof BrouillonArme) => (e: { target: { value: string } }) => setA({ ...a, [cle]: e.target.value });
-  const modeles = useEtat("armes");
-
-  // Une arme de la liste remplit tout le formulaire (on garde l'arme en cours de modification).
-  function choisirModele(nom: string) {
-    const m = modeles.find((x) => x.nom === nom);
-    if (!m) return;
-    const { groupe: _groupe, ...arme } = m;
-    setA({ ...arme, id: a.id });
-    setSolidite(m.solidite === null ? "" : String(m.solidite));
-    setForRequise(m.forRequise === null ? "" : String(m.forRequise));
-  }
-
-  return (
-    <form
-      className="formulaire-arme"
-      onSubmit={(e) => {
-        e.preventDefault();
-        p.surEnregistrer({ ...a, solidite: nombreOuNull(solidite), forRequise: nombreOuNull(forRequise) });
-      }}
-    >
-      {modeles.length > 0 && (
-        <label className="champ-fiche large choix-modele-arme">
-          <span>📖 Choisir dans la liste (remplit le formulaire)</span>
-          <select value="" onChange={(e) => choisirModele(e.target.value)}>
-            <option value="">Arme du livre…</option>
-            {groupesArmes(modeles).map((g) => (
-              <optgroup key={g.groupe} label={g.groupe}>
-                {g.armes.map((m) => (
-                  <option key={m.nom} value={m.nom}>
-                    {m.nom} · {m.degats}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </label>
-      )}
-      <label className="champ-fiche large">
-        <span>Arme</span>
-        <input value={a.nom} onChange={champ("nom")} maxLength={TEXTE_COURT_MAX} placeholder="ex. : Épée longue" autoFocus />
-      </label>
-      <label className="champ-fiche">
-        <span>Compétence</span>
-        <select value={a.competence} onChange={champ("competence")}>
-          {COMPETENCES_ARMES.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.nom}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="champ-fiche">
-        <span>Prise</span>
-        <div className="choix-segments">
-          {([1, 2] as const).map((n) => (
-            <button key={n} type="button" className={a.mains === n ? "choix actif" : "choix"} aria-pressed={a.mains === n} onClick={() => setA({ ...a, mains: n })}>
-              {n}M
-            </button>
-          ))}
-        </div>
-      </div>
-      <label className="champ-fiche">
-        <span>Dégâts</span>
-        <input value={a.degats} onChange={champ("degats")} maxLength={8} placeholder="2D8" />
-      </label>
-      <label className="champ-fiche">
-        <span>Portée</span>
-        <input value={a.portee} onChange={champ("portee")} maxLength={10} placeholder="2, FOR, 30…" />
-      </label>
-      <label className="champ-fiche">
-        <span>Solidité</span>
-        <input value={solidite} onChange={(e) => setSolidite(e.target.value.replace(/\D/g, "").slice(0, 2))} inputMode="numeric" placeholder="—" />
-      </label>
-      <label className="champ-fiche">
-        <span>FOR requise</span>
-        <input value={forRequise} onChange={(e) => setForRequise(e.target.value.replace(/\D/g, "").slice(0, 2))} inputMode="numeric" placeholder="—" />
-      </label>
-      <label className="champ-fiche large">
-        <span>Traits</span>
-        <input value={a.traits} onChange={champ("traits")} maxLength={TEXTE_COURT_MAX} placeholder="ex. : perforante, tranchante, peut se lancer" />
-      </label>
-      <div className="actions-formulaire-arme">
-        <Bascule petit actif={a.sansBonus} aide="Arbalètes : pas de bonus aux dégâts" surChangement={(v) => setA({ ...a, sansBonus: v })}>
-          Pas de bonus aux dégâts
-        </Bascule>
-        <button type="button" className="lien" onClick={p.surAnnuler}>
-          Annuler
-        </button>
-        <button type="submit" disabled={a.nom.trim() === "" || a.degats.trim() === ""}>
-          Enregistrer
-        </button>
-      </div>
-    </form>
-  );
-}
 
 function LigneArme(p: {
   fiche: Fiche;
@@ -812,7 +697,22 @@ function LigneArme(p: {
           à la ligne quand la place manque (requête de conteneur « arme » dans style.css). */}
       <div className="arme-corps">
         <div className="arme-ligne">
-          <strong className="arme-nom">{a.nom}</strong>
+          {a.description ? (
+            <Infobulle
+              className="arme-nom avec-description"
+              libelle={`${a.nom} : ${a.description}`}
+              bulle={
+                <>
+                  <strong>{a.nom}</strong>
+                  <span className="texte-description">{a.description}</span>
+                </>
+              }
+            >
+              <strong>{a.nom}</strong>
+            </Infobulle>
+          ) : (
+            <strong className="arme-nom">{a.nom}</strong>
+          )}
           <span className="arme-chiffres">
             <Infobulle
               className="arme-prise"
@@ -1293,6 +1193,98 @@ function ArmesEtArmure(p: {
 // ---------------------------------------------------------------------------
 // Inventaire (F2) : objets et encombrement
 
+/**
+ * Un objet de l'inventaire (lourd ou minuscule) : nom, description (📝 : lisible au survol, un clic
+ * pour l'écrire), poids s'il compte dans l'encombrement, retrait.
+ */
+function LigneObjet({ objet: o, modifiable, modifier }: { objet: Objet; modifiable: boolean; modifier: (m: ModificationFiche) => void }) {
+  const [ouvert, setOuvert] = useState(false);
+  const icone = <span aria-hidden="true">📝</span>;
+  const aide = o.description ? `Description de ${o.nom}` : `Décrire ${o.nom}`;
+  const bouton = modifiable && (
+    <button
+      type="button"
+      className={o.description ? "lien decrire-objet" : "lien decrire-objet vide"}
+      aria-label={aide}
+      aria-expanded={ouvert}
+      title={o.description ? undefined : "Ajouter une description"}
+      onClick={() => setOuvert((x) => !x)}
+    >
+      {icone}
+    </button>
+  );
+  return (
+    <li className="ligne-objet">
+      <span className="nom-et-description">
+        <ChampTexte
+          label="Objet"
+          valeur={o.nom}
+          max={TEXTE_COURT_MAX}
+          desactive={!modifiable}
+          surValider={(v) => modifier({ champ: "objet", id: o.id, nom: v, poids: o.poids })}
+        />
+        {o.description ? (
+          <Infobulle
+            sansFocus={modifiable}
+            libelle={o.description}
+            bulle={
+              <>
+                <strong>{o.nom}</strong>
+                <span className="texte-description">{o.description}</span>
+              </>
+            }
+          >
+            {bouton || icone}
+          </Infobulle>
+        ) : (
+          bouton
+        )}
+      </span>
+      {o.poids > 0 ? (
+        <ChampNombre
+          label={`Poids de ${o.nom} (1 = objet ordinaire)`}
+          valeur={o.poids}
+          min={1}
+          max={POIDS_MAX}
+          chiffres={1}
+          desactive={!modifiable}
+          classe={o.poids > 1 ? "poids lourd" : "poids"}
+          surValider={(n) => n !== null && modifier({ champ: "objet", id: o.id, nom: o.nom, poids: n })}
+        />
+      ) : (
+        <span />
+      )}
+      {modifiable ? (
+        <button
+          type="button"
+          className="lien retirer-objet"
+          aria-label={`Retirer ${o.nom}`}
+          title="Retirer de l'inventaire"
+          onClick={() => modifier({ champ: "retirerObjet", id: o.id })}
+        >
+          ✕
+        </button>
+      ) : (
+        <span />
+      )}
+      {ouvert && modifiable && (
+        <div className="description-objet">
+          <ChampTexte
+            label={`Description de ${o.nom}`}
+            valeur={o.description ?? ""}
+            max={DESCRIPTION_OBJET_MAX}
+            multiligne
+            hauteur={64}
+            autoFocus
+            placeholder="Description ou effet, lisible au survol"
+            surValider={(v) => modifier({ champ: "objet", id: o.id, nom: o.nom, poids: o.poids, description: v })}
+          />
+        </div>
+      )}
+    </li>
+  );
+}
+
 function Inventaire(p: {
   fiche: Fiche;
   modifiable: boolean;
@@ -1307,6 +1299,19 @@ function Inventaire(p: {
   const e = encombrement(fiche);
   const totalPa = valeurBourse(fiche.bourse) / 10;
   const auSac = rangesAuSac(fiche);
+  const [minuscule, setMinuscule] = useState("");
+
+  function ajouterMinuscule(ev: FormEvent) {
+    ev.preventDefault();
+    socket.emit(
+      "fiche:modifier",
+      { joueurId: fiche.joueurId, modification: { champ: "ajouterObjet", nom: minuscule, poids: 0, minuscule: true } },
+      (r: Reponse) => {
+        p.repondre(r);
+        if (r.ok) setMinuscule("");
+      },
+    );
+  }
 
   function ajouter(ev: FormEvent) {
     ev.preventDefault();
@@ -1341,9 +1346,9 @@ function Inventaire(p: {
           charge ou rester sur place.
         </p>
       )}
-      <div className="champ-fiche">
+      <div className="section-inventaire">
         <div className="ligne-objet entete-objets">
-          <span>Objets</span>
+          <h4>Objets lourds</h4>
           {(fiche.inventaire.length > 0 || auSac.length > 0 || e.pieces > 0 || e.rations > 0) && (
             <span className="poids-fixe" title="Poids : 1 pour un objet ordinaire, plus pour un objet lourd">
               poids
@@ -1352,38 +1357,7 @@ function Inventaire(p: {
         </div>
         <ul className="liste-objets">
           {fiche.inventaire.map((o) => (
-            <li key={o.id} className="ligne-objet">
-              <ChampTexte
-                label="Objet"
-                valeur={o.nom}
-                max={TEXTE_COURT_MAX}
-                desactive={!modifiable}
-                surValider={(v) => modifier({ champ: "objet", id: o.id, nom: v, poids: o.poids })}
-              />
-              <ChampNombre
-                label={`Poids de ${o.nom} (1 = objet ordinaire)`}
-                valeur={o.poids}
-                min={1}
-                max={POIDS_MAX}
-                chiffres={1}
-                desactive={!modifiable}
-                classe={o.poids > 1 ? "poids lourd" : "poids"}
-                surValider={(n) => n !== null && modifier({ champ: "objet", id: o.id, nom: o.nom, poids: n })}
-              />
-              {modifiable ? (
-                <button
-                  type="button"
-                  className="lien retirer-objet"
-                  aria-label={`Retirer ${o.nom}`}
-                  title="Retirer de l'inventaire"
-                  onClick={() => modifier({ champ: "retirerObjet", id: o.id })}
-                >
-                  ✕
-                </button>
-              ) : (
-                <span />
-              )}
-            </li>
+            <LigneObjet key={o.id} objet={o} modifiable={modifiable} modifier={modifier} />
           ))}
           {auSac.length > 0 && (
             <li className="ligne-objet discret" title="Armes, armures et heaumes rangés au sac : un objet chacun">
@@ -1425,26 +1399,39 @@ function Inventaire(p: {
             </button>
           </form>
         )}
+        <div className="ligne-heroique">
+          <Bascule actif={fiche.sacADos} desactive={!modifiable} aide="Un sac à dos augmente de 2 la capacité (il ne compte pas lui-même)" surChangement={(a) => modifier({ champ: "sacADos", actif: a })}>
+            Sac à dos (+2)
+          </Bascule>
+        </div>
       </div>
-      <div className="ligne-heroique">
-        <Bascule actif={fiche.sacADos} desactive={!modifiable} aide="Un sac à dos augmente de 2 la capacité (il ne compte pas lui-même)" surChangement={(a) => modifier({ champ: "sacADos", actif: a })}>
-          Sac à dos (+2)
-        </Bascule>
+      <div className="section-inventaire">
+        <h4>
+          Objets minuscules et vêtements <span className="discret petit">hors encombrement</span>
+        </h4>
+        <ul className="liste-objets">
+          {fiche.minuscules.map((o) => (
+            <LigneObjet key={o.id} objet={o} modifiable={modifiable} modifier={modifier} />
+          ))}
+        </ul>
+        {fiche.minuscules.length === 0 && <p className="discret petit">Aucun objet.</p>}
+        {modifiable && fiche.minuscules.length < MINUSCULES_MAX && (
+          <form className="ajout-objet" onSubmit={ajouterMinuscule}>
+            <input
+              value={minuscule}
+              onChange={(ev) => setMinuscule(ev.target.value)}
+              maxLength={TEXTE_COURT_MAX}
+              placeholder="Nouvel objet minuscule (ex. : clé, dé pipé, cape)"
+              aria-label="Nouvel objet minuscule ou vêtement"
+            />
+            <button type="submit" className="secondaire" disabled={minuscule.trim() === ""}>
+              Ajouter
+            </button>
+          </form>
+        )}
       </div>
-      <label className="champ-fiche">
-        <span>Objets minuscules et vêtements</span>
-        <ChampTexte
-          label="Objets minuscules et vêtements"
-          valeur={fiche.minuscules}
-          max={TEXTE_LONG_MAX}
-          multiligne
-          desactive={!modifiable}
-          placeholder={modifiable ? "Ne comptent pas dans l'encombrement (ex. : clé, dé pipé, souvenir, cape, bottes)" : ""}
-          surValider={(v) => modifier({ champ: "minuscules", valeur: v })}
-        />
-      </label>
-      <div className="champ-fiche bourse-contenu">
-        <span>Rations de nourriture</span>
+      <div className="section-inventaire">
+        <h4>Rations de nourriture</h4>
         <div className="bourse">
           <Piece
             nom="Rations de nourriture"
@@ -1458,8 +1445,8 @@ function Inventaire(p: {
           />
         </div>
       </div>
-      <div className="champ-fiche bourse-contenu">
-        <span>Bourse</span>
+      <div className="section-inventaire">
+        <h4>Bourse</h4>
         <div className="bourse">
           {(
             [

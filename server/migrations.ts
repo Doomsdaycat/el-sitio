@@ -1,6 +1,7 @@
 // Évolutions du schéma de la base, appliquées dans l'ordre (PRAGMA user_version).
 // Ce module n'ouvre aucune base : il sert à la base du serveur et aux bases lues dans un export.
 
+import { randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { FORMAT_JETON, nouveauJeton } from "./jetons.ts";
 
@@ -342,6 +343,14 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   ALTER TABLE participant ADD COLUMN personnage_cache INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE participant ADD COLUMN actif_id INTEGER;
   `,
+  // Bibliothèque d'objets du MJ (fiches en JSON, communes à toutes les parties, server/articles.ts) ;
+  // chaque arme de la liste reçoit un numéro, pour être modifiée, donnée ou mise dans un coffre.
+  (db) => {
+    db.exec("CREATE TABLE article (id TEXT PRIMARY KEY, donnees TEXT NOT NULL)");
+    const armes = db.prepare("SELECT rowid AS n, donnees FROM arme_modele").all() as { n: number; donnees: string }[];
+    const ecrire = db.prepare("UPDATE arme_modele SET donnees = ? WHERE rowid = ?");
+    for (const a of armes) ecrire.run(JSON.stringify({ id: randomBytes(8).toString("hex"), ...JSON.parse(a.donnees) }), a.n);
+  },
 ];
 
 /** Nombre de migrations : la version du schéma d'une base à jour. */

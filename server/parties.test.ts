@@ -1285,6 +1285,90 @@ describe("plusieurs parties sur un même serveur", () => {
     await demander(mj.socket, "mj:viderCartes", {});
   });
 
+  it("objets et armes : bibliothèque du MJ, armes secrètes, présenter, donner, coffre", async () => {
+    const mj = await ouvrir(jetons.mj1);
+    const j1 = await ouvrir(jetons.joueur1);
+    await attendre(100);
+    type R = { ok: boolean; id?: string; erreur?: string };
+    type Fiche = { joueurId: number; inventaire: { nom: string; poids: number; description?: string }[]; minuscules: { nom: string; poids: number }[]; armes: { nom: string; description?: string }[] };
+    const dernier = <T>(c: typeof mj, evenement: string) => c.recu.filter((x) => x.evenement === evenement).at(-1)!.donnees as T;
+    const vide = { nom: "", categorie: "divers", description: "", poids: 1, prix: "", image: null, etiquettes: [] };
+
+    const potion = { ...vide, nom: "Fiole trouble", categorie: "potion", description: "Rend invisible.", poids: 2, etiquettes: ["essai"] };
+    assert.equal((await demander<R>(j1.socket, "mj:article:enregistrer", { id: null, article: potion })).ok, false, "réservé au MJ");
+    assert.equal((await demander<R>(mj.socket, "mj:article:enregistrer", { id: null, article: { ...potion, image: "0".repeat(32) } })).ok, false, "image inconnue");
+    const cree = await demander<R>(mj.socket, "mj:article:enregistrer", { id: null, article: potion });
+    const clef = await demander<R>(mj.socket, "mj:article:enregistrer", { id: null, article: { ...vide, nom: "Clef rouillée", poids: 0 } });
+    assert.ok(cree.ok && clef.ok);
+    await attendre(100);
+    assert.equal(dernier<{ id: string }[]>(mj, "articles").length, 2);
+    assert.equal(j1.recu.some((x) => x.evenement === "articles"), false, "jamais envoyé aux joueurs");
+    // Import : même nom = mise à jour, étiquettes gardées ; les autres sont ajoutés.
+    assert.ok((await demander<R>(mj.socket, "mj:article:importer", { contenu: JSON.stringify([{ nom: "FIOLE trouble", categorie: "potion", description: "Rend invisible.", poids: 2 }, { nom: "Pelle" }]) })).ok);
+    await attendre(100);
+    const articles = dernier<{ id: string; nom: string; etiquettes: string[] }[]>(mj, "articles");
+    assert.equal(articles.length, 3);
+    assert.deepEqual(articles.find((a) => a.id === cree.id)!.etiquettes, ["essai"]);
+
+    // Armes : l'import garde celles créées à la main ; une arme secrète n'est pas envoyée aux joueurs.
+    const lame = { nom: "Lame noire", competence: "epees", degats: "2D8", portee: "2", solidite: 9, forRequise: null, mains: 1, traits: "", sansBonus: false, description: "Murmure la nuit.", groupe: "Magiques", prix: "", image: null, etiquettes: [], secrete: true };
+    const arme = await demander<R>(mj.socket, "mj:arme:enregistrer", { id: null, arme: lame });
+    assert.ok(arme.ok, arme.erreur);
+    assert.equal((await demander<R>(mj.socket, "mj:arme:enregistrer", { id: null, arme: { ...lame, nom: "LAME NOIRE" } })).ok, false, "nom déjà pris");
+    assert.ok((await demander<R>(mj.socket, "mj:importerArmes", { contenu: JSON.stringify([{ nom: "Gourdin", competence: "marteaux", degats: "1D8" }]) })).ok);
+    await attendre(100);
+    const noms = (c: typeof mj) => dernier<{ nom: string }[]>(c, "armes").map((a) => a.nom);
+    assert.deepEqual([noms(mj).includes("Lame noire"), noms(mj).includes("Gourdin")], [true, true]);
+    assert.deepEqual([noms(j1).includes("Lame noire"), noms(j1).includes("Gourdin")], [false, true]);
+    const j2 = await ouvrir(jetons.joueur1);
+    await attendre(100);
+    assert.equal(noms(j2).includes("Lame noire"), false, "ni à l'arrivée d'un joueur");
+
+    // Présenter : l'effet n'est envoyé que si le MJ le demande.
+    type P = { nom: string; objet?: boolean; phrase: string | null; texte?: string | null };
+    assert.ok((await demander<R>(mj.socket, "mj:article:presenter", { genre: "article", id: cree.id, phrase: "Elle bout.", effet: false, destinataires: null })).ok);
+    await attendre(100);
+    assert.deepEqual([dernier<P>(j1, "presentation").nom, dernier<P>(j1, "presentation").phrase, dernier<P>(j1, "presentation").texte], ["FIOLE trouble", "Elle bout.", null]);
+    assert.ok((await demander<R>(mj.socket, "mj:article:presenter", { genre: "arme", id: arme.id, phrase: "", effet: true, destinataires: null })).ok);
+    await attendre(100);
+    assert.match(dernier<P>(j1, "presentation").texte!, /2D8[^]*Murmure/);
+
+    // Donner : inventaire, objets minuscules, armes.
+    const joueurId = dernier<Fiche[]>(mj, "fiches")[0].joueurId;
+    assert.equal((await demander<R>(j1.socket, "mj:article:donner", { genre: "article", id: cree.id, joueurId })).ok, false);
+    for (const ref of [{ genre: "article", id: cree.id }, { genre: "article", id: clef.id }, { genre: "arme", id: arme.id }]) {
+      assert.deepEqual(await demander(mj.socket, "mj:article:donner", { ...ref, joueurId }), { ok: true });
+    }
+    await attendre(100);
+    const fiche = dernier<Fiche>(mj, "fiche");
+    assert.deepEqual([fiche.inventaire.at(-1)!.nom, fiche.inventaire.at(-1)!.poids, fiche.inventaire.at(-1)!.description], ["FIOLE trouble", 2, "Rend invisible."]);
+    assert.deepEqual([fiche.minuscules.at(-1)!.nom, fiche.minuscules.at(-1)!.poids], ["Clef rouillée", 0]);
+    assert.deepEqual([fiche.armes.at(-1)!.nom, fiche.armes.at(-1)!.description], ["Lame noire", "Murmure la nuit."]);
+
+    // Coffre : l'arme de la bibliothèque entre au journal en secret, puis va à la fiche ; un objet supprimé est signalé.
+    type S = { id: string; nom: string; objets: { id: string; tresor: string | null }[] };
+    const scene = () => dernier<S[]>(mj, "scenes").find((x) => x.nom === "Taverne")!;
+    assert.equal((await demander<R>(mj.socket, "mj:objet:poser", { sceneId: scene().id, genre: "coffre", tresorId: "article:inconnu", col: 1, lig: 1 })).ok, false);
+    assert.ok((await demander<R>(mj.socket, "mj:objet:poser", { sceneId: scene().id, genre: "coffre", tresorId: `article:${clef.id}`, col: 1, lig: 1 })).ok);
+    assert.ok((await demander<R>(mj.socket, "mj:objet:poser", { sceneId: scene().id, genre: "coffre", tresorId: `arme:${arme.id}`, col: 2, lig: 1 })).ok);
+    assert.ok((await demander<R>(mj.socket, "mj:article:supprimer", { id: clef.id })).ok);
+    await attendre(100);
+    const [perdu, plein] = scene().objets;
+    assert.match((await demander<R>(mj.socket, "mj:objet:utiliser", { sceneId: scene().id, id: perdu.id })).erreur!, /plus dans la bibliothèque/);
+    assert.deepEqual(await demander(mj.socket, "mj:objet:utiliser", { sceneId: scene().id, id: plein.id }), { ok: true });
+    await attendre(100);
+    const entree = dernier<{ id: number; resultat: { titre: string } | null }>(mj, "journal:entree");
+    assert.equal(entree.resultat!.titre, "Lame noire");
+    assert.equal(dernier<{ resultat: unknown }>(j1, "journal:entree").resultat, null, "en secret");
+    assert.deepEqual(await demander(mj.socket, "mj:tresor:donner", { id: entree.id, joueurId }), { ok: true });
+    await attendre(100);
+    assert.equal(dernier<Fiche>(mj, "fiche").armes.filter((a) => a.nom === "Lame noire").length, 2);
+
+    await demander(mj.socket, "mj:objet:retirer", { sceneId: scene().id, id: perdu.id });
+    assert.ok((await demander<R>(mj.socket, "mj:arme:supprimer", { id: arme.id })).ok);
+    await demander(mj.socket, "mj:viderArmes", {});
+  });
+
   it("journal : le MJ supprime une carte, avec la réponse qui s'y oppose", async () => {
     const mj = await ouvrir(jetons.mj1);
     const j1 = await ouvrir(jetons.joueur1);

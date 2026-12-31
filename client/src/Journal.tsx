@@ -1,9 +1,10 @@
 // Journal partagé des jets de dés, du plus récent au plus ancien.
 
 import { estASoi } from "../../shared/personnages.ts";
+import { effetArme } from "../../shared/articles.ts";
 import { illustrationTresor } from "../../shared/icones.ts";
 import { IllustrationJeu } from "./iconesObjets.tsx";
-import { estPiege, gainTresor, type ResultatTresor } from "../../shared/cartes.ts";
+import { estPiege, gainTresor, type DonTresor, type ResultatTresor } from "../../shared/cartes.ts";
 import { momentDe, plageIntervalle, texteHeure, type Meteo } from "../../shared/horloge.ts";
 import { CielPixels } from "./Horloge.tsx";
 import { Chevron } from "./Chevron.tsx";
@@ -34,6 +35,7 @@ import { socket } from "./connexion.ts";
 import { useNomsDestinataires } from "./Destinataires.tsx";
 import { choisirCibleOpposition, montrerPresentation, useEtat } from "./etat.ts";
 import { MedaillonPnj } from "./GestionPnj.tsx";
+import { emojiArticle, ImageArticle } from "./ImageArticle.tsx";
 import type { ResultatPresentation } from "../../shared/jets.ts";
 import { sansMarkdown } from "../../shared/presentations.ts";
 import { urlImage } from "../../shared/scenes.ts";
@@ -145,7 +147,11 @@ function DesTable({ r }: { r: ResultatTable }) {
 function DesTresor({ r }: { r: ResultatTresor }) {
   return (
     <div className="tresor-illustre">
-      <IllustrationJeu cle={illustrationTresor(r)} />
+      {r.don ? (
+        <ImageArticle image={(r.don.genre === "arme" ? r.don.arme : r.don.article).image} defaut={r.don.genre === "arme" ? "⚔️" : emojiArticle(r.don.article)} classe="vignette-article" />
+      ) : (
+        <IllustrationJeu cle={illustrationTresor(r)} />
+      )}
       <div className="detail-jet">
         <span className="des">
           {r.pieces?.des.map((d, i) => (
@@ -160,7 +166,8 @@ function DesTresor({ r }: { r: ResultatTresor }) {
           )}
         </span>
         <span className="discret">
-          💰 {r.titre}
+          {r.don ? "" : "💰 "}
+          {r.titre}
         </span>
         {r.sousTable && <strong className="titre-table">{r.sousTable.ligne}</strong>}
         {r.pieces && r.pieces.fois > 1 && <span className="discret petit">× {r.pieces.fois}</span>}
@@ -168,6 +175,9 @@ function DesTresor({ r }: { r: ResultatTresor }) {
     </div>
   );
 }
+
+/** Description d'un objet, chiffres et effet d'une arme, trouvés dans un coffre. */
+const effetDon = (d: DonTresor) => (d.genre === "arme" ? effetArme(d.arme) : d.article.description);
 
 /** MJ : donner un trésor à un personnage (bourse ou inventaire), une seule fois. */
 function DonnerTresor({ id, r, repondre }: { id: number; r: ResultatTresor; repondre: (rep: Reponse) => void }) {
@@ -190,10 +200,10 @@ function DonnerTresor({ id, r, repondre }: { id: number; r: ResultatTresor; repo
         type="button"
         className="secondaire"
         disabled={joueurId === ""}
-        title={gain.pieces ? `Ajoute ${gain.pieces.montant} ${gain.pieces.piece} à sa bourse` : `Ajoute « ${gain.objet} » à son inventaire`}
+        title={gain.pieces ? `Ajoute ${gain.pieces.montant} ${gain.pieces.piece} à sa bourse` : `Ajoute « ${gain.objet} » à ${r.don?.genre === "arme" ? "ses armes" : "son inventaire"}`}
         onClick={() => joueurId !== "" && socket.emit("mj:tresor:donner", { id, joueurId }, repondre)}
       >
-        {gain.pieces ? "💰 Bourse" : "🎒 Inventaire"}
+        {gain.pieces ? "💰 Bourse" : r.don?.genre === "arme" ? "⚔️ Armes" : "🎒 Inventaire"}
       </button>
     </div>
   );
@@ -472,13 +482,19 @@ function ApercuHorloge({ horloge, meteo }: { horloge: number; meteo?: Meteo }) {
 function ApercuPresentation({ id, r }: { id: number; r: ResultatPresentation }) {
   return (
     <div className="apercu-presentation">
-      {!r.libre ? (
+      {r.objet ? (
+        <ImageArticle image={r.image} defaut="🎒" classe="vignette-article" />
+      ) : !r.libre ? (
         <MedaillonPnj nom={r.nom} image={r.image} />
       ) : (
         r.image && <img className="vignette-presentation" src={urlImage(r.image, "vignette")} alt="" loading="lazy" />
       )}
-      {r.phrase && <p className="phrase-presentation">« {r.phrase} »</p>}
-      {r.texte && <p className="texte-apercu-presentation">{sansMarkdown(r.texte)}</p>}
+      {(r.phrase || r.texte) && (
+        <div className="textes-apercu">
+          {r.phrase && <p className="phrase-presentation">« {r.phrase} »</p>}
+          {r.texte && <p className="texte-apercu-presentation">{sansMarkdown(r.texte)}</p>}
+        </div>
+      )}
       <button type="button" className="lien" onClick={() => montrerPresentation({ id, ...r })}>
         Revoir
       </button>
@@ -790,7 +806,7 @@ export function Entree(props: {
         <div className="entree-actions">{actions}</div>
       </div>
       {r?.type === "table" && <EffetTable texte={r.texte} />}
-      {r?.type === "tresor" && r.texte && <EffetTable texte={r.texte} />}
+      {r?.type === "tresor" && !r.don && r.texte && <EffetTable texte={r.texte} />}
       {r?.type === "fortune" && <EffetTable texte={r.texte} />}
       {r?.type === "fortune" && estMj && r.degats && (
         <div className="donner-tresor">
@@ -804,6 +820,7 @@ export function Entree(props: {
           </button>
         </div>
       )}
+      {r?.type === "tresor" && r.don && effetDon(r.don) !== "" && <EffetTable texte={effetDon(r.don)} />}
       {r?.type === "tresor" && estMj && <DonnerTresor id={entree.id} r={r} repondre={repondre} />}
       {paire && <ResultatOpposition entree={entree} paire={paire} journal={journal} estMj={estMj} />}
 

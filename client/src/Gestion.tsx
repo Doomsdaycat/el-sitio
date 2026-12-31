@@ -1,7 +1,7 @@
 // Gestion : grande fenêtre au centre de l'écran (façon réglages de Notion), menu des
 // rubriques à gauche, contenu à droite. Échap, ✕ ou un clic sur le fond la ferme.
 // Un joueur n'y trouve que ses personnages. Onglets du MJ : personnages, invitations des joueurs, scènes de la partie, images (bibliothèque commune),
-// tables aléatoires et PNJ (communs), mes parties, export et import. Son ouverture et son onglet sont dans etat.ts (on peut l'ouvrir
+// tables aléatoires, objets, armes et PNJ (communs), mes parties, export et import. Son ouverture et son onglet sont dans etat.ts (on peut l'ouvrir
 // depuis ailleurs, par exemple le menu des scènes).
 
 import { useEffect, useRef } from "react";
@@ -12,7 +12,7 @@ import { Parties } from "./Parties.tsx";
 import { Bibliotheque } from "./Bibliotheque.tsx";
 import { GestionScenes } from "./GestionScenes.tsx";
 import { GestionTables } from "./GestionTables.tsx";
-import { GestionArmes } from "./GestionArmes.tsx";
+import { GestionObjets } from "./GestionObjets.tsx";
 import { GestionCartes } from "./GestionCartes.tsx";
 import { GestionSorts } from "./GestionSorts.tsx";
 import { GestionPersonnages } from "./GestionPersonnages.tsx";
@@ -36,7 +36,7 @@ const RANGEES: { titre: string; onglets: { id: OngletGestion; icone: string; lib
       { id: "images", icone: "🖼️", libelle: "Images" },
       { id: "tables", icone: "🎲", libelle: "Tables" },
       { id: "cartes", icone: "🃏", libelle: "Cartes" },
-      { id: "armes", icone: "⚔️", libelle: "Armes" },
+      { id: "objets", icone: "🎒", libelle: "Objets" },
       { id: "sorts", icone: "✨", libelle: "Sorts" },
       { id: "pnj", icone: "👹", libelle: "PNJ" },
     ],
@@ -120,7 +120,7 @@ export function Gestion({ estMj, moiId }: { estMj: boolean; moiId: number }) {
         )}
         {onglet === "tables" && <GestionTables />}
         {onglet === "cartes" && <GestionCartes />}
-        {onglet === "armes" && <GestionArmes />}
+        {onglet === "objets" && <GestionObjets />}
         {onglet === "sorts" && <GestionSorts />}
         {onglet === "pnj" && <GestionPnj />}
         {onglet === "parties" && <Parties />}

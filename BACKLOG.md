@@ -37,7 +37,7 @@ Sorts V1 faits le 9 décembre 2026 (voir CLAUDE.md) ; la suite est dans la ligne
 
 | Idée | Statut | Notes |
 |---|---|---|
-| Gestion poussée des objets et des armes | à cadrer | Demande d'Antoine du 31 décembre 2026, sans détail pour l'instant : cadrer avec Antoine avant de coder. |
+| Armures dans la bibliothèque d'objets | plus tard (choix d'Antoine du 31 décembre 2026) | Troisième sous-onglet « Armures » dans Gestion › Objets, à côté des objets et des armes (faits, voir CLAUDE.md) : armures et heaumes à présenter, à donner et à choisir dans la fiche. |
 | Export d'une partie avec ses fiches de PNJ | à faire | L'export d'une seule partie ne contient pas encore les fiches de la bibliothèque utilisées par ses pions. |
 | Sorts : suite | plus tard | Énergie du corps (lancer sans assez de PV, choix d'Antoine : plus tard) ; dés des invocations (Gnome, Ondine…) et de Coup puissant ; tours d'élémentalisme et de mentalisme absents du résumé (3 chacun) ; coût doublé en intérieur (Éclair, Foudre) laissé au MJ. |
 | Tables aléatoires | en cours | Combat et voyage faits (terreur, blessures graves, incidents, incidents de voyage, chasse ; voir CLAUDE.md). Tables de création de PNJ faites (« PNJ au hasard »). Ensuite possibles : rencontres par région (à remplir par le MJ), tables de création de personnage. |

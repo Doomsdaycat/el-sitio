@@ -21,7 +21,7 @@ import {
 import { ecrireTable } from "../../shared/tables.ts";
 import { COULEUR_PNJ } from "../../shared/carte.ts";
 import { AVATAR_TAILLE_MAX, COMPETENCES, type ModeleArme } from "../../shared/fiche.ts";
-import { groupesArmes } from "./GestionArmes.tsx";
+import { groupesArmes } from "./FormulaireArme.tsx";
 import { FORMATS_IMAGE, urlImage } from "../../shared/scenes.ts";
 import { BoutonConfirmer } from "./BoutonConfirmer.tsx";
 import { Chevron } from "./Chevron.tsx";

@@ -43,7 +43,7 @@ import { casesDeLigne, infosDecor, REGLES_DECOR, type IdDecor } from "../../shar
 import { ICONE_MYSTERE, ICONES_OBJETS, texteIcone, type GenreObjet, type ObjetGrille } from "../../shared/objets.ts";
 import { IconeObjet } from "./iconesObjets.tsx";
 import { ChoixObjetLibre, EditeurObjetLibre, type ObjetLibre } from "./ObjetLibre.tsx";
-import { ChoixContenuCoffre, nomTresor, resumeContenu, type Contenu } from "./ContenuCoffre.tsx";
+import { ChoixContenuCoffre, resumeContenu, useTitresCoffre, type Contenu } from "./ContenuCoffre.tsx";
 import { useImageScene, type ImageScene } from "./imageScene.ts";
 import { basculerPleinEcran, usePleinEcran } from "./pleinEcran.ts";
 import { lireMolette } from "./molette.ts";
@@ -150,7 +150,7 @@ export function Carte(props: {
   const [fortunePosee, setFortunePosee] = useState("");
   const [mysterePose, setMysterePose] = useState(false);
   const [contenuPose, setContenuPose] = useState<Contenu>({ tresorId: null, contenu: "" });
-  const titresTresors = new Map(cartesJeu.filter((c) => c.genre === "tresor").map((c) => [c.id, nomTresor(c)]));
+  const titresCoffre = useTitresCoffre();
   const [objetSurvole, setObjetSurvole] = useState<string | null>(null);
   const [objetOuvert, setObjetOuvert] = useState<string | null>(null);
   useEffect(() => {
@@ -1047,7 +1047,7 @@ export function Carte(props: {
                       <h4>Coffre</h4>
                     </header>
                     <p className="petit">
-                      <strong>Contenu :</strong> {resumeContenu({ tresorId: montre.tresor, contenu: montre.contenu }, titresTresors)}
+                      <strong>Contenu :</strong> {resumeContenu({ tresorId: montre.tresor, contenu: montre.contenu }, titresCoffre)}
                     </p>
                     <p className="petit discret">Ouvre-le à la main (clic sur le coffre) : son contenu entre au journal, en secret.</p>
                   </div>

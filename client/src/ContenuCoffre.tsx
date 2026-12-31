@@ -1,13 +1,15 @@
-// Contenu d'un coffre (MJ) : une carte de trésor au hasard, une carte choisie, ou un texte écrit.
+// Contenu d'un coffre (MJ) : une carte de trésor au hasard, une carte choisie, un objet ou une arme
+// de la bibliothèque (Gestion › Objets), ou un texte écrit.
 // Sert dans la barre de l'outil Objets (avant de poser) et dans le menu d'un coffre déjà posé.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { CATEGORIES_ARTICLES, cleCoffre, refDeCoffre } from "../../shared/articles.ts";
 import type { CarteJeu } from "../../shared/cartes.ts";
 import { CONTENU_COFFRE_MAX } from "../../shared/objets.ts";
 import { useEtat } from "./etat.ts";
 
 export interface Contenu {
-  /** Carte de trésor choisie, ou null pour le hasard. */
+  /** Carte de trésor ou objet de la bibliothèque (« article:… », « arme:… »), ou null pour le hasard. */
   tresorId: string | null;
   /** Texte écrit : s'il n'est pas vide, il passe avant la carte. */
   contenu: string;
@@ -25,6 +27,8 @@ export function ChoixContenuCoffre(props: {
   aLaFin?: boolean;
   desactive?: boolean;
 }) {
+  const articles = useEtat("articles");
+  const armes = useEtat("armes");
   const tresors = (useEtat("cartes") ?? []).filter((c) => c.genre === "tresor");
   const { valeur, surChangement, aLaFin = false, desactive = false } = props;
   // « Contenu écrit » reste choisi même tant que le texte est vide.
@@ -51,11 +55,36 @@ export function ChoixContenuCoffre(props: {
       >
         <option value={ECRIT}>✏️ Contenu écrit…</option>
         <option value="">🎲 Trésor au hasard</option>
-        {tresors.map((c) => (
-          <option key={c.id} value={c.id}>
-            💰 {nomTresor(c)}
-          </option>
-        ))}
+        {CATEGORIES_ARTICLES.map((c) => {
+          const siens = articles.filter((a) => a.categorie === c.id);
+          return siens.length === 0 ? null : (
+            <optgroup key={c.id} label={c.pluriel}>
+              {siens.map((a) => (
+                <option key={a.id} value={cleCoffre({ genre: "article", id: a.id })}>
+                  {c.icone} {a.nom}
+                </option>
+              ))}
+            </optgroup>
+          );
+        })}
+        {armes.length > 0 && (
+          <optgroup label="Armes">
+            {armes.map((a) => (
+              <option key={a.id} value={cleCoffre({ genre: "arme", id: a.id })}>
+                ⚔️ {a.nom}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {tresors.length > 0 && (
+          <optgroup label="Cartes de trésor">
+            {tresors.map((c) => (
+              <option key={c.id} value={c.id}>
+                💰 {nomTresor(c)}
+              </option>
+            ))}
+          </optgroup>
+        )}
       </select>
       {ecrit && (
         <input
@@ -77,9 +106,25 @@ export function ChoixContenuCoffre(props: {
   );
 }
 
+/** Nom de tout ce qu'un coffre peut contenir : objets, armes et cartes de trésor, avec leur icône. */
+export function useTitresCoffre(): Map<string, string> {
+  const articles = useEtat("articles");
+  const armes = useEtat("armes");
+  const cartes = useEtat("cartes");
+  return useMemo(
+    () =>
+      new Map([
+        ...articles.map((a): [string, string] => [cleCoffre({ genre: "article", id: a.id }), `${CATEGORIES_ARTICLES.find((c) => c.id === a.categorie)?.icone ?? "📦"} ${a.nom}`]),
+        ...armes.map((a): [string, string] => [cleCoffre({ genre: "arme", id: a.id }), `⚔️ ${a.nom}`]),
+        ...cartes.filter((c) => c.genre === "tresor").map((c): [string, string] => [c.id, `💰 ${nomTresor(c)}`]),
+      ]),
+    [articles, armes, cartes],
+  );
+}
+
 /** Ce que contient un coffre, en une ligne (survol du MJ). */
 export function resumeContenu(c: Contenu, titres: Map<string, string>): string {
   if (c.contenu.trim()) return `✏️ ${c.contenu.trim()}`;
-  if (c.tresorId) return `💰 ${titres.get(c.tresorId) ?? "carte disparue (tirée au hasard)"}`;
+  if (c.tresorId) return titres.get(c.tresorId) ?? (refDeCoffre(c.tresorId) ? "⚠️ Objet retiré de la bibliothèque : choisis un autre contenu" : "💰 carte disparue (tirée au hasard)");
   return "🎲 Un trésor au hasard";
 }

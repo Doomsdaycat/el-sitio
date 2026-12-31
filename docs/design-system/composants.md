@@ -129,6 +129,12 @@ Les listes (invitations, scènes, pions, présents, combat, journal) partagent l
 une ligne par élément, nom à gauche, actions à droite, séparateur `--bordure`. À regrouper sous
 une classe `.liste` + `.ligne` pour l'écart et la séparation.
 
+### Sections d'un onglet
+
+Quand un onglet contient plusieurs listes (inventaire de la fiche) : une `.section-inventaire` par
+liste, titre `h4` en Georgia gras `--texte-m` couleur `--texte`, précision en `.petit` à côté du
+titre, trait `--bordure` entre deux sections.
+
 ### Listes réordonnables
 
 Une seule façon de changer l'ordre d'une liste : `client/src/Ordre.tsx`. Le crochet
@@ -209,6 +215,12 @@ fermeture par Échap ; un clic sur le fond ferme aussi les fenêtres de lecture 
 cadrage), pas Gestion, où l'on travaille ; ✕ en haut à droite quand il y a de quoi lire ou
 modifier. Une nouvelle fenêtre au centre reprend ce modèle plutôt que d'en
 inventer un.
+
+## Images d'objets
+
+L'image d'un objet ou d'une arme passe par `ImageArticle` (`client/src/ImageArticle.tsx`) : vignette
+carrée `.vignette-article` de 4 rem (`.petite` : 2,25 rem), arrondi `s`, image entière ; sans image,
+l'emoji de la catégorie sur fond `--fond` avec bordure. Choix de l'image : `ChoixImageArticle`.
 
 ## Médaillons et images rondes
 

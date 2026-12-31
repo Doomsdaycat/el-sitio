@@ -2,13 +2,13 @@
 
 import { base } from "./base.ts";
 import { personnagesVisibles } from "./personnages.ts";
-import { ficheVide, objetsDuTexte, ONGLETS_FICHE, type Fiche, type GenreProtection, type Protection } from "../shared/fiche.ts";
+import { ficheVide, minusculesDuTexte, objetsDuTexte, ONGLETS_FICHE, type Fiche, type GenreProtection, type Objet, type Protection } from "../shared/fiche.ts";
 
 /**
  * Complète une fiche lue en base avec les valeurs par défaut :
  * une fiche enregistrée par une version plus ancienne reste lisible.
  */
-type FicheBrute = Partial<Fiche> & { souvenir?: unknown; armure?: unknown; heaume?: unknown };
+type FicheBrute = Omit<Partial<Fiche>, "minuscules"> & { minuscules?: unknown; souvenir?: unknown; armure?: unknown; heaume?: unknown };
 
 function completer(joueurId: number, brute: FicheBrute): Fiche {
   const vide = ficheVide(joueurId);
@@ -46,14 +46,15 @@ function completer(joueurId: number, brute: FicheBrute): Fiche {
 }
 
 /**
- * Objets minuscules. Le souvenir avait son propre champ jusqu'au 6 décembre 2026 : il est ajouté
- * aux objets minuscules (« Souvenir : … »), enregistré à la prochaine modification de la fiche.
+ * Objets minuscules : une liste depuis le 31 décembre 2026. Avant, un texte (une ligne = un objet) et,
+ * jusqu'au 6 décembre, un champ « souvenir » à part (« Souvenir : … »). La reprise donne toujours le
+ * même résultat jusqu'à l'enregistrement de la fiche.
  */
-function minuscules(brute: { minuscules?: unknown; souvenir?: unknown }): string {
+function minuscules(brute: { minuscules?: unknown; souvenir?: unknown }): Objet[] {
+  if (Array.isArray(brute.minuscules)) return brute.minuscules as Objet[];
   const objets = typeof brute.minuscules === "string" ? brute.minuscules : "";
-  const souvenir = typeof brute.souvenir === "string" ? brute.souvenir.trim() : "";
-  if (!souvenir) return objets;
-  return `${objets}${objets ? "\n" : ""}Souvenir : ${souvenir}`;
+  const souvenir = typeof brute.souvenir === "string" ? brute.souvenir.replace(/\s+/g, " ").trim() : "";
+  return minusculesDuTexte(souvenir ? `${objets}\nSouvenir : ${souvenir}` : objets);
 }
 
 /**
@@ -85,7 +86,7 @@ function protections(brute: FicheBrute): Protection[] {
  * devient un objet de poids 1, et le texte est vidé (la reprise est enregistrée à la prochaine
  * modification de la fiche ; d'ici là elle donne toujours le même résultat).
  */
-function inventaire(brute: Partial<Fiche>): Pick<Fiche, "inventaire" | "textes"> {
+function inventaire(brute: Pick<Partial<Fiche>, "inventaire" | "textes">): Pick<Fiche, "inventaire" | "textes"> {
   const textes = { ...ficheVide(0).textes, ...brute.textes };
   if (Array.isArray(brute.inventaire)) return { inventaire: brute.inventaire, textes };
   return { inventaire: objetsDuTexte(textes.inventaire), textes: { ...textes, inventaire: "" } };
