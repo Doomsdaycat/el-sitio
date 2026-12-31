@@ -101,6 +101,15 @@ function lireAnimationDes(): boolean {
   }
 }
 
+const CLE_COLONNE = "brumeland.colonne.repliee";
+function lireColonneRepliee(): boolean {
+  try {
+    return localStorage.getItem(CLE_COLONNE) === "oui";
+  } catch {
+    return false;
+  }
+}
+
 /** Tirage d'initiative montré au centre : le combat n'est mis à jour qu'une fois les cartes retournées. */
 export interface TirageAnime {
   combat: Combat;
@@ -122,6 +131,8 @@ interface Etat {
   fileLancers: EntreeJournal[];
   /** Ce navigateur montre l'animation des dés (réglage de chacun). */
   animationDes: boolean;
+  /** Colonne de droite repliée en une bande d'icônes (choix de chacun, retenu par le navigateur). */
+  colonneRepliee: boolean;
   /** PNJ présenté à l'instant (null : pas de fenêtre de présentation). */
   presentation: Presentation | null;
   /** Nombre de mes déplacements de pion que je peux annuler. */
@@ -239,6 +250,7 @@ let etat: Etat = {
   lancer: null,
   fileLancers: [],
   animationDes: lireAnimationDes(),
+  colonneRepliee: lireColonneRepliee(),
   reglages: { faveurs: 0, fleaux: 0, secret: false, ouverte: false, cibleATerre: false, surprise: false },
   fiches: null,
   cibleOpposition: null,
@@ -499,6 +511,16 @@ export function fermerLancer(): void {
   publierLancer();
   const [suivant, ...reste] = etat.fileLancers;
   modifier({ lancer: suivant ? { entree: suivant, publie: false } : null, fileLancers: reste });
+}
+
+/** Replie la colonne de droite en une bande d'icônes, ou la rouvre. */
+export function replierColonne(repliee: boolean): void {
+  try {
+    localStorage.setItem(CLE_COLONNE, repliee ? "oui" : "non");
+  } catch {
+    // Navigation privée : le réglage vaut pour cette visite seulement.
+  }
+  modifier({ colonneRepliee: repliee });
 }
 
 /** Réglage de chacun : montrer ou non l'animation des dés. */

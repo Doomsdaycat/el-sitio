@@ -411,6 +411,10 @@ button.lien {
   .table-de-jeu {
     grid-template-columns: minmax(0, 1fr) 23rem;
   }
+
+  .table-de-jeu .colonne-droite.survolee > .bloc-droite {
+    width: 23rem;
+  }
 }
 
 /* Colonne de droite : combat, lancer de dés et journal empilés. Elle reste à l'écran quand la
@@ -442,6 +446,109 @@ button.lien {
   flex-direction: column;
   padding: 0;
   overflow: hidden;
+}
+
+.colonne-droite > .bloc-droite[hidden] {
+  display: none;
+}
+
+/* Colonne repliée : une bande d'icônes au bord de l'écran, la scène prend la place. */
+.table-de-jeu.colonne-repliee {
+  grid-template-columns: minmax(0, 1fr) var(--hauteur-barre);
+}
+
+.colonne-droite > .bande-droite {
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-3);
+  padding: var(--esp-3) 0;
+}
+
+.colonne-droite.repliee {
+  position: relative;
+}
+
+/* La zone de survol va jusqu'au bord de l'écran : on peut y pousser la souris sans viser. */
+.colonne-droite.repliee::after {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * var(--esp-6)) 0 100%;
+}
+
+/* Attente avant l'ouverture : la bordure vire au vert (durée donnée par ColonneDroite.tsx). */
+.bande-droite {
+  transition: border-color 0.15s linear, box-shadow 0.15s linear;
+}
+
+.bande-droite.en-charge {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* Ouverte au survol : par-dessus la scène, qui ne bouge pas. */
+.colonne-droite.survolee {
+  z-index: var(--plan-panneau);
+}
+
+.colonne-droite.survolee > .bande-droite {
+  visibility: hidden;
+}
+
+.colonne-droite.survolee > .bloc-droite {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 28rem;
+  border-color: var(--accent);
+  box-shadow: var(--ombre-flottante);
+}
+
+button.bouton-bande,
+button.replier-colonne {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--discret);
+  background: none;
+  border: none;
+}
+
+button.bouton-bande {
+  flex-direction: column;
+  gap: var(--esp-2);
+  width: 2.6rem;
+  min-height: 2.6rem;
+  padding: var(--esp-3) 0;
+  font-size: var(--texte-l);
+  line-height: 1;
+  border-radius: var(--arrondi-m);
+}
+
+/* Même place que le bouton qui rouvre, en haut de la bande. */
+button.replier-colonne {
+  flex: none;
+  box-sizing: border-box;
+  width: calc(var(--hauteur-barre) - 2px);
+  padding: 0;
+  border-radius: 0;
+}
+
+button.bouton-bande:hover,
+button.replier-colonne:hover {
+  color: var(--texte);
+  background: var(--fond);
+}
+
+.bouton-bande .etiquette {
+  padding: 0 var(--esp-2);
+  white-space: nowrap;
+}
+
+button.bouton-bande.mon-tour .etiquette {
+  color: var(--accent-texte);
+  background: var(--accent);
 }
 
 /* Les onglets ont la hauteur de la barre du haut : les deux colonnes s'alignent en haut. */
@@ -954,8 +1061,17 @@ select option {
     height: auto;
   }
   
+  .table-de-jeu.colonne-repliee {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .colonne-droite > .bloc-droite {
     height: 80vh;
+  }
+
+  .colonne-droite > .bande-droite {
+    flex-direction: row;
+    justify-content: center;
   }
 }
 

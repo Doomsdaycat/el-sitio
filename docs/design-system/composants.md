@@ -173,6 +173,13 @@ vide de la même largeur (`.place-chevron`) pour que les noms restent alignés.
 - **Menu** (`<Chevron menu />`) : toujours vers le bas, **à droite** du nom, pour un bouton
   qui ouvre une liste (menu des scènes), comme dans Notion.
 
+### Panneau repliable
+
+La colonne de droite se replie en une bande d'icônes (`.bande-droite`, large de `--hauteur-barre`).
+Le chevron double (`ChevronDouble`) pointe vers le bord pour replier, vers la scène pour rouvrir, et
+ne change pas de place. Ouverture au survol : attente de 0,7 s montrée par la bordure qui vire à
+l'accent, puis panneau par-dessus la scène (bordure accent, `--ombre-flottante`).
+
 ### Menu flottant
 
 Un menu ouvert depuis une barre qui défile (`.barre-options`) est posé sur la page par un portail,

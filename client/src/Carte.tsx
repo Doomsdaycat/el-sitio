@@ -133,6 +133,7 @@ export function Carte(props: {
   }, [outil, estMj, scene.brouillard.actif]);
   const [erreur, setErreur] = useState<string | null>(null);
   const pleinEcran = usePleinEcran();
+  const colonneRepliee = useEtat("colonneRepliee");
   // Objets de la grille : ce que le MJ pose (outil Objets), objet survolé (sa carte) et objet
   // dont le MJ a ouvert les actions.
   const cartesJeu = useEtat("cartes");
@@ -216,7 +217,8 @@ export function Carte(props: {
   // Vue retenue par le navigateur pour cette scène (zoom et centre en pixels de l'image) : on n'écrit
   // qu'une fois la vue de la scène posée, pour ne pas écraser celle qu'on va reprendre.
   const vuePosee = useRef(false);
-  const pleinEcranVu = useRef(pleinEcran);
+  const dispositionVue = useRef({ pleinEcran, colonneRepliee });
+  const remplirJusqua = useRef(0);
   useEffect(() => {
     if (!image || l === 0 || h === 0) return;
     const avant = tailleVue.current;
@@ -230,10 +232,13 @@ export function Carte(props: {
       return setVue({ zoom, x: l / 2 - retenue.a * nouvelle, y: h / 2 - retenue.b * nouvelle });
     }
     if (avant.l === l && avant.h === h) return;
-    // Plein écran (entrée ou sortie) avec la carte vue en entier : elle remplit le nouveau cadre.
-    const bascule = pleinEcranVu.current !== pleinEcran;
-    pleinEcranVu.current = pleinEcran;
-    if (bascule && Math.abs(vue.zoom - 1) < 0.001) return ajuster();
+    // Plein écran ou colonne de droite (repliée, rouverte) avec la carte vue en entier : elle
+    // remplit le nouveau cadre. Le cadre peut changer deux fois de suite (la barre d'outils passe à
+    // la ligne) : on la remplit encore pendant un court instant.
+    const bascule = dispositionVue.current.pleinEcran !== pleinEcran || dispositionVue.current.colonneRepliee !== colonneRepliee;
+    dispositionVue.current = { pleinEcran, colonneRepliee };
+    if (bascule) remplirJusqua.current = Math.abs(vue.zoom - 1) < 0.001 ? performance.now() + 500 : 0;
+    if (performance.now() < remplirJusqua.current) return ajuster();
     setVue((v) => {
       const ancienne = avant.ajuste * v.zoom;
       const cx = (avant.l / 2 - v.x) / ancienne;

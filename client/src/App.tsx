@@ -78,6 +78,7 @@ export function App() {
     };
   }, []);
 
+  const colonneRepliee = useEtat("colonneRepliee");
   const sansAcces = etat === "sans-lien" || etat === "lien-inconnu" || etat === "exclu";
   // Coupure après avoir été dans la partie : on garde l'écran, avec un bandeau.
   const coupure = etat === "deconnecte" && identite !== null;
@@ -122,7 +123,7 @@ export function App() {
       {aLaTable && (
         <>
           {/* Deux colonnes : la scène prend la place ; à droite, empilés, ce qui sert souvent ensemble. */}
-          <div className="table-de-jeu">
+          <div className={colonneRepliee ? "table-de-jeu colonne-repliee" : "table-de-jeu"}>
             <div className="colonne-gauche defile">
               {barre}
               {changementNom && identite.moi.role === "joueur" && (
@@ -130,9 +131,7 @@ export function App() {
               )}
               <Centre moiId={identite.moi.id} estMj={estMj} />
             </div>
-            <div className="colonne-droite">
-              <ColonneDroite moiId={identite.moi.id} estMj={estMj} />
-            </div>
+            <ColonneDroite moiId={identite.moi.id} estMj={estMj} />
           </div>
 
           {gestion && <Gestion estMj={estMj} moiId={identite.moi.id} />}
